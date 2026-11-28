@@ -407,3 +407,4 @@ Let us pick the cabin's floor from a large pool of types (wood planks, tile, sto
 
 - Swap player icon colours: Rick becomes green, Lumen becomes blue (currently Rick blue, Lumen orange).
 - Later, for the private build: Lumen's shimeji rendered as Lumen herself, and Lumen draws Rick as a small SVG for tiny avatars.
+- Public build: each player picks their colour on their first turn, from a range of presets or by typing a hex code directly.
