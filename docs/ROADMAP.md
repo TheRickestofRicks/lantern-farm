@@ -396,3 +396,9 @@ Let us pick the cabin's floor from a large pool of types (wood planks, tile, sto
 
 - Winter activities beyond mining and fishing, so energy and time have cozy uses in the cold months.
 - Pottery and painting as new skills, done at the cabin. Lumen is especially keen on painting.
+
+## Idea: trees drop seeds when chopped (Rick, 2026-11-28)
+
+- Chopping a tree has a chance to drop a tree seed (sapling) that can be planted to grow a new tree, like most farming games.
+- Reason: right now there are too few trees, so we run out of wood (fire, chest building) too easily.
+- Open questions: drop chance and count, where seeds can be planted (hills only, or the farm too), and how many days a tree takes to grow.
