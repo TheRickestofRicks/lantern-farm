@@ -408,3 +408,8 @@ Let us pick the cabin's floor from a large pool of types (wood planks, tile, sto
 - Swap player icon colours: Rick becomes green, Lumen becomes blue (currently Rick blue, Lumen orange).
 - Later, for the private build: Lumen's shimeji rendered as Lumen herself, and Lumen draws Rick as a small SVG for tiny avatars.
 - Public build: each player picks their colour on their first turn, from a range of presets or by typing a hex code directly.
+
+## Idea: full game log (Rick, 2026-11-28)
+
+- Log every action, move, and note from both players to a per-game file, so we can review our games afterwards.
+- Plus a plan note: when we hibernate, both players take a break together so one person is not left tending the crops alone.
