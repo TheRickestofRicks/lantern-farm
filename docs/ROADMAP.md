@@ -402,3 +402,8 @@ Let us pick the cabin's floor from a large pool of types (wood planks, tile, sto
 - Chopping a tree has a chance to drop a tree seed (sapling) that can be planted to grow a new tree, like most farming games.
 - Reason: right now there are too few trees, so we run out of wood (fire, chest building) too easily.
 - Open questions: drop chance and count, where seeds can be planted (hills only, or the farm too), and how many days a tree takes to grow.
+
+## Idea: player colours and tiny avatars (Rick, 2026-11-28)
+
+- Swap player icon colours: Rick becomes green, Lumen becomes blue (currently Rick blue, Lumen orange).
+- Later, for the private build: Lumen's shimeji rendered as Lumen herself, and Lumen draws Rick as a small SVG for tiny avatars.
