@@ -2,7 +2,7 @@
 
 Numbers come from `rules.json`; if they change, update this file.
 
-This is the plain-language rulebook for Rick and Lumen. It describes how the game works today. Planned work belongs in [ROADMAP.md](ROADMAP.md). Open bugs belong in [BUGS.md](BUGS.md).
+This is the plain-language rulebook for Rick and Lumen. It describes how the game works today. Planned work belongs in [ROADMAP.md](ROADMAP.md). Open bugs live in the Bugs section of [ROADMAP.md](ROADMAP.md#bugs).
 
 A new farm starts on day 1 of spring, with 80G and two June-bearing strawberry seeds. Both players begin in the cabin, on the starting player's turn, at 100 energy and 100 HP.
 
@@ -374,4 +374,4 @@ These are not in the game yet. Details live in [ROADMAP.md](ROADMAP.md).
 - Chest and tool upgrades may all cost 8 ore per tier, so one full backpack stack pays for one upgrade. Today chests cost 8 copper, then 10 iron, then 12 gold, and tools cost 5 ore.
 - A runestone drop-rate raise (to 1–2 or 1–3, after a depth tally) is planned, because the magic system will spend runes on every spellcast.
 - Selectable cabin flooring, earned or bought from rotating honour-store stock, is planned as part of decorating the cabin.
-- See [BUGS.md](BUGS.md) for open bugs that change how a rule feels, including first-night homesickness, carry blocked by a sleeping bag, and tomato seeds still sold in early autumn.
+- See the Bugs section of [ROADMAP.md](ROADMAP.md#bugs) for open bugs that change how a rule feels, including first-night homesickness, carry blocked by a sleeping bag, and tomato seeds still sold in early autumn.
