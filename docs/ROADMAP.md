@@ -415,3 +415,5 @@ Let us pick the cabin's floor from a large pool of types (wood planks, tile, sto
 - Plus a plan note: when we hibernate, both players take a break together so one person is not left tending the crops alone.
 
 - **Bug (minor, from Rick 2026-11-28):** the safe-floor lantern text "A lantern you can rest by." never says what resting does. Show the gain in the tile text and legal action (e.g. "rest (+25 energy, once per visit)"), matching rules.json rest_energy.
+
+**Idea (from Rick 2026-11-28): "day at home" bonus.** +15 energy for a player who spends the whole day inside the cabin; stepping onto the door tile strips it for that day (so it can't be farmed). Ties into home crafts (pottery, runecrafting at the Creation Table) being cheaper or nicer on a home day. Lumen's notes: make it show in the cabin text ("Staying in today: +15 tomorrow"), and consider letting cozy actions (fireplace, kitchen, tea) feed it.
