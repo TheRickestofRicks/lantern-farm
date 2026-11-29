@@ -173,7 +173,7 @@ Not decided; an option for when the game goes public. Move player-facing text in
 - Vinegar: craftable.
 - Sugar: crafted from beets.
 - Rice: growable, but the tile must stay flooded by double watering, with water saturation going up to 3.
-- Flour: no wheat (that crafting chain is too complex); source still to be decided.
+- Flour: bought at the store (no wheat; that crafting chain is too complex).
 
 ## Idea: mine faint drops your pack (Rick, 2026-11-29)
 Fixes the slime-faint shortcut in the bug list. Fainting in the mine still sends you to the entrance, but everything not worn or held drops on the floor where you fell. You (or your partner) can go back down for it. If you are still in the mine when the season resets, or your dropped pack is still down there, it moves to the lost-and-found chest below. The game says it clearly, e.g. "Your pack spilled on floor 18. It will be lost when the season turns." Do this first; it does not need the boss.
