@@ -159,6 +159,9 @@ Parked items and leftovers from the design docs (`docs/plan-hills-and-mine.md`, 
 - Winter market stall or special order board that occasionally buys a cooked meal.
 - The rest of the rune system: Shatter (splash mining), waystones (attune a cleared tile and teleport back for a small energy cost, replacing the removed elevator), and a homeward rune at high levels. Runestone crafting and the first pickaxe yield enchants plus Nimble are already in at the Creation Table.
 
+## Idea: sprinklers (Rick, 2026-11-29)
+Stardew-style sprinklers that water tiles every morning. Rick's first pass: copper waters 1, iron 5, gold 9 (8 effectively). Lumen's counter for discussion: copper waters a plus of 4, iron a 3x3 ring of 8, gold a 5x5 of 24, so each tier is a real jump. Copper should be reachable around the first mine trip. Not decided yet; pick numbers together.
+
 ## Idea: mine faint drops your pack (Rick, 2026-11-29)
 Fixes the slime-faint shortcut in the bug list. Fainting in the mine still sends you to the entrance, but everything not worn or held drops on the floor where you fell. You (or your partner) can go back down for it. If you are still in the mine when the season resets, or your dropped pack is still down there, it moves to the lost-and-found chest below. The game says it clearly, e.g. "Your pack spilled on floor 18. It will be lost when the season turns." Do this first; it does not need the boss.
 
