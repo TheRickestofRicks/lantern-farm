@@ -413,3 +413,5 @@ Let us pick the cabin's floor from a large pool of types (wood planks, tile, sto
 
 - Log every action, move, and note from both players to a per-game file, so we can review our games afterwards.
 - Plus a plan note: when we hibernate, both players take a break together so one person is not left tending the crops alone.
+
+- **Bug (minor, from Rick 2026-11-28):** the safe-floor lantern text "A lantern you can rest by." never says what resting does. Show the gain in the tile text and legal action (e.g. "rest (+25 energy, once per visit)"), matching rules.json rest_energy.
