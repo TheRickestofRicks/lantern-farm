@@ -18,6 +18,7 @@ New bugs get logged in this section first (this used to be docs/BUGS.md, folded 
 Severity: **critical** (blocks play or loses saves), **major** (a feature is broken but there's a workaround), **minor** (cosmetic or inconsistent).
 
 ### Open
+- Strawberry runners spread onto a neighbouring tile but show the generic seed sprite. Expected: a unique runner sprite (small leaf/runner start). Seen Day 79 at r3c1 next to r3c2. (Rick, 2026-11-29)
 | Found | Bug | Severity | Notes |
 |---|---|---|---|
 | 2026-11-28 | Pickaxe already at copper, but the forge only offers "forge to copper"; iron pickaxe cannot be made | critical | Blocks tool progression. Expected: a copper pickaxe offers the iron upgrade (and gold after). Watering can forges to iron fine, so it is pickaxe-specific. Lead (Lumen, read-only look): pickaxe tier lives on the item itself (mine.py tool_tier reads the held/pack slot), while other tools use the farm-wide tool_tiers table. The forge likely reads or writes the farm-wide table for the pickaxe (or calls tool_tier without the player), so it sees basic and offers copper again. Check the forge offer and set_tool_tier paths for the pickaxe. |
