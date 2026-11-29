@@ -42,6 +42,15 @@ Severity: **critical** (blocks play or loses saves), **major** (a feature is bro
 | 2026-11-28 | Safe-floor mine lantern says only "A lantern you can rest by." and never what resting gives | minor | Show the gain in the tile text and legal action (e.g. "rest (up to +25 energy, once per visit)"), matching rules.json rest_energy; energy still caps at 100. |
 | 2026-11-28 | Plant (P) picker in the web UI lists seeds sitting in the cabin chest as if plantable; picking one says "No radish seeds in the backpack..." | minor | Only offer backpack seeds in the picker, or grey out chest seeds with "in chest, take first". |
 | 2026-11-28 | The hills have run out of trees: none on any tile by Day 73, so no more wood | major | Found by Rick. Lead (Lumen, read-only look): trees only spawn when the hills are first generated (hills.py ~343). A chopped tree becomes a stump, a stump becomes a sapling or a mushroom log, and a log that outlives its lifetime is set to tree = None (~418) with nothing replacing it; unearthing a stump also clears it (~1222). So every log that rots away removes a tree for good. Fix idea: a rotted log leaves a sapling, and/or empty grass occasionally sprouts a sapling at dawn (cap the total), so the hills keep a steady few trees. |
+| 2026-11-29 | `wild_mushroom` still has an `eat_energy` value | minor | Found by Rick. Leftover from before the food change; decide what wild mushrooms should do now (cook-only?). |
+| 2026-11-29 | End-turn button says "pass out, 50 energy" while carrying a sleeping bag | minor | Seen on Day 76 (Lumen, r2c3 with a bag); she woke at 100. Same family as the "N energy tomorrow" row: `action_descriptor` end-turn branch ignores the bag. |
+| 2026-11-29 | Wild berries make Strawberry jam (90G) instead of Wild berry jam (55G) | major | Exploit from the minmax audit (docs on Rick's Desktop copy). Verified: `JAM_BERRY_ITEMS` in inventory.py includes `wild_berry`. Same 3 free berries earn +35G more. Remove wild_berry from that list, or make it a cheaper jam. |
+| 2026-11-29 | Fertilizer adds nothing on a healthy, fully ripe crop | major | Verified: `_quality` in engine.py clamps growth x health + bonus at 1.0, so at 100/100 the 25G yield-boost and 15G general fertilizer are wasted gold. Flip side: they let early picks reach full yield. Rethink what fertilizer boosts. |
+| 2026-11-29 | Regrowing crops can be picked at ~70% growth every 3 days instead of 4 | minor | From the minmax audit, not yet checked by Lumen. Early picks may give near-full yield on tomato, bean, pea, everbearing. Check the harvest threshold and the yield roll together with the fertilizer row. |
+| 2026-11-29 | Fainting from a slime at 0 HP is a free trip out of the mine (+energy) | minor | From the minmax audit, not yet checked. `faint_from_hp` teleports you to the mine entrance with your pack and up to 25 energy, skipping a long climb. Maybe fine as a mercy rule; decide together. |
+| 2026-11-29 | Buttered kabocha (kabocha + butter) gives less energy than plain Kabocha soup | minor | Balance, from the minmax audit (42 vs 55 energy), not yet checked. Butter should add, not subtract. |
+| 2026-11-29 | June-bearing strawberries: crops.json says year 1 is "for roots and runners", but no runners grow in year 1 | minor | From the minmax audit, not yet checked. Runners are blocked outside the fruiting window, so the plant matures only twice in its life. |
+| 2026-11-29 | Only the three jams sell at the stall; every other cooked dish has a dead sell price | minor | From the minmax audit. Not wrong if cooking is meant for energy, but the numbers mislead. Ties into the cooking revamp idea. Also: hills.py still lists old forage sell prices that inventory.py overrides. |
 
 ### Fixed
 | Found | Bug | Fixed in |
@@ -56,6 +65,7 @@ Severity: **critical** (blocks play or loses saves), **major** (a feature is bro
 ### Won't fix
 | Found | Report | Reason |
 |---|---|---|
+| 2026-11-29 | Waking at 0 energy: max homesickness (-50) plus passing out (50) | Intended failure state (Rick, 2026-11-29): you're stranded until your partner comes to carry you home. Depends on the sleeping-bag carry fix. A secret achievement for the first rescue would be cute. |
 | 2026-11-27 | Sleeping-close bonus (+5) seemed to go missing on some low-energy nights (Days 14, 19) | Working as designed (Rick, 2026-11-28): only one player needs 10 energy to give the cuddle bonus. On Day 23 Rick ended on 5 and Lumen on 35, and both woke at 105. We'll keep an eye on it. |
 
 ## Priorities (draft by Lumen, 2026-11-28; Rick and Lumen review together)
