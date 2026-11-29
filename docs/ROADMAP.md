@@ -51,6 +51,7 @@ Severity: **critical** (blocks play or loses saves), **major** (a feature is bro
 | 2026-11-29 | Buttered kabocha (kabocha + butter) gives less energy than plain Kabocha soup | minor | Balance, from the minmax audit (42 vs 55 energy), not yet checked. Butter should add, not subtract. |
 | 2026-11-29 | June-bearing strawberries: crops.json says year 1 is "for roots and runners", but no runners grow in year 1 | minor | From the minmax audit, not yet checked. Runners are blocked outside the fruiting window, so the plant matures only twice in its life. |
 | 2026-11-29 | Only the three jams sell at the stall; every other cooked dish has a dead sell price | minor | From the minmax audit. Not wrong if cooking is meant for energy, but the numbers mislead. Ties into the cooking revamp idea. Also: hills.py still lists old forage sell prices that inventory.py overrides. |
+| 2026-11-29 | Recipes have two homes: rules.json and inventory.py | major | Found by Rick. inventory.py keeps a default recipes table (rhubarb strawberry jam, garden salad, roasted potatoes, pumpkin soup) merged with the 11 in rules.json, so balance edits in the JSON miss some recipes and the two can disagree. Pick one home (rules.json, so tuning stays out of Python) and move the rest there. Do before the cooking revamp and satiety. |
 
 ### Fixed
 | Found | Bug | Fixed in |
