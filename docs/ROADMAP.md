@@ -164,6 +164,9 @@ Fixes the slime-faint shortcut in the bug list. Fainting in the mine still sends
 ## Idea (Later): lost-and-found chest behind a floor 25 boss (Rick, 2026-11-29)
 Items lost at a season reset are not destroyed: they go into a chest on floor 25 guarded by a boss. Beating the boss opens it. Gives the deep mine a real goal, ideally done together. Needs a boss fight system (HP, attacks, reward, maybe art), so it waits until after the simpler pack-drop rule.
 
+## Idea: satiety, fast and slow energy (Rick, 2026-11-29)
+Needs time of day first. Food gives two kinds of energy: fast energy arrives right away (jam toast, sweets), slow energy drains into your energy bar over the day (potatoes, stews, hearty meals). Slow energy is capped at 50 and shown as a second, softer bar under energy. The snack limit goes from 2 to 3 a day, for three meals. Gives every cooked dish a job and fixes the "most dishes are traps" finding from the minmax audit.
+
 ## Idea: snow days pause plant growth (Rick, 2026-11-26)
 - On snow days, crops don't advance a growth stage (growth is paused, not lost).
 - Open questions: does watering still count/carry over? Do greenhouse or indoor plants ignore it? Show a "snowed in — growth paused" note on affected tiles.
