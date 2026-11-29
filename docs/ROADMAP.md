@@ -158,6 +158,12 @@ Parked items and leftovers from the design docs (`docs/plan-hills-and-mine.md`, 
 - Winter market stall or special order board that occasionally buys a cooked meal.
 - The rest of the rune system: Shatter (splash mining), waystones (attune a cleared tile and teleport back for a small energy cost, replacing the removed elevator), and a homeward rune at high levels. Runestone crafting and the first pickaxe yield enchants plus Nimble are already in at the Creation Table.
 
+## Idea: mine faint drops your pack (Rick, 2026-11-29)
+Fixes the slime-faint shortcut in the bug list. Fainting in the mine still sends you to the entrance, but everything not worn or held drops on the floor where you fell. You (or your partner) can go back down for it. If you are still in the mine when the season resets, or your dropped pack is still down there, it moves to the lost-and-found chest below. The game says it clearly, e.g. "Your pack spilled on floor 18. It will be lost when the season turns." Do this first; it does not need the boss.
+
+## Idea (Later): lost-and-found chest behind a floor 25 boss (Rick, 2026-11-29)
+Items lost at a season reset are not destroyed: they go into a chest on floor 25 guarded by a boss. Beating the boss opens it. Gives the deep mine a real goal, ideally done together. Needs a boss fight system (HP, attacks, reward, maybe art), so it waits until after the simpler pack-drop rule.
+
 ## Idea: snow days pause plant growth (Rick, 2026-11-26)
 - On snow days, crops don't advance a growth stage (growth is paused, not lost).
 - Open questions: does watering still count/carry over? Do greenhouse or indoor plants ignore it? Show a "snowed in — growth paused" note on affected tiles.
