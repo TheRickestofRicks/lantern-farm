@@ -67,7 +67,7 @@ A Nimble enchant on the boots you are wearing subtracts 1 from each paid step. I
 
 Everyone has 100 HP. Energy and HP are separate.
 
-**Sleeping in the cabin.** Ending your turn anywhere inside the cabin is cabin sleep. You wake at the bed. Energy starts at 100, plus any comfort bonuses from last night, and HP fills to 100. A night in the cabin also clears homesickness.
+**Sleeping in the cabin.** Ending your turn anywhere inside the cabin is cabin sleep. You wake at the bed. Energy starts at 100 (less any sleep debt, see Time of day), plus any comfort bonuses from last night, and HP fills to 100. A night in the cabin also clears homesickness.
 
 Comfort bonuses only apply to a night spent in the cabin, and they stack:
 
@@ -85,6 +85,35 @@ The morning cap can reach 140 (100 + 10 + 10 + 10 + 10). The fireplace and the s
 **Passing out.** End the turn away from the cabin without a sleeping bag, and you pass out where you fell, waking with 50 energy. HP is unchanged. Passing out in the mine wakes at the hills mine entrance with 50 energy (pack kept), unless you had a sleeping bag and the season did not change.
 
 **Mid-day faint.** If HP reaches 0 (usually from a slime), you faint immediately, wake at the hills mine entrance with 25 energy, and HP is restored only up to 50. The pack is kept.
+
+---
+
+## Time of day, night, and sleep debt
+
+First version (LUM-76). Every number is in `rules.json` under `time`.
+
+**Your clock.** Each player has their own clock for the day, 0 to 240 game minutes. The page and `look` show it as a 24-hour clock (one game minute is 6 real minutes, so minute 60 is 06:00 and minute 120 is 12:00). Both of you still end the day together: it turns when you have both ended your turn, and you each wake at that day's sunrise.
+
+**Actions cost minutes.** An action takes as many minutes as it costs energy (1 energy = 1 minute). Walking is 1 minute per tile. Free actions (eating, looking, ending your turn) cost no minutes. Better tools will later cut the minutes without changing the energy cost (not built yet).
+
+**Daylight.** Every season is centred on midday (minute 120).
+
+| Season | Sunrise | Sunset |
+|---|---|---|
+| Spring | 06:00 | 18:00 |
+| Summer | 04:00 | 20:00 |
+| Autumn | 06:00 | 18:00 |
+| Winter | 07:42 | 16:18 |
+
+**Night.** Outdoor actions between sunset and sunrise take double the minutes (energy stays the same). Outdoors is the farm, the hills and the town. The cabin and the mine are indoors, so there is no penalty. A carried lantern will later remove it (not built yet).
+
+**Sleep.** You need 80 minutes of sleep and you always wake at sunrise. Your sleep is the minutes you had left in your day plus the next day's minutes up to sunrise, so turning in early gives a long night. Every full hour (10 minutes) short of 80 costs 10 max energy next day. Less than an hour short costs nothing and changes nothing. The penalty is sleep debt: it stacks night after night and only a full sleep (80 or more minutes) clears it. Debt lowers your energy cap, so Promise Rings, the Ring of Self-Reliance and cabin comforts all sit on top of the lowered cap.
+
+**Out of day.** If your clock reaches minute 240 while you are awake, you fall asleep where you stand and your turn ends. You get no cabin comforts for that night, even in the cabin.
+
+**Sleep debt of 100 or more.** You pass out for 12 hours. You wake in the cabin bed at sunrise plus 120 minutes (so half your next day is gone), with 50 energy and your debt reset to 50. No comfort bonuses, and no homesickness from where you fell.
+
+**Preview.** `look` and the web page show the time, sunrise and sunset, your sleep debt, and how much sleep you would get if you ended your turn now and what it would cost.
 
 ---
 
