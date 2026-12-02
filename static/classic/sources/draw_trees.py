@@ -595,3 +595,32 @@ if __name__ == "__main__":
                 im.save(os.path.join(OUT, name + ".png"))
     sheet(imgs, os.path.join(OUT, "sheet.png"))
     print("ok", len(imgs))
+
+
+# ------------------------------------------------------------------ harvestable chestnut (fallen nuts)
+def fallen_chestnut_draw(img, cx, cy, s=6, flip=False):
+    """A tiny glossy chestnut on an existing RGBA image (any size)."""
+    d = ImageDraw.Draw(img, "RGBA")
+    f = -1 if flip else 1
+    nut, ink = (138, 78, 40), (90, 50, 24)
+    pale, shine = (226, 198, 150), (196, 140, 90)
+    d.ellipse([cx - s, cy - s * 0.85, cx + s, cy + s * 0.95], fill=nut + (255,), outline=ink + (255,), width=1)
+    tip = [(cx, cy - s * 1.2), (cx + s * 0.4 * f, cy - s * 0.45), (cx - s * 0.22 * f, cy - s * 0.45)]
+    d.polygon(tip, fill=nut + (255,))
+    d.line([tip[0], (cx, cy - s * 1.4)], fill=ink + (255,), width=1)
+    hx, hy = cx - s * 0.08 * f, cy + s * 0.42
+    d.ellipse([hx - s * 0.42, hy - s * 0.26, hx + s * 0.42, hy + s * 0.26], fill=pale + (255,), outline=ink + (220,), width=1)
+    d.ellipse([cx - s * 0.5 * f - s * 0.22, cy - s * 0.3, cx - s * 0.5 * f + s * 0.22, cy + s * 0.12], fill=shine + (150,))
+
+
+def add_fallen_nuts(img, snow=False):
+    """Paint three fallen chestnuts at the base of a 256px classic grown chestnut."""
+    # Positions are for the shipped 256x256 classic trees.
+    if snow:
+        spots = [(100, 232, 5.5, False), (122, 235, 5, True), (152, 232, 5.5, True)]
+    else:
+        spots = [(98, 230, 5.5, False), (118, 234, 5, True), (154, 229, 5.5, True)]
+    out = img.convert("RGBA").copy()
+    for x, y, s, fl in spots:
+        fallen_chestnut_draw(out, x, y, s=s, flip=fl)
+    return out

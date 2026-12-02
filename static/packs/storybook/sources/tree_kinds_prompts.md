@@ -21,3 +21,10 @@ Acorn, chestnut and maple seed inventory icons. Generated with GenerateImage at 
 - Acorn: "A single oak acorn as an inventory item icon, slightly three-quarter view, a glossy golden-brown nut with a textured scaly cap and a short curved stem. Soft parchment ink-and-watercolour style ... subject only, centered, flat vivid magenta/rose background."
 - Chestnut: "A single sweet chestnut nut ... plump glossy rich reddish-brown, pointed tip, pale creamy oval hilum at the base, no spiky green husk. Same style and magenta field."
 - Maple seed: "A maple samara, the double helicopter seed ... two papery tan-gold wings joined at a small brown seed, slightly tilted, fine vein hatching. Same style and magenta field."
+
+
+## Harvestable chestnut (2026-12-02)
+
+A grown chestnut with a dropped chestnut is one sprite, `tree_chestnut_grown_nuts` (and `_snow`), instead of the tree plus a separate `forage_chestnut` overlay. The dropped nut is autumn-only, but autumn can snow (4% in rules), so a snow twin is included.
+
+The tree itself is the existing `tree_chestnut_grown` / `_snow` painting. Fallen nuts were generated on a magenta field with the tree and the chestnut item icon as references, keyed like the other trees, then composited onto the original paintings so only the nuts differ. Three tiny glossy reddish-brown chestnuts with pale hilums sit at the base of the trunk (on or just in front of the snow mound in winter).

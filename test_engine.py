@@ -10830,6 +10830,77 @@ class HillsPlantHotkeyWeb(unittest.TestCase):
         self.assertEqual(data.get("commands"), [])
         self.assertIn("tree seed", (data.get("afterFirst", {}).get("toast") or data.get("toast") or "").lower())
 
+
+class ChestnutHarvestable20261202(unittest.TestCase):
+    """A grown chestnut with a dropped chestnut is one harvestable tree sprite, not a forage overlay."""
+
+    def test_sprite_key_uses_the_nuts_suffix(self):
+        from sprites import parse_sprite_key
+        tile = {"type": "grass", "tree": {"stage": "grown", "species": "chestnut"},
+                "forage": {"kind": "chestnut"}}
+        self.assertEqual(sprite_key(tile), "hills_grass_tree_chestnut_grown_nuts")
+        self.assertEqual(sprite_key(tile, "snow"), "hills_grass_snow_tree_chestnut_grown_nuts")
+        for key in ("hills_grass_tree_chestnut_grown_nuts",
+                    "hills_grass_tree_chestnut_grown_forage_chestnut"):
+            info = parse_sprite_key(key)
+            self.assertEqual((info["tree"], info["tree_kind"], info["forage"]), ("grown", "chestnut", "chestnut"))
+        snow = parse_sprite_key("hills_grass_snow_tree_chestnut_grown_nuts")
+        self.assertTrue(snow["snow"])
+        self.assertEqual(snow["forage"], "chestnut")
+        # Other trees, or a chestnut forage on bare grass, keep the overlay suffix.
+        oak = {"type": "grass", "tree": {"stage": "grown", "species": "oak"}, "forage": {"kind": "chestnut"}}
+        self.assertEqual(sprite_key(oak), "hills_grass_tree_oak_grown_forage_chestnut")
+        bare = {"type": "grass", "forage": {"kind": "chestnut"}}
+        self.assertEqual(sprite_key(bare), "hills_grass_forage_chestnut")
+
+    def test_storybook_uses_the_nuts_tree_and_falls_back(self):
+        from packs import layers_for_key, load_manifest
+        import copy
+        man = load_manifest("storybook")
+        for key, want in (
+            ("hills_grass_tree_chestnut_grown_nuts", "tree_chestnut_grown_nuts.png"),
+            ("hills_grass_tree_chestnut_grown_forage_chestnut", "tree_chestnut_grown_nuts.png"),
+            ("hills_grass_snow_tree_chestnut_grown_nuts", "tree_chestnut_grown_nuts_snow.png"),
+        ):
+            layers = layers_for_key(key, man)
+            self.assertEqual(len(layers), 2, key)
+            self.assertTrue(layers[1]["file"].endswith(want), (key, layers))
+        # No nuts art: the plain grown tree, not a missing layer.
+        thin = copy.deepcopy(man)
+        del thin["overlays"]["tree_chestnut_grown_nuts"]
+        del thin["overlays"]["tree_chestnut_grown_nuts_snow"]
+        layers = layers_for_key("hills_grass_tree_chestnut_grown_nuts", thin)
+        self.assertEqual(len(layers), 3)
+        self.assertTrue(layers[1]["file"].endswith("tree_chestnut_grown.png"), layers)
+        self.assertIn("forage_chestnut", layers[2]["file"])
+        snow = layers_for_key("hills_grass_snow_tree_chestnut_grown_nuts", thin)
+        self.assertTrue(snow[1]["file"].endswith("tree_chestnut_grown_snow.png"), snow)
+
+    def test_classic_harvestable_is_the_tree_with_nuts_not_the_old_overlay(self):
+        from sprites import svg_for_key
+        nuts = svg_for_key("hills_grass_tree_chestnut_grown_nuts")
+        plain = svg_for_key("hills_grass_tree_chestnut_grown")
+        self.assertIn("data:image/png;base64,", nuts)
+        self.assertNotEqual(nuts, plain)
+        self.assertNotIn("translate(-22,6)", nuts)
+        # The old generic key still uses the forage overlay.
+        self.assertIn("translate(-22,6)", svg_for_key("hills_grass_tree_grown_forage_chestnut"))
+        snow = svg_for_key("hills_grass_snow_tree_chestnut_grown_nuts")
+        self.assertIn("data:image/png;base64,", snow)
+        self.assertNotEqual(snow, svg_for_key("hills_grass_snow_tree_chestnut_grown"))
+
+    def test_both_packs_ship_the_art(self):
+        from packs import PACKS_ROOT, load_manifest
+        man = load_manifest("storybook")
+        root = Path(__file__).parent
+        for name in ("tree_chestnut_grown_nuts", "tree_chestnut_grown_nuts_snow"):
+            rel = man["overlays"].get(name)
+            self.assertEqual(rel, f"overlays/{name}.png", name)
+            self.assertTrue((root / "static/packs/storybook" / rel).is_file(), name)
+            self.assertTrue((root / "static/classic/trees" / f"{name}.png").is_file(), name)
+        # The old overlay stays as a fallback for a bare chestnut or another tree.
+        self.assertTrue((root / "static/packs/storybook" / man["overlays"]["forage_chestnut"]).is_file())
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -13411,7 +13482,10 @@ class TreeKindSprites20261202(unittest.TestCase):
             tile = {"type": "grass", "tree": {"stage": "grown", "species": kind},
                     "forage": {"kind": "chestnut"}}
             key = sprite_key(tile)
-            self.assertEqual(key, f"hills_grass_tree_{kind}_grown_forage_chestnut")
+            if kind == "chestnut":
+                self.assertEqual(key, "hills_grass_tree_chestnut_grown_nuts")
+            else:
+                self.assertEqual(key, f"hills_grass_tree_{kind}_grown_forage_chestnut")
             info = parse_sprite_key(key)
             self.assertEqual((info["tree"], info["tree_kind"], info["forage"]), ("grown", kind, "chestnut"))
         # A chestnut forage item on a bare tile, and a chestnut tree with no forage, stay distinct.
@@ -13526,6 +13600,8 @@ const keys = %s;
 console.log(JSON.stringify(keys.map(k => { const p = parseHillsSpriteKey(k); return p && [p.tree, p.treeKind, p.forage, p.snow, p.type]; })));
 """ % json.dumps([
             "hills_grass_tree_chestnut_grown_forage_chestnut",
+            "hills_grass_tree_chestnut_grown_nuts",
+            "hills_grass_snow_tree_chestnut_grown_nuts",
             "hills_grass_snow_tree_oak_stump",
             "hillside_tree_maple_sapling",
             "hills_grass_tree_grown",
@@ -13537,6 +13613,8 @@ console.log(JSON.stringify(keys.map(k => { const p = parseHillsSpriteKey(k); ret
         got = json.loads(proc.stdout.strip().splitlines()[-1])
         self.assertEqual(got, [
             ["grown", "chestnut", "chestnut", False, "grass"],
+            ["grown", "chestnut", "chestnut", False, "grass"],
+            ["grown", "chestnut", "chestnut", True, "grass"],
             ["stump", "oak", None, True, "grass"],
             ["sapling", "maple", None, False, "hillside"],
             ["grown", None, None, False, "grass"],

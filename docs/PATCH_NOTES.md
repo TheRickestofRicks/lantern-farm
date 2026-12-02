@@ -2,6 +2,7 @@
 
 ## 2026-12-02
 
+- Harvestable chestnut trees. A grown chestnut with a dropped chestnut under it is drawn as the same tree with a few tiny nuts at the base (`hills_grass_tree_chestnut_grown_nuts`), not the old flat forage overlay. Autumn can snow (4%), so there is a snow twin. A pack without the nuts sprite falls back to the plain grown tree, then to the old overlay. Classic is the existing PIL tree with three small nuts painted on (`static/classic/sources/draw_trees.py`).
 - Tree seed icons. Acorns, chestnuts and maple seeds have Storybook inventory pictures (the same ink-and-watercolour style as the wood and forage icons; the old flat vector placeholders are replaced) and simple Classic drawings (`static/classic/sources/draw_seeds.py`).
 - In the hills, <kbd>P</kbd> plants a tree seed from the backpack, with the same cycle as the farm: one seed plants at once, several seeds cycle with P and confirm with Enter.
 - Cabin floors. Inside the cabin, `lay chestnut floor`, `lay oak floor` or `lay maple floor` (10 energy, 1 piece of that wood from your backpack) changes the whole room's floor. The button shows up in Legal Actions only when you carry that wood, and not for the floor you already have. Laying another floor replaces the old one (its wood is not refunded). Old saves keep the original floor until you lay one. Each floor has Classic art (drawn in code) and Storybook art (image-generated), and the cabin description names the floor.

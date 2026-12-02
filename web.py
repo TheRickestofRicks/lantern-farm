@@ -1655,7 +1655,12 @@ PAGE = r"""<!DOCTYPE html>
     }
     function parseHillsSpriteKey(key) {
       key = String(key || "").trim().toLowerCase();
-      let forage = null, tree = null, treeKind = null, snow = false;
+      let forage = null, tree = null, treeKind = null, snow = false, nuts = false;
+      if (key.length >= 5 && key.slice(-5) === "_nuts") {
+        nuts = true;
+        forage = "chestnut";
+        key = key.slice(0, -5);
+      }
       const forageKinds = ["oyster_mushroom", "wild_onion", "wild_berry", "wild_mushroom", "chestnut"];
       for (let i = 0; i < forageKinds.length; i++) {
         const suffix = "_forage_" + forageKinds[i];
@@ -1705,6 +1710,7 @@ PAGE = r"""<!DOCTYPE html>
         tree: tree,
         treeKind: treeKind,
         forage: forage,
+        nuts: nuts,
         snow: snow,
         hills: true
       };
@@ -1960,12 +1966,19 @@ PAGE = r"""<!DOCTYPE html>
           const ov = pack.overlays || {};
           // A kind sprite when the pack has one, else the generic tree for the stage.
           const kindBase = parsed.treeKind ? ("tree_" + parsed.treeKind + "_" + parsed.tree) : null;
-          const tfile = (kindBase && parsed.snow && ov[kindBase + "_snow"])
+          const harvestable = parsed.tree === "grown" && parsed.treeKind === "chestnut" && parsed.forage === "chestnut";
+          const nutsName = harvestable ? ("tree_chestnut_grown_nuts" + (parsed.snow ? "_snow" : "")) : null;
+          const tfile = (nutsName && ov[nutsName])
+            || (harvestable && parsed.snow && ov["tree_chestnut_grown_nuts"])
+            || (kindBase && parsed.snow && ov[kindBase + "_snow"])
             || (kindBase && !parsed.snow && ov[kindBase])
             || (snowName && ov[snowName])
             || ov["tree_" + parsed.tree];
           if (!tfile) return null;
           layers.push("/static/packs/" + pack.id + "/" + tfile);
+          if (harvestable && nutsName && (ov[nutsName] || (parsed.snow && ov["tree_chestnut_grown_nuts"]))) {
+            return layers;
+          }
         }
         if (parsed.forage) {
           const ffile = pack.overlays && pack.overlays["forage_" + parsed.forage];

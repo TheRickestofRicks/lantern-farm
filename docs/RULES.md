@@ -260,7 +260,7 @@ Every tree is a chestnut, an oak, or a maple. A chopped tree's stump keeps its k
 
 `plant <seed>` on an empty hills grass or hillside tile (no tree, stump, log, or forage; not the mine entrance) for 10 energy, in spring, summer, or autumn. It becomes a sapling and grows like any other tree. In the web UI, P plants in the hills the same way it plants on the farm: one tree seed in the backpack plants at once, and several cycle with P and confirm with Enter.
 
-**Chestnuts.** On the first dawn of autumn, every grown chestnut tree drops one chestnut under it (once a year per tree). `forage` it (5 energy, foraging XP). A chestnut is the same item as the store's chestnut: roast it at the kitchen, or plant it for another tree. Oaks and maples drop nothing yet.
+**Chestnuts.** On the first dawn of autumn, every grown chestnut tree drops one chestnut under it (once a year per tree). `forage` it (5 energy, foraging XP). The tree is drawn with a few tiny chestnuts at its base while the dropped nut is still there. A chestnut is the same item as the store's chestnut: roast it at the kitchen, or plant it for another tree. Oaks and maples drop nothing yet.
 
 **Autumn sprouting.** Each autumn, one or two chestnut saplings sprout on their own on empty hills grass: one on the first day of autumn, and a second on a later autumn day (10% a day) if the hills have room. They never land on a tile with a tree, stump, log, or forage. A mushroom log that rots away still leaves plain grass.
 

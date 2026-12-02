@@ -280,7 +280,10 @@ def layers_for_key(key: str, manifest: dict | None) -> list[dict] | None:
         if ffile:
             layers.append({"role": "fertilizer", "file": ffile})
     if parsed.get("hills"):
-        if typ_tree := parsed.get("tree"):
+        typ_tree = parsed.get("tree")
+        typ_kind = parsed.get("tree_kind")
+        used_nuts = False
+        if typ_tree:
             name = f"tree_{typ_tree}"
             names = [name]
             if parsed.get("snow"):
@@ -290,14 +293,28 @@ def layers_for_key(key: str, manifest: dict | None) -> list[dict] | None:
                 kname = f"tree_{typ_kind}_{typ_tree}"
                 names = ([f"{kname}_snow"] if parsed.get("snow") else [kname]) + names
             tfile = ""
+            used_nuts = False
+            harvestable = (
+                typ_tree == "grown"
+                and typ_kind == "chestnut"
+                and parsed.get("forage") == "chestnut"
+            )
+            if harvestable:
+                nuts_names = [f"tree_chestnut_grown_nuts{'_snow' if parsed.get('snow') else ''}"]
+                if parsed.get("snow"):
+                    nuts_names.append("tree_chestnut_grown_nuts")
+                names = nuts_names + names
             for cand in names:
                 tfile = _pack_file(manifest, overlays.get(cand) or "")
                 if tfile:
+                    used_nuts = "grown_nuts" in cand
                     break
             if not tfile:
                 return None
             layers.append({"role": "crop", "file": tfile})
         if typ_forage := parsed.get("forage"):
+            if typ_tree == "grown" and typ_kind == "chestnut" and typ_forage == "chestnut" and used_nuts:
+                return layers
             ffile = _pack_file(manifest, overlays.get(f"forage_{typ_forage}") or "")
             if not ffile:
                 return None

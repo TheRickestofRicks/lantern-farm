@@ -165,6 +165,7 @@ def sprite_key(tile: dict, weather: str | None = None, row: int | None = None, c
         if (weather or "").strip().lower() == "snow":
             key += "_snow"
         tree = tile.get("tree") if isinstance(tile.get("tree"), dict) else None
+        species = None
         if tree and tree.get("stage"):
             species = str(tree.get("species") or "").strip().lower()
             if species in TREE_KINDS and tree["stage"] in TREE_KIND_STAGES:
@@ -173,7 +174,11 @@ def sprite_key(tile: dict, weather: str | None = None, row: int | None = None, c
                 key += f"_tree_{tree['stage']}"
         forage = tile.get("forage") if isinstance(tile.get("forage"), dict) else None
         if forage and forage.get("kind"):
-            key += f"_forage_{forage['kind']}"
+            # A grown chestnut with a dropped chestnut is one harvestable tree, not a separate overlay.
+            if tree and tree.get("stage") == "grown" and species == "chestnut" and forage.get("kind") == "chestnut":
+                key += "_nuts"
+            else:
+                key += f"_forage_{forage['kind']}"
         return key
     if not tile or tile.get("type") == "cabin":
         w = (weather or "").strip().lower()
@@ -223,6 +228,11 @@ def _parse_hills_sprite_key(key: str) -> dict | None:
     tree = None
     tree_kind = None
     snow = False
+    nuts = False
+    if raw.endswith("_nuts"):
+        nuts = True
+        forage = "chestnut"
+        raw = raw[: -len("_nuts")]
     # forage and tree suffixes, longest first
     for kind in ("oyster_mushroom", "wild_mushroom", "wild_onion", "wild_berry", "chestnut"):
         suffix = "_forage_" + kind
@@ -267,6 +277,7 @@ def _parse_hills_sprite_key(key: str) -> dict | None:
         "tree": tree,
         "tree_kind": tree_kind,
         "forage": forage,
+        "nuts": nuts,
         "snow": snow,
         "hills": True,
     }
@@ -1458,11 +1469,12 @@ def _hills_ground(kind: str, snow: bool = False) -> str:
 
 
 @functools.lru_cache(maxsize=64)
-def _classic_tree_image(kind: str, stage: str, snow: bool) -> str | None:
+def _classic_tree_image(kind: str, stage: str, snow: bool, *, nuts: bool = False) -> str | None:
     """The classic per-kind tree art (PIL-drawn, see static/classic/sources) as an <image>."""
     if kind not in TREE_KINDS or stage not in TREE_KIND_STAGES:
         return None
-    path = CLASSIC_TREES / f"tree_{kind}_{stage}{'_snow' if snow else ''}.png"
+    extra = "_nuts" if nuts else ""
+    path = CLASSIC_TREES / f"tree_{kind}_{stage}{extra}{'_snow' if snow else ''}.png"
     try:
         data = base64.b64encode(path.read_bytes()).decode("ascii")
     except OSError:
@@ -1490,9 +1502,23 @@ def _classic_seed_png(name: str) -> str | None:
     return _classic_item_png(CLASSIC_SEEDS, name)
 
 
-def _tree_overlay(stage: str, kind: str | None = None, snow: bool = False) -> str:
+def _harvestable_chestnut(info: dict | None) -> bool:
+    """True when this tile is a grown chestnut with a dropped chestnut under it."""
+    info = info or {}
+    return (
+        info.get("tree") == "grown"
+        and info.get("tree_kind") == "chestnut"
+        and info.get("forage") == "chestnut"
+    )
+
+
+def _tree_overlay(stage: str, kind: str | None = None, snow: bool = False, *, nuts: bool = False) -> str:
     if kind:
-        art = _classic_tree_image(kind, stage, bool(snow))
+        art = _classic_tree_image(kind, stage, bool(snow), nuts=bool(nuts))
+        if art:
+            return art
+        if nuts:
+            art = _classic_tree_image(kind, stage, bool(snow), nuts=False)
         if art:
             return art
     if stage == "stump":
@@ -1600,7 +1626,11 @@ def svg_hills_tile(info: dict) -> str:
     if typ == "mine_entrance":
         layers.append(_mine_entrance_overlay(closed=bool(info.get("closed", True))))
     if info.get("tree"):
-        layers.append(_tree_overlay(info["tree"], info.get("tree_kind"), bool(info.get("snow"))))
+        nuts = _harvestable_chestnut(info)
+        layers.append(_tree_overlay(info["tree"], info.get("tree_kind"), bool(info.get("snow")), nuts=nuts))
+        if nuts:
+            # Nuts are already in the tree sprite; do not also draw the old forage overlay.
+            return _svg("\n".join(layers))
     if info.get("forage"):
         layers.append(_forage_overlay(info["forage"]))
     return _svg("\n".join(layers))
