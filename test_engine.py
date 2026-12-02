@@ -6972,6 +6972,26 @@ class ShopChestWebUi(unittest.TestCase):
         self.assertRegex(data.get("energyHud") or "", r"100/100")
         self.assertNotIn("over-max", data.get("energyHudClass") or "")
 
+    def test_web_hud_subtracts_sleep_debt_from_the_energy_cap(self):
+        import web
+        from hills import set_player_place, AREA_FARM
+        crops = load_crops()
+        rules = load_rules()
+        state = fresh_state(crops, weather_seed=1, rules=rules)
+        state["current_player"] = P1
+        set_player_place(state, P1, AREA_FARM, CABIN_ROW, CABIN_COL)
+        state["players"][P1]["energy"] = 3
+        state["players"][P1]["energy_max"] = 85
+        state["players"][P1]["sleep_debt"] = 15
+        payload = web.api_payload(state, crops, player=P1)
+        self.assertEqual(payload["base_energy"], 85)
+        self.assertEqual((payload.get("energy_base") or {}).get(P1), 85)
+        html = web.render_page(viewer=P1)
+        data = self._run_jsdom(payload, html)
+        self.assertRegex(data.get("energyHud") or "", r"3/85")
+        self.assertNotRegex(data.get("energyHud") or "", r"3/100")
+        self.assertRegex(data.get("energyHudLabel") or "", r"3 of 85")
+
     def test_shop_panel_is_buy_only_and_recipe_book_still_crafts(self):
         import web
         from hills import set_player_place, AREA_FARM
@@ -12004,11 +12024,12 @@ class Round2SnowPickaxeHomesickAndCombat(unittest.TestCase):
         self.assertIn("5", header)
         payload = web.api_payload(self.state, self.crops, player=P1)
         self.assertEqual((payload.get("homesickness") or {}).get(P1), 5)
-        # Same mine floor together: no penalty, stacks stay, full bag energy, and it is not a night away.
+        # Same mine floor together: no penalty, stacks clear, full bag energy.
         set_player_place(self.state, P1, AREA_MINE, 1, 1, floor=8)
         set_player_place(self.state, P2, AREA_MINE, 3, 3, floor=8)
         msg = self._end_day()
-        self.assertEqual(self.state["players"][P1]["homesickness"], 5)
+        self.assertEqual(self.state["players"][P1]["homesickness"], 0)
+        self.assertEqual(self.state["players"][P1].get("nights_away") or 0, 0)
         self.assertEqual(self.state["players"][P1]["energy"], 100)
         self.assertEqual(self.state["players"][P2]["energy"], 100)
         joined = " ".join(
@@ -12016,12 +12037,18 @@ class Round2SnowPickaxeHomesickAndCombat(unittest.TestCase):
             if int(e.get("day") or 0) == int(self.state["day"])
         )
         self.assertIn("heart is", joined.lower())
-        # Different mine floors: penalty applies again.
+        self.assertIn("clears homesickness", joined.lower())
+        from describe import turn_header_lines
+        header = " ".join(turn_header_lines(self.state, self.crops, viewer=P1))
+        self.assertNotIn("homesick", header.lower())
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        self.assertEqual((payload.get("homesickness") or {}).get(P1) or 0, 0)
+        # Different mine floors after a cleared night is a fresh first night away (free).
         set_player_place(self.state, P1, AREA_MINE, 2, 2, floor=6)
         set_player_place(self.state, P2, AREA_MINE, 2, 2, floor=8)
         self._end_day()
-        self.assertEqual(self.state["players"][P1]["homesickness"], 10)
-        self.assertEqual(self.state["players"][P1]["energy"], 90)
+        self.assertEqual(self.state["players"][P1]["homesickness"], 0)
+        self.assertEqual(self.state["players"][P1]["energy"], 100)
         # A night in the cabin clears it.
         inside(self.state, P1, "bed")
         inside(self.state, P2, "bed")
@@ -12030,6 +12057,28 @@ class Round2SnowPickaxeHomesickAndCombat(unittest.TestCase):
         self.assertGreaterEqual(self.state["players"][P1]["energy"], 100)
         header = " ".join(turn_header_lines(self.state, self.crops, viewer=P1))
         self.assertNotIn("homesick", header.lower())
+
+    def test_mine_mini_map_only_marks_players_on_the_same_floor(self):
+        from hills import set_player_place, AREA_MINE
+        from mine import ensure_mine, describe_mine_tile
+        from describe import ascii_map, _avatar_mark
+        ensure_mine(self.state, self.rules)
+        set_player_place(self.state, P1, AREA_MINE, 1, 2, floor=2)
+        set_player_place(self.state, P2, AREA_MINE, 2, 1, floor=1)
+        mark1 = (display_name(P1) or P1 or "?").strip()[:1].upper()
+        mark2 = (display_name(P2) or P2 or "?").strip()[:1].upper()
+        self.assertEqual(_avatar_mark(self.state, 1, 2, area=AREA_MINE, floor=1), "")
+        self.assertEqual(_avatar_mark(self.state, 1, 2, area=AREA_MINE, floor=2), mark1)
+        self.assertEqual(_avatar_mark(self.state, 2, 1, area=AREA_MINE, floor=1), mark2)
+        self.assertEqual(_avatar_mark(self.state, 2, 1, area=AREA_MINE, floor=2), "")
+        floor1 = ascii_map(self.state, area=AREA_MINE, viewer=P2)
+        # The floor-1 map must not show the other player, who is on floor 2 at r1c2.
+        self.assertNotIn(f" {mark1}", floor1.split("row 1")[1].split("row 2")[0] if "row 1" in floor1 else floor1)
+        # Look at the floor-1 tile at the other player's column should not name them.
+        text = describe_mine_tile(self.state, 1, 1, 2, self.rules)
+        self.assertNotIn("standing here", text.lower())
+        text2 = describe_mine_tile(self.state, 2, 1, 2, self.rules)
+        self.assertIn("standing here", text2.lower())
 
     def test_legal_actions_on_the_farm_cabin_tile_list_every_move(self):
         """Standing on the outside cabin tile, every engine-legal move is listed."""
@@ -15121,14 +15170,16 @@ class TimeMechanics(unittest.TestCase):
         self._act("look")
         self.assertEqual(self.slot1["minute"], 60)
 
-    def test_walking_is_ten_minutes_per_tile(self):
+    def test_walking_is_five_minutes_per_tile(self):
         stand(self.state, P1, 2, 1)
         before = self.slot1["energy"]
         ok, msg = self._act("move right")
         self.assertTrue(ok, msg)
         step = engine.step_energy(self.rules)
         self.assertEqual(before - self.slot1["energy"], step)
-        rate = self.dt.minutes_per_energy(self.rules)
+        rate = self.dt.walk_minutes_per_energy(self.rules)
+        self.assertEqual(rate, 1)
+        self.assertFalse(self.dt.walk_night_double(self.rules))
         self.assertEqual(self.slot1["minute"], 60 + step * rate)
 
     def test_night_doubles_outdoor_minutes_but_not_energy(self):
@@ -15142,6 +15193,21 @@ class TimeMechanics(unittest.TestCase):
         spent = before - self.slot1["energy"]
         rate = self.dt.minutes_per_energy(self.rules)
         self.assertEqual(self.slot1["minute"], 190 + 2 * spent * rate)
+
+    def test_walking_is_not_doubled_at_night(self):
+        stand(self.state, P1, 2, 1)
+        self.slot1["minute"] = 190
+        before = self.slot1["energy"]
+        ok, msg = self._act("move right")
+        self.assertTrue(ok, msg)
+        spent = before - self.slot1["energy"]
+        self.assertGreater(spent, 0)
+        walk = self.dt.walk_minutes_per_energy(self.rules)
+        self.assertEqual(self.slot1["minute"], 190 + spent * walk)
+        self.assertEqual(
+            self.dt.action_minutes(self.state, P1, "move", spent, 190, "farm", self.rules),
+            spent * walk,
+        )
 
     def test_early_morning_before_sunrise_is_night_too(self):
         self.slot1["minute"] = 30
@@ -15164,35 +15230,57 @@ class TimeMechanics(unittest.TestCase):
         self.assertEqual(self.dt.tool_minute_factor(self.state, P1, "till", self.rules), 1.0)
         self.assertFalse(self.dt.lantern_removes_night_penalty(self.state, P1))
         self.assertEqual(self.dt.minutes_per_energy(self.rules), 2)
+        self.assertEqual(self.dt.walk_minutes_per_energy(self.rules), 1)
+        self.assertFalse(self.dt.walk_night_double(self.rules))
 
     def test_sleep_projection_and_penalty_maths(self):
         # Spring: the next sunrise is minute 60, so sleep = minutes left + 60.
         cases = [
-            (60, 240, True, 0),    # long night
-            (160, 140, True, 0),
-            (180, 120, True, 0),   # needs 80, gets 120
-            (220, 80, True, 0),    # exactly enough
-            (221, 79, False, 0),   # 1 minute short is under an hour: no penalty
-            (230, 70, False, 10),  # 10 short is a full hour
-            (235, 65, False, 10),  # 15 short is still one hour
-            (240, 60, False, 20),  # 20 short is two hours
+            # minute, effective, wall, full, penalty
+            (60, 180, 240, True, 0),    # day sleep counts half, still a full night
+            (160, 130, 140, True, 0),
+            (180, 120, 120, True, 0),   # night only, 120 effective
+            (220, 80, 80, True, 0),     # exactly enough
+            (221, 79, 79, False, 0),    # 1 minute short is under 10 minutes: no penalty
+            (230, 70, 70, False, 5),    # 10 short is one chunk: -5
+            (235, 65, 65, False, 5),    # 15 short is still one chunk
+            (240, 60, 60, False, 10),   # 20 short is two chunks: -10
         ]
-        for minute, slept, full, penalty in cases:
+        for minute, effective, wall, full, penalty in cases:
             self.slot1["minute"] = minute
             proj = self.dt.project_sleep(self.state, P1, self.rules)
-            self.assertEqual(proj["minutes"], slept, minute)
+            self.assertEqual(proj["minutes"], effective, minute)
+            self.assertEqual(proj["wall"], wall, minute)
             self.assertEqual(proj["full"], full, minute)
             self.assertEqual(proj["penalty"], penalty, minute)
 
-    def test_debt_stacks_and_a_full_sleep_clears_it(self):
+    def test_debt_stacks_and_extra_sleep_past_eighty_repays_it(self):
+        self.assertEqual(self.dt.sleep_debt_per_10(self.rules), 5)
+        self.assertEqual(self.dt.debt_repay_minutes_per_10(self.rules), 5)
         self.slot1["sleep_debt"] = 30
         self.slot1["minute"] = 240
         proj = self.dt.project_sleep(self.state, P1, self.rules)
-        self.assertEqual(proj["debt_after"], 50)
+        # 20 minutes short is two chunks: +10, debt 40.
+        self.assertEqual(proj["penalty"], 10)
+        self.assertEqual(proj["debt_after"], 40)
+        # Exactly 80 effective minutes does not wipe leftover debt.
+        self.slot1["minute"] = 220
+        proj = self.dt.project_sleep(self.state, P1, self.rules)
+        self.assertEqual(proj["minutes"], 80)
+        self.assertTrue(proj["full"])
+        self.assertEqual(proj["cleared"], 0)
+        self.assertEqual(proj["debt_after"], 30)
+        # 20 extra night minutes (bed at 20:00) repay 40 debt, so 30 clears.
+        self.slot1["minute"] = 200
+        proj = self.dt.project_sleep(self.state, P1, self.rules)
+        self.assertEqual(proj["minutes"], 100)
+        self.assertEqual(proj["cleared"], 30)
+        self.assertEqual(proj["debt_after"], 0)
+        # An early night through to sunrise also has enough extra to clear 30.
         self.slot1["minute"] = 100
         proj = self.dt.project_sleep(self.state, P1, self.rules)
         self.assertEqual(proj["debt_after"], 0)
-        # A sub-hour miss neither adds debt nor clears it.
+        # A sub-chunk miss neither adds debt nor clears it.
         self.slot1["minute"] = 221
         proj = self.dt.project_sleep(self.state, P1, self.rules)
         self.assertEqual(proj["debt_after"], 30)
@@ -15204,31 +15292,39 @@ class TimeMechanics(unittest.TestCase):
         self.slot2["minute"] = 100
         self._end_both()
         s1, s2 = self.state["players"][P1], self.state["players"][P2]
-        self.assertEqual(s1["sleep_debt"], 10)
-        self.assertEqual(s1["energy"], 90)
-        self.assertEqual(s1["energy_max"], 90)
+        self.assertEqual(s1["sleep_debt"], 5)
+        self.assertEqual(s1["energy"], 95)
+        self.assertEqual(s1["energy_max"], 95)
         self.assertEqual(s2["sleep_debt"], 0)
         self.assertEqual(s2["energy"], 100)
         self.assertEqual(s1["minute"], 60)
         self.assertEqual(s2["minute"], 60)
-        self.assertEqual(engine.player_base_cap(self.state, P1, self.rules), 90)
+        self.assertEqual(engine.player_base_cap(self.state, P1, self.rules), 95)
         log_text = " ".join(str(e.get("text") or "") for e in (self.state.get("log") or []))
         self.assertIn("slept only 70 of 80 minutes", log_text)
 
-    def test_debt_carries_across_nights_then_a_full_night_clears_it(self):
+    def test_debt_carries_across_nights_then_extra_sleep_clears_it(self):
         inside(self.state, P1, "bed")
         inside(self.state, P2, "bed")
         self.slot1["minute"] = 240
         self.slot2["minute"] = 100
         self._end_both()
-        self.assertEqual(self.state["players"][P1]["sleep_debt"], 20)
-        self.assertEqual(self.state["players"][P1]["energy"], 80)
+        self.assertEqual(self.state["players"][P1]["sleep_debt"], 10)
+        self.assertEqual(self.state["players"][P1]["energy"], 90)
         self.state["current_player"] = P1
         self.state["players"][P1]["minute"] = 240
         self.state["players"][P2]["minute"] = 100
         self._end_both()
-        self.assertEqual(self.state["players"][P1]["sleep_debt"], 40)
-        self.assertEqual(self.state["players"][P1]["energy"], 60)
+        self.assertEqual(self.state["players"][P1]["sleep_debt"], 20)
+        self.assertEqual(self.state["players"][P1]["energy"], 80)
+        # A night of exactly 80 does not repay the 20.
+        self.state["current_player"] = P1
+        self.state["players"][P1]["minute"] = 220
+        self.state["players"][P2]["minute"] = 220
+        self._end_both()
+        self.assertEqual(self.state["players"][P1]["sleep_debt"], 20)
+        self.assertEqual(self.state["players"][P1]["energy"], 80)
+        # An early night through to sunrise has enough extra past 80 to clear it.
         self.state["current_player"] = P1
         self.state["players"][P1]["minute"] = 120
         self.state["players"][P2]["minute"] = 120
@@ -15243,13 +15339,13 @@ class TimeMechanics(unittest.TestCase):
         self.slot1["minute"] = 100
         self.slot2["minute"] = 100
         engine.set_cabin_fire(self.state, True)
-        # The preview and the real morning agree: 100 - 0 debt (full sleep clears it) + fire.
+        # Early night through to sunrise has enough extra past 80 to clear 30; fire adds on top.
         self.assertEqual(engine.preview_wake_energy(self.state, P1, self.rules), 100 + 10)
         self.slot1["minute"] = 240
-        # 30 debt + 20 new = 50 debt: cap 50, fire still adds on top.
-        self.assertEqual(engine.preview_wake_energy(self.state, P1, self.rules), 100 - 50 + 10)
+        # 30 debt + 10 new (20 minutes short) = 40 debt: cap 40, fire still adds on top.
+        self.assertEqual(engine.preview_wake_energy(self.state, P1, self.rules), 100 - 40 + 10)
         self._end_both()
-        self.assertEqual(self.state["players"][P1]["energy"], 100 - 50 + 10)
+        self.assertEqual(self.state["players"][P1]["energy"], 100 - 40 + 10)
 
     def test_outlook_only_gains_words_when_the_night_costs_something(self):
         inside(self.state, P1, "bed")
@@ -15259,7 +15355,47 @@ class TimeMechanics(unittest.TestCase):
         )
         self.slot1["minute"] = 235
         text = sleep_outlook(self.state, P1, self.rules)
-        self.assertIn("short sleep (65 of 80 minutes): -10 max energy", text)
+        self.assertIn("short sleep (65 of 80 minutes): -5 max energy", text)
+        # Exactly 80 minutes meets the need but does not wipe leftover debt.
+        self.slot1["sleep_debt"] = 15
+        self.slot1["minute"] = 220
+        text = sleep_outlook(self.state, P1, self.rules)
+        self.assertIn("85 energy tomorrow", text)
+        self.assertIn("sleep debt 15 remains", text)
+        self.assertIn("8 more effective minutes past 80", text)
+        self.assertNotIn("shook off", text)
+
+    def test_eighty_minutes_does_not_wipe_debt_or_claim_it_cleared(self):
+        inside(self.state, P1, "bed")
+        inside(self.state, P2, "bed")
+        engine.set_cabin_fire(self.state, True)
+        self.slot1["sleep_debt"] = 15
+        self.slot1["minute"] = 220
+        self.slot2["minute"] = 100
+        self._end_both()
+        s1 = self.state["players"][P1]
+        # 80 effective minutes, 15 debt remains: 85 cap plus the fire.
+        self.assertEqual(s1["sleep_debt"], 15)
+        self.assertEqual(s1["energy"], 95)
+        self.assertEqual(s1["energy_max"], 95)
+        from describe import turn_header_lines
+        header = " ".join(turn_header_lines(self.state, self.crops, viewer=P1))
+        # Status is energy / base cap (100 minus debt); fire can take you over that cap.
+        self.assertIn("95/85 energy", header)
+        log_text = " ".join(str(e.get("text") or "") for e in (self.state.get("log") or []))
+        self.assertIn("15 sleep debt remains", log_text)
+        self.assertNotIn("shook off the sleep debt", log_text)
+        # An earlier night through to sunrise has enough extra past 80 to clear 15.
+        self.state["current_player"] = P1
+        self.state["players"][P1]["sleep_debt"] = 15
+        self.state["players"][P1]["minute"] = 200
+        self.state["players"][P2]["minute"] = 200
+        inside(self.state, P1, "bed")
+        inside(self.state, P2, "bed")
+        self._end_both()
+        self.assertEqual(self.state["players"][P1]["sleep_debt"], 0)
+        log_text = " ".join(str(e.get("text") or "") for e in (self.state.get("log") or []))
+        self.assertIn("shook off the sleep debt", log_text)
 
     def test_you_can_stay_up_past_midnight_and_the_clock_keeps_going(self):
         self._till_ready()
@@ -15284,12 +15420,12 @@ class TimeMechanics(unittest.TestCase):
         self.slot1["minute"] = 260
         self.slot2["minute"] = 100
         # Bed at 02:00, woke at 06:00: 40 minutes until sunrise, 40 minutes of rest
-        # left after 16 hours, so 40 of sleep, -40 debt, plus the fire.
-        self.assertEqual(engine.preview_wake_energy(self.state, P1, self.rules), 100 - 40 + 10)
+        # left after 16 hours, so 40 of sleep, -20 debt, plus the fire.
+        self.assertEqual(engine.preview_wake_energy(self.state, P1, self.rules), 100 - 20 + 10)
         self._end_both()
         s1, s2 = self.state["players"][P1], self.state["players"][P2]
-        self.assertEqual(s1["sleep_debt"], 40)
-        self.assertEqual(s1["energy"], 70)
+        self.assertEqual(s1["sleep_debt"], 20)
+        self.assertEqual(s1["energy"], 90)
         self.assertEqual(s1["minute"], 60)
         self.assertEqual(s1["woke_at"], 60)
         self.assertEqual(s2["energy"], 110)
@@ -15308,10 +15444,12 @@ class TimeMechanics(unittest.TestCase):
         s1 = self.state["players"][P1]
         self.assertEqual(s1["area"], "cabin")
         self.assertEqual((s1["row"], s1["col"]), tuple(__import__("cabin").CABIN_BED))
-        self.assertEqual(s1["sleep_debt"], 50)
-        self.assertEqual(s1["minute"], 60 + 120)
-        self.assertEqual(s1["energy"], 50)
-        self.assertEqual(s1["energy_max"], 50)
+        # 12 hours after the short night, then the next sunrise: a long rest
+        # that covers the 80 and repays the 90, waking at 06:00 with 100 energy.
+        self.assertEqual(s1["sleep_debt"], 0)
+        self.assertEqual(s1["minute"], 60)
+        self.assertEqual(s1["energy"], 100)
+        self.assertEqual(s1["energy_max"], 100)
         self.assertNotIn("long_passout", s1)
         self.assertEqual(self.state["players"][P2]["minute"], 60)
         log_text = " ".join(str(e.get("text") or "") for e in (self.state.get("log") or []))
@@ -15347,7 +15485,8 @@ class TimeMechanics(unittest.TestCase):
         self.assertEqual(view["sunrise_clock"], "06:00")
         self.assertEqual(view["sunset_clock"], "18:00")
         self.assertEqual(view["sky"], "sun")
-        self.assertEqual(view["sleep"]["minutes"], 240)
+        self.assertEqual(view["sleep"]["minutes"], 180)
+        self.assertEqual(view["sleep"]["wall"], 240)
         self.assertEqual(view["players"][P2]["clock"], "06:00")
         lines = self.dt.look_lines(self.state, P1, self.rules)
         self.assertIn("sunrise 06:00, sunset 18:00", lines[0])
@@ -15360,7 +15499,7 @@ class TimeMechanics(unittest.TestCase):
         text = describe_state(self.state, self.crops, viewer=P1)
         self.assertIn("Time: ", text)
         self.assertIn("sunrise 06:00, sunset 18:00", text)
-        self.assertIn("Tonight: 70 of 80 minutes of sleep: -10 max energy (sleep debt 30)", text)
+        self.assertIn("Tonight: 70 of 80 minutes of sleep: -5 max energy (sleep debt 25)", text)
         self.assertIn("sleep debt 20", text)
 
     def test_web_payload_carries_the_time_block(self):
@@ -15391,15 +15530,19 @@ class TimeMechanics(unittest.TestCase):
         proj = self.dt.project_sleep(self.state, P1, self.rules)
         self.assertEqual(proj["excess"], 10)
         self.assertEqual(proj["minutes"], 70)
-        self.assertEqual(proj["penalty"], 10)
+        self.assertEqual(proj["penalty"], 5)
         # A late wake: up only 60 minutes at midnight, so no exhaustion cut,
-        # and you sleep in past sunrise to get a full 80, waking at 08:00.
+        # and you sleep in past sunrise. 60 night minutes plus 20 day minutes
+        # at half credit is 70 effective, so you still wake at 08:00 with a
+        # 5-energy debt chunk.
         self.slot1["woke_at"] = 180
         self.slot1["minute"] = 240
         proj = self.dt.project_sleep(self.state, P1, self.rules)
         self.assertEqual(proj["excess"], 0)
-        self.assertEqual(proj["minutes"], 80)
-        self.assertTrue(proj["full"])
+        self.assertEqual(proj["wall"], 80)
+        self.assertEqual(proj["minutes"], 70)
+        self.assertFalse(proj["full"])
+        self.assertEqual(proj["penalty"], 5)
         self.assertEqual(proj["wake"], 80)
         self.assertEqual(proj["wake_clock"], "08:00")
 
@@ -15411,7 +15554,7 @@ class TimeMechanics(unittest.TestCase):
         self.assertTrue(proj["past_midnight"])
         self.assertEqual(proj["minutes"], 40)
         self.assertEqual(proj["excess"], 40)
-        self.assertEqual(proj["penalty"], 40)
+        self.assertEqual(proj["penalty"], 20)
         self.assertEqual(proj["wake"], 60)
         self.assertEqual(self.dt.format_clock(260, self.rules), "02:00")
 
@@ -15426,11 +15569,48 @@ class TimeMechanics(unittest.TestCase):
         s1, s2 = self.state["players"][P1], self.state["players"][P2]
         self.assertEqual(s1["minute"], 60)
         self.assertEqual(s1["woke_at"], 60)
-        self.assertEqual(s1["sleep_debt"], 40)
+        self.assertEqual(s1["sleep_debt"], 20)
         self.assertEqual(s2["minute"], 80)
         self.assertEqual(s2["woke_at"], 80)
-        self.assertEqual(s2["sleep_debt"], 0)
+        self.assertEqual(s2["sleep_debt"], 5)
         self.assertEqual(self.state["day"], 2)
+
+    def test_sunrise_collapse_preview_matches_day_turn_sleep(self):
+        # 24 hours after a 06:00 wake is minute 300 (next sunrise). The old bug
+        # treated that as a normal cabin night with 0 minutes of rest.
+        inside(self.state, P1, "bed")
+        inside(self.state, P2, "bed")
+        self.slot1["woke_at"] = 60
+        self.slot1["minute"] = 300
+        self.slot1["sleep_debt"] = 15
+        self.assertTrue(self.dt.is_exhaustion_passout(self.state, P1, self.rules))
+        outlook = sleep_outlook(self.state, P1, self.rules)
+        self.assertIn("pass out for 12 hours", outlook)
+        self.assertIn("wake at sunrise", outlook)
+        self.assertIn("cabin bed", outlook)
+        self.assertNotIn("sleep in the cabin", outlook)
+        self.assertNotIn("(0 of 80", outlook)
+        self.assertNotIn("short sleep", outlook)
+        self.assertNotIn("-80 max energy", outlook)
+        proj = self.dt.project_sleep(self.state, P1, self.rules)
+        # 12 hours of daylight (half credit) plus the night through to the
+        # next sunrise: 180 effective, which covers 80 and clears 15 debt.
+        self.assertEqual(proj["wall"], 240)
+        self.assertEqual(proj["minutes"], 180)
+        self.assertEqual(proj["wake"], 60)
+        self.assertEqual(proj["penalty"], 0)
+        self.assertEqual(proj["debt_after"], 0)
+        self.assertEqual(engine.preview_wake_energy(self.state, P1, self.rules), 100)
+        self.assertIn("180 of 80", outlook)
+        self.assertIn("100 energy tomorrow", outlook)
+        # Dawn placement and the preview agree: cabin bed, sunrise, no debt.
+        self._end_both()
+        s1 = self.state["players"][P1]
+        self.assertEqual(s1["area"], "cabin")
+        self.assertEqual(s1["minute"], 60)
+        self.assertEqual(s1["woke_at"], 60)
+        self.assertEqual(s1["sleep_debt"], 0)
+        self.assertEqual(s1["energy"], 100)
 
     def test_twenty_four_hours_awake_is_a_twelve_hour_pass_out_at_home(self):
         self._till_ready()
@@ -15451,18 +15631,22 @@ class TimeMechanics(unittest.TestCase):
         s1 = self.state["players"][P1]
         self.assertEqual(s1["area"], "cabin")
         self.assertEqual((s1["row"], s1["col"]), tuple(__import__("cabin").CABIN_BED))
-        self.assertEqual(s1["sleep_debt"], 50)
-        # Passed out at 300 (next sunrise), plus 12 hours = 180 on the new day.
-        self.assertEqual(s1["minute"], 180)
-        self.assertEqual(s1["woke_at"], 180)
-        self.assertEqual(s1["energy"], 50)
-        self.assertEqual(s1["energy_max"], 50)
+        # 12 hours from 06:00, then the next sunrise: wake at 06:00 with a long
+        # rest that covers the 80 and leaves no debt. No fire bonus.
+        self.assertEqual(s1["sleep_debt"], 0)
+        self.assertEqual(s1["minute"], 60)
+        self.assertEqual(s1["woke_at"], 60)
+        self.assertEqual(s1["energy"], 100)
+        self.assertEqual(s1["energy_max"], 100)
         self.assertNotIn("long_passout", s1)
         self.assertNotIn("passout_at", s1)
         self.assertEqual(self.state["players"][P2]["minute"], 60)
         # No fire bonus: a 24-hour pass-out blocks cabin comforts.
         log_text = " ".join(str(e.get("text") or "") for e in (self.state.get("log") or []))
-        self.assertIn("passes out", log_text.lower())
+        self.assertIn("passed out", log_text.lower())
+        self.assertIn("cabin bed", log_text.lower())
+        self.assertNotIn("homesick -", log_text.lower())
+        self.assertNotIn("homesick −", log_text.lower())
 
     def test_look_and_web_show_past_midnight_and_the_sixteen_hour_warning(self):
         self.slot1["woke_at"] = 60
@@ -15485,3 +15669,183 @@ class TimeMechanics(unittest.TestCase):
         page = web.render_page(viewer=P1)
         self.assertIn("past midnight", page)  # JS source contains the label
         self.assertIn("until_passout", page)
+
+    def test_look_notes_cover_the_time_and_sleep_rules(self):
+        from describe import describe_state
+        text = describe_state(self.state, self.crops, viewer=P1)
+        notes = text[text.rfind("Notes:"):]
+        self.assertIn("240-minute day", notes)
+        self.assertIn("2 minutes per energy", notes)
+        self.assertIn("1 minute per energy", notes)
+        self.assertIn("never doubled at night", notes)
+        self.assertIn("double time", notes)
+        self.assertIn("80 minutes of sleep", notes)
+        self.assertIn("past midnight", notes)
+        self.assertIn("16 hours awake", notes)
+        self.assertIn("sleep debt", notes)
+        self.assertIn("full 10 minutes short of 80", notes)
+        self.assertIn("−5 max energy", notes)
+        self.assertNotIn("−10 max energy", notes)
+        self.assertNotIn("full hour short of 80", notes)
+        self.assertIn("12-hour pass-out", notes)
+        self.assertIn("24 hours", notes)
+        self.assertIn("50% effective", notes)
+        self.assertIn("herbal tea that day makes daytime sleep count fully", notes)
+        self.assertIn("to make daytime sleep count fully wherever you sleep", notes)
+        self.assertIn("+10 energy tomorrow if you sleep in the cabin", notes)
+        self.assertIn("up longer than 24 hours", notes)
+        self.assertIn("wake at the next sunrise after those 12 hours", notes)
+        self.assertIn("even from the mine or a sleeping bag", notes)
+        self.assertIn("no comforts and no homesickness", notes)
+        self.assertIn("Less than 10 minutes short does nothing", notes)
+        self.assertIn("5 effective minutes per 10 debt", notes)
+        self.assertIn("A night of exactly 80 does not wipe leftover debt", notes)
+        self.assertNotIn("with 100 energy and no comfort bonuses", notes)
+        self.assertNotIn("full energy and full HP tomorrow", notes)
+        self.assertNotIn("clean 100", notes)
+
+    def test_daytime_sleep_counts_half_toward_the_eighty(self):
+        # 20 minutes of afternoon sun (16:00-18:00) plus 60 of night (18:00-24:00)
+        # is 70 effective, so a midnight bedtime after a sunrise wake is still full
+        # if they sleep through to 06:00, but an 80-minute window is 10 short.
+        self.assertEqual(self.dt.day_sleep_factor(self.rules), 0.5)
+        self.assertEqual(
+            self.dt.effective_sleep_minutes(160, 80, (60, 180), (60, 180), self.rules),
+            70,
+        )
+        # A 12-hour pass-out starting at next sunrise is all daylight.
+        self.slot1["woke_at"] = 60
+        self.slot1["minute"] = 300
+        self.slot1["long_passout"] = True
+        self.slot1["passout_at"] = 300
+        proj = self.dt.project_sleep(self.state, P1, self.rules)
+        # 12 hours, then the next sunrise: 06:00-06:00, 180 effective, no debt.
+        self.assertEqual(proj["wall"], 240)
+        self.assertEqual(proj["minutes"], 180)
+        self.assertEqual(proj["penalty"], 0)
+        self.assertEqual(proj["debt_after"], 0)
+        self.assertEqual(proj["wake"], 60)
+        self.assertEqual(proj["wake_clock"], "06:00")
+
+    def test_herbal_tea_makes_daytime_sleep_count_fully(self):
+        # Late wake, bed at midnight: 60 night + 20 day after sunrise.
+        # Without tea that is 70 effective; with tea the 20 day minutes count
+        # fully, so you meet 80 and get no debt, in the cabin or a bag.
+        self.slot1["woke_at"] = 180
+        self.slot1["minute"] = 240
+        self.assertEqual(
+            self.dt.effective_sleep_minutes(240, 80, (60, 180), (60, 180), self.rules),
+            70,
+        )
+        self.assertEqual(
+            self.dt.effective_sleep_minutes(240, 80, (60, 180), (60, 180), self.rules, factor=1.0),
+            80,
+        )
+        proj = self.dt.project_sleep(self.state, P1, self.rules)
+        self.assertEqual(proj["minutes"], 70)
+        self.assertEqual(proj["penalty"], 5)
+        self.slot1["herbal_tea"] = True
+        self.assertEqual(self.dt.player_day_sleep_factor(self.state, P1, self.rules), 1.0)
+        proj = self.dt.project_sleep(self.state, P1, self.rules)
+        self.assertEqual(proj["daytime_factor"], 1.0)
+        self.assertEqual(proj["minutes"], 80)
+        self.assertTrue(proj["full"])
+        self.assertEqual(proj["penalty"], 0)
+        # Sleeping bag, same clocks: tea still cancels the daytime penalty,
+        # and the +10 cabin bonus stays a cabin-only comfort.
+        from hills import set_player_place, AREA_HILLS
+        from inventory import add_to_pack, SLEEPING_BAG
+        set_player_place(self.state, P1, AREA_HILLS, 3, 3)
+        add_to_pack(self.state, P1, SLEEPING_BAG, 1, self.rules)
+        self.slot1["woke_at"] = 180
+        self.slot1["minute"] = 240
+        proj = self.dt.project_sleep(self.state, P1, self.rules)
+        self.assertEqual(proj["minutes"], 80)
+        self.assertEqual(engine.preview_wake_energy(self.state, P1, self.rules), 100)
+        inside(self.state, P1, "bed")
+        self.assertEqual(engine.preview_wake_energy(self.state, P1, self.rules), 110)
+        # The flag can turn the effect off without removing the cabin bonus.
+        self.rules = copy.deepcopy(self.rules)
+        self.rules["time"]["tea_negates_day_sleep_penalty"] = False
+        proj = self.dt.project_sleep(self.state, P1, self.rules)
+        self.assertEqual(proj["minutes"], 70)
+        self.assertEqual(proj["penalty"], 5)
+        self.assertEqual(engine.preview_wake_energy(self.state, P1, self.rules), 105)
+
+    def test_look_shows_up_longer_than_24_hours_not_past_midnight(self):
+        self.slot1["woke_at"] = 60
+        self.slot1["minute"] = 300
+        from describe import describe_state
+        text = describe_state(self.state, self.crops, viewer=P1)
+        time_line = [ln for ln in text.splitlines() if ln.startswith("Time:")][0]
+        self.assertIn("up longer than 24 hours", time_line)
+        self.assertNotIn("past midnight", time_line)
+        self.assertIn("you'll pass out for 12 hours and wake at sunrise at the cabin bed", text)
+        import web
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        info = payload["time"]
+        self.assertTrue(info["exhausted"])
+        self.assertFalse(info["past_midnight"])
+        page = web.render_page(viewer=P1)
+        self.assertIn("up longer than 24 hours", page)
+        outlook = sleep_outlook(self.state, P1, self.rules)
+        self.assertIn("pass out for 12 hours", outlook)
+        self.assertIn("wake at sunrise", outlook)
+        self.assertIn("cabin bed", outlook)
+        self.assertNotIn("sleeping bag", outlook.lower())
+        self.assertIn("no comforts or homesickness", outlook)
+
+    def test_twenty_four_hour_pass_out_overrides_mine_bag_and_season_shift(self):
+        from hills import set_player_place, AREA_MINE, AREA_CABIN
+        from mine import ensure_mine, mine_of
+        from inventory import add_to_pack, SLEEPING_BAG
+        from cabin import CABIN_BED
+        ensure_mine(self.state, self.rules)
+        # Last day of winter: next dawn is spring and the mine would re-roll.
+        self.state["day"] = 60
+        self.state["season"] = "winter"
+        self.state["weather"] = "snow"
+        mine = mine_of(self.state)
+        mine["season"] = "winter"
+        mine["year"] = 1
+        add_to_pack(self.state, P1, SLEEPING_BAG, 1, self.rules)
+        set_player_place(self.state, P1, AREA_MINE, 2, 1, floor=8)
+        inside(self.state, P2, "bed")
+        # 24 hours from winter sunrise (77) is minute 317.
+        self.slot1["woke_at"] = 77
+        self.slot1["minute"] = 317
+        self.slot1["long_passout"] = True
+        self.slot1["passout_at"] = 317
+        self.slot1["ended_turn"] = True
+        self.slot1["nights_away"] = 2
+        self.slot1["homesickness"] = 1
+        outlook = sleep_outlook(self.state, P1, self.rules)
+        self.assertIn("cabin bed", outlook)
+        self.assertNotIn("sleeping bag", outlook.lower())
+        self.assertIn("no comforts or homesickness", outlook)
+        preview = engine.preview_wake_energy(self.state, P1, self.rules)
+        self.assertEqual(preview, 100)
+        self.state["current_player"] = P2
+        ok, msg = self._act("end turn", P2)
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.state["day"], 61)
+        self.assertEqual(self.state["season"], "spring")
+        s1 = self.state["players"][P1]
+        self.assertEqual(s1["area"], AREA_CABIN)
+        self.assertEqual((s1["row"], s1["col"]), tuple(CABIN_BED))
+        self.assertIsNone(s1.get("floor"))
+        self.assertEqual(s1.get("homesickness") or 0, 0)
+        self.assertEqual(s1.get("nights_away") or 0, 0)
+        # 12 hours from 07:42, then the next (spring) sunrise: wake at 06:00
+        # with a long rest, no debt, 100 energy. No bag, no entrance evict.
+        self.assertEqual(s1["minute"], 60)
+        self.assertEqual(s1["woke_at"], 60)
+        self.assertEqual(s1["sleep_debt"], 0)
+        self.assertEqual(s1["energy"], 100)
+        log_text = " ".join(str(e.get("text") or "") for e in (self.state.get("log") or [])).lower()
+        self.assertIn("cabin bed", log_text)
+        self.assertNotIn("sleeping bag", log_text)
+        self.assertNotIn("mine entrance", log_text)
+        self.assertNotIn("homesick -", log_text)
+        self.assertNotIn("homesick −", log_text)
+

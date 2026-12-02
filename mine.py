@@ -1123,7 +1123,7 @@ def describe_mine_tile(state: dict, floor: int, row: int, col: int, rules: dict 
     body = ", ".join(bits) + "." if bits else "clear stone floor."
     from inventory import ground_look_phrase
     typ = "a safe chamber" if tile.get("type") == "mine_safe" else "a mine tunnel"
-    who_here = players_at(state, row, col, area=AREA_MINE)
+    who_here = players_at(state, row, col, area=AREA_MINE, floor=floor)
     who_bit = ""
     if who_here:
         names = ", ".join(display_name(n) for n in who_here)

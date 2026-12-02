@@ -7,10 +7,10 @@ morning's clock (260 is 02:00). Both players' days still turn together, when
 both have ended their turn or passed out.
 
 
-- Actions cost minutes_per_energy (2) minutes per energy spent. Walking is
-  derived the same way (1 tile is 5 energy, so 10 minutes). Free actions cost
-  0. Night doubling still applies (4 minutes per energy outdoors at night).
-  Hooks: tool_minute_factor
+- Most actions cost minutes_per_energy (2) minutes per energy spent, doubled
+  outdoors at night (4 minutes per energy). Walking uses walk_minutes_per_energy
+  (1), so one tile is 5 energy and 5 minutes, and is not doubled at night
+  unless walk_night_double is true. Free actions cost 0. Hooks: tool_minute_factor
   (later, better tools shave minutes without changing energy) and
   lantern_removes_night_penalty (later, a carried lantern).
 - Outdoor actions between sunset and sunrise take double minutes (not energy).
@@ -21,18 +21,29 @@ both have ended their turn or passed out.
 - Sleep: you need 80 minutes. Sleep is the time from when you go to bed until
   the next sunrise, or 80 minutes minus any time you've been up past 16 hours
   (160 minutes), whichever is longer (so an early night still sleeps through
-  to sunrise, and a late wake can sleep in). Each full hour (10 minutes)
-  short of 80 is -10 to max energy, stacking as sleep debt until a full night
-  clears it. Debt lowers the energy cap, so rings and cabin comforts sit on
-  top of it. You wake at bedtime plus the sleep you got, rolled onto the new
-  day's clock.
+  to sunrise, and a late wake can sleep in). Minutes that fall between
+  sunrise and sunset count at day_sleep_factor (0.5) toward that 80 and
+  toward clearing debt; night minutes count fully. Herbal tea drunk that
+  day makes daytime minutes count fully if tea_negates_day_sleep_penalty
+  is set, wherever you sleep, and still grants the cabin +10 bonus. The clock still advances
+  by the wall-clock minutes you slept. Each full 10 minutes short of 80
+  effective minutes is -10 to max energy, stacking as sleep debt. Effective
+  minutes past 80 repay debt at debt_repay_minutes_per_10 (5 minutes per
+  10 debt). A night of exactly 80 no longer wipes leftover debt. Less than
+  10 minutes short costs nothing. Debt lowers the energy cap, so rings and
+  cabin comforts sit on top of it. You wake at bedtime plus the wall-clock
+  sleep you got, rolled onto the new day's clock (pass-outs: see below).
 - After 16 hours awake, each further minute awake is subtracted from the 80
   minutes of rest you can still get (the same number already comes off the
   sunrise window if you woke at sunrise, so it is not counted twice).
-- At 24 hours awake (240 minutes) you pass out where you stand for 12 hours,
-  wake at the cabin bed, and the debt is reset to 50 with no comforts.
+- At 24 hours awake (240 minutes) you pass out where you stand for 12 hours
+  and then wake at the next sunrise after those 12 hours, at the cabin bed,
+  even from the mine or a sleeping bag. No comforts and no homesickness
+  from that night. The whole window is scored like any other sleep, so
+  daylight counts half and extra effective minutes past 80 can repay debt.
+  `look` labels the clock 'up longer than 24 hours' instead of 'past midnight'.
 - Debt of 100 or more after a night's sleep is the same 12-hour pass-out,
-  waking at sunrise plus 120 minutes.
+  then wake at the next sunrise after those 12 hours, at the cabin bed.
 """
 
 from __future__ import annotations
@@ -78,8 +89,45 @@ def real_minutes_per_minute(rules: dict | None = None) -> int:
 
 
 def minutes_per_energy(rules: dict | None = None) -> int:
-    """Game minutes charged per energy spent (walking: per tile times step energy)."""
+    """Game minutes charged per energy spent on non-walking actions."""
     return max(1, _int(time_cfg(rules), "minutes_per_energy", 2))
+
+
+def day_sleep_factor(rules: dict | None = None) -> float:
+    """How much daytime sleep counts toward the 80-minute need and clearing debt (night counts 1.0)."""
+    raw = time_cfg(rules).get("day_sleep_factor", 0.5)
+    try:
+        return min(1.0, max(0.0, float(raw)))
+    except (TypeError, ValueError):
+        return 0.5
+
+
+def tea_negates_day_sleep_penalty(rules: dict | None = None) -> bool:
+    """If true, herbal tea drunk today makes daytime sleep count fully."""
+    raw = time_cfg(rules).get("tea_negates_day_sleep_penalty", True)
+    if isinstance(raw, str):
+        return raw.strip().lower() not in {"0", "false", "no", "off"}
+    return bool(raw)
+
+
+def debt_repay_minutes_per_10(rules: dict | None = None) -> int:
+    """Effective minutes past 80 needed to clear 10 sleep debt."""
+    cfg = time_cfg(rules)
+    raw = cfg.get("debt_repay_minutes_per_10")
+    if raw is None:
+        raw = _sleep_cfg(rules).get("debt_repay_minutes_per_10", 5)
+    return max(1, _int({"v": raw}, "v", 5))
+
+
+def walk_minutes_per_energy(rules: dict | None = None) -> int:
+    """Game minutes charged per energy spent while walking (one tile is 5 energy, so 5 minutes)."""
+    return max(1, _int(time_cfg(rules), "walk_minutes_per_energy", 1))
+
+
+def walk_night_double(rules: dict | None = None) -> bool:
+    """Whether outdoor walking at night takes double minutes. Default: no."""
+    raw = time_cfg(rules).get("walk_night_double", False)
+    return bool(raw)
 
 
 def _sleep_cfg(rules: dict | None = None) -> dict:
@@ -95,8 +143,18 @@ def hour_minutes(rules: dict | None = None) -> int:
     return max(1, _int(_sleep_cfg(rules), "hour_minutes", 10))
 
 
+def sleep_debt_per_10(rules: dict | None = None) -> int:
+    """Max-energy penalty for each full 10 effective minutes short of 80."""
+    cfg = time_cfg(rules)
+    raw = cfg.get("sleep_debt_per_10")
+    if raw is None:
+        raw = _sleep_cfg(rules).get("penalty_per_hour", 5)
+    return max(0, _int({"v": raw}, "v", 5))
+
+
 def penalty_per_hour(rules: dict | None = None) -> int:
-    return max(0, _int(_sleep_cfg(rules), "penalty_per_hour", 10))
+    """Same as sleep_debt_per_10 (the setting used to be named penalty_per_hour)."""
+    return sleep_debt_per_10(rules)
 
 
 def awake_ok(rules: dict | None = None) -> int:
@@ -210,10 +268,18 @@ def sky_state(state: dict, player: str | None, rules: dict | None = None) -> str
     return "moon" if is_night(state, player, rules) else "sun"
 
 
-def comforts_blocked(state: dict, player: str | None) -> bool:
+def is_exhaustion_passout(state: dict, player: str | None, rules: dict | None = None) -> bool:
+    """True when this player is collapsing from 24 hours awake (or already has)."""
+    slot = ((state or {}).get("players") or {}).get(player or "") or {}
+    if slot.get("long_passout"):
+        return True
+    return minutes_awake(state, player, rules) >= awake_passout(rules)
+
+
+def comforts_blocked(state: dict, player: str | None, rules: dict | None = None) -> bool:
     """A 12-hour pass-out (sleep debt or 24 hours awake) gets no cabin comforts."""
     slot = ((state or {}).get("players") or {}).get(player or "") or {}
-    return bool(slot.get("long_passout") or slot.get("forced_sleep"))
+    return bool(slot.get("long_passout") or slot.get("forced_sleep") or is_exhaustion_passout(state, player, rules))
 
 
 # --- hooks for later ---------------------------------------------------------
@@ -243,16 +309,18 @@ def action_minutes(
     area: str | None,
     rules: dict | None = None,
 ) -> int:
-    """Minutes an action takes: energy times minutes_per_energy, doubled outdoors at night.
+    """Minutes an action takes.
 
-    Walking is derived the same way: tiles times step energy, then times the
-    minutes-per-energy rate (one tile is 5 energy, so 10 minutes).
+    Most actions: energy times minutes_per_energy (2), doubled outdoors at night.
+    Walking: tiles times step energy times walk_minutes_per_energy (1), so one
+    tile is 5 minutes, and not doubled at night unless walk_night_double.
     """
     spent = max(0, int(energy_spent))
     if spent <= 0:
         return 0
-    rate = minutes_per_energy(rules)
-    if verb in MOVE_VERBS:
+    walking = verb in MOVE_VERBS
+    rate = walk_minutes_per_energy(rules) if walking else minutes_per_energy(rules)
+    if walking:
         from engine import step_energy
 
         step = max(1, int(step_energy(rules)))
@@ -262,8 +330,10 @@ def action_minutes(
         base = spent * rate
     factor = tool_minute_factor(state, player, verb, rules)
     minutes = max(1, int(round(base * factor)))
+    doubles = walk_night_double(rules) if walking else True
     if (
-        is_outdoor_area(area)
+        doubles
+        and is_outdoor_area(area)
         and is_night_minute(state, start_minute, rules)
         and not lantern_removes_night_penalty(state, player)
     ):
@@ -294,6 +364,135 @@ def charge_action(
 
 # --- sleep -------------------------------------------------------------------
 
+
+def season_for_day_safe(day: int, rules: dict | None = None, crops: dict | None = None) -> str:
+    from engine import season_for_day, load_crops
+
+    return season_for_day(int(day), crops or load_crops())
+
+
+def daylight_for_abs_minute(
+    abs_minute: int,
+    today: tuple[int, int],
+    tomorrow: tuple[int, int],
+    rules: dict | None = None,
+) -> tuple[int, int]:
+    """(sunrise, sunset) in force at an absolute clock minute (past 240 is tomorrow)."""
+    return today if int(abs_minute) < day_minutes(rules) else tomorrow
+
+
+
+def player_day_sleep_factor(state: dict, player: str | None, rules: dict | None = None) -> float:
+    """Daytime sleep weight for this player tonight (1.0 if tea cancels the penalty)."""
+    factor = day_sleep_factor(rules)
+    if not tea_negates_day_sleep_penalty(rules) or not player:
+        return factor
+    from engine import player_drank_herbal_tea
+    if player_drank_herbal_tea(state, player):
+        return 1.0
+    return factor
+
+
+def effective_sleep_minutes(
+    start: int,
+    duration: int,
+    today: tuple[int, int],
+    tomorrow: tuple[int, int],
+    rules: dict | None = None,
+    factor: float | None = None,
+) -> int:
+    """Sleep in [start, start+duration) with daytime minutes counting at factor.
+
+    Night minutes (sunset until sunrise) count fully. The result is rounded
+    to the nearest minute and used for the 80-minute need and sleep debt.
+    factor defaults to day_sleep_factor (0.5). Pass 1.0 when herbal tea
+    negates the daytime penalty.
+    """
+    duration = max(0, int(duration))
+    if duration <= 0:
+        return 0
+    day_len = day_minutes(rules)
+    if factor is None:
+        factor = day_sleep_factor(rules)
+    try:
+        factor = min(1.0, max(0.0, float(factor)))
+    except (TypeError, ValueError):
+        factor = day_sleep_factor(rules)
+    total = 0.0
+    t = int(start)
+    end = t + duration
+    while t < end:
+        rise, sset = daylight_for_abs_minute(t, today, tomorrow, rules)
+        tod = t % day_len
+        if tod < rise:
+            nxt = t + (rise - tod)
+            daytime = False
+        elif tod < sset:
+            nxt = t + (sset - tod)
+            daytime = True
+        else:
+            nxt = t + (day_len - tod)
+            daytime = False
+        nxt = min(nxt, end)
+        chunk = nxt - t
+        total += chunk * (factor if daytime else 1.0)
+        t = nxt
+    return int(round(total))
+
+
+
+def next_sunrise_abs(
+    abs_minute: int,
+    bed_day: int,
+    rules: dict | None = None,
+    crops: dict | None = None,
+) -> int:
+    """Absolute minute of the first sunrise at or after abs_minute.
+
+    Minute 0 is midnight of bed_day, 240 is midnight of the next day, and
+    so on. Used to set a pass-out's wake to the next sunrise after the 12
+    hours are up, so you are not stuck on a daytime schedule.
+    """
+    day_len = day_minutes(rules)
+    t = max(0, int(abs_minute))
+    bed_day = max(1, int(bed_day))
+    for offset in range(0, 12):
+        rise = sunrise_for_day(bed_day + offset, rules, crops)
+        cand = offset * day_len + rise
+        if cand >= t:
+            return cand
+    return t
+
+
+def score_sleep_debt(debt: int, effective: int, rules: dict | None = None) -> dict:
+    """Add debt when effective sleep is under 80; repay proportionally past 80."""
+    needed = sleep_needed(rules)
+    debt = max(0, int(debt))
+    effective = max(0, int(effective))
+    if effective < needed:
+        missed = needed - effective
+        penalty = (missed // hour_minutes(rules)) * penalty_per_hour(rules)
+        return {
+            "needed": needed,
+            "met": False,
+            "penalty": penalty,
+            "cleared": 0,
+            "extra": 0,
+            "debt_after": debt + penalty,
+        }
+    extra = effective - needed
+    rate = debt_repay_minutes_per_10(rules)
+    cleared = min(debt, (extra * 10) // rate) if rate else min(debt, extra)
+    return {
+        "needed": needed,
+        "met": True,
+        "penalty": 0,
+        "cleared": cleared,
+        "extra": extra,
+        "debt_after": debt - cleared,
+    }
+
+
 def project_sleep(
     state: dict,
     player: str,
@@ -306,50 +505,74 @@ def project_sleep(
     Sleep is the longer of: the minutes until the next sunrise (on a clock that
     continues past 240), and the rest you can still get (80 minutes minus any
     minutes you have been awake past 16 hours). Going to bed early still sleeps
-    through to sunrise. Staying up past 16 hours cuts the 80; if you woke at
-    sunrise that cut matches the shrinking sunrise window, so it is not applied
-    twice. A late wake can sleep in past sunrise. You wake at bedtime plus the
-    sleep you got, minus 240 once the day turns.
+    through to sunrise. A late wake can sleep in past sunrise. Minutes that fall
+    in daylight count at day_sleep_factor (0.5) toward the 80-minute need and
+    toward clearing debt; night minutes count fully. You wake at bedtime plus
+    the wall-clock sleep you got, minus 240 once the day turns. Effective
+    minutes past 80 repay sleep debt at debt_repay_minutes_per_10 (5) per 10
+    debt; a night of exactly 80 does not wipe leftover debt. A 24-hour or
+    debt-100 pass-out lasts 12 hours, then wake is the next sunrise after that,
+    scored as one continuous sleep.
     """
     rules = _rules(rules)
     minute = player_minute(state, player, rules)
     day_len = day_minutes(rules)
     day = int(wake_day) if wake_day is not None else int(state.get("day") or 1) + 1
-    sunrise = sunrise_for_day(day, rules, crops)
+    today_dl = daylight(season_for_day_safe(max(1, day - 1), rules, crops), rules)
+    tomorrow_dl = daylight(season_for_day_safe(day, rules, crops), rules)
+    sunrise = tomorrow_dl[0]
+    bed_day = max(1, day - 1)
     until_sunrise = max(0, (day_len + sunrise) - minute)
     awake = minutes_awake(state, player, rules)
     excess = max(0, awake - awake_ok(rules))
     needed = sleep_needed(rules)
     rest_capacity = max(0, needed - excess)
-    slept = max(until_sunrise, rest_capacity)
-    missed = max(0, needed - slept)
-    hours = missed // hour_minutes(rules)
-    penalty = hours * penalty_per_hour(rules)
+    wall = max(until_sunrise, rest_capacity)
+    start = minute
+    factor = player_day_sleep_factor(state, player, rules)
+    exhaustion = is_exhaustion_passout(state, player, rules)
+    if exhaustion:
+        slot = ((state or {}).get("players") or {}).get(player or "") or {}
+        try:
+            start = int(slot.get("passout_at") if slot.get("passout_at") is not None else minute)
+        except (TypeError, ValueError):
+            start = minute
+        wall = pass_out_minutes(rules)
+        wall = next_sunrise_abs(start + wall, bed_day, rules, crops) - start
+    effective = effective_sleep_minutes(start, wall, today_dl, tomorrow_dl, rules, factor=factor)
     debt = sleep_debt(state, player)
-    full = slept >= needed
-    new_debt = 0 if full else debt + penalty
-    passout = new_debt >= pass_out_debt(rules)
-    wake_abs = minute + slept
-    wake = wake_abs - day_len
-    while wake >= day_len:
-        wake -= day_len
-    wake = max(0, wake)
+    scored = score_sleep_debt(debt, effective, rules)
+    passout = (not exhaustion) and scored["debt_after"] >= pass_out_debt(rules)
+    if passout:
+        wall = next_sunrise_abs(start + wall + pass_out_minutes(rules), bed_day, rules, crops) - start
+        effective = effective_sleep_minutes(start, wall, today_dl, tomorrow_dl, rules, factor=factor)
+        scored = score_sleep_debt(debt, effective, rules)
+    wake_abs = start + wall
+    wake = wrap_wake_minute(wake_abs - day_len, rules)
+    missed = max(0, needed - effective)
+    hours = missed // hour_minutes(rules)
     return {
-        "minutes": slept,
+        "minutes": effective,
+        "wall": wall,
         "needed": needed,
         "missed_hours": hours,
-        "penalty": penalty,
-        "full": full,
+        "penalty": scored["penalty"],
+        "cleared": scored["cleared"],
+        "extra": scored["extra"],
+        "full": scored["met"],
         "debt_before": debt,
-        "debt_after": debt_after_pass_out(rules) if passout else new_debt,
-        "passout": passout,
+        "debt_after": scored["debt_after"],
+        "passout": passout or exhaustion,
         "sunrise": sunrise,
         "awake": awake,
         "excess": excess,
         "until_sunrise": until_sunrise,
         "wake": wake,
         "wake_clock": format_clock(wake, rules),
-        "past_midnight": minute >= day_len,
+        "past_midnight": start >= day_len,
+        "exhaustion": exhaustion,
+        "daytime_factor": factor,
+        "repay_rate": debt_repay_minutes_per_10(rules),
     }
 
 
@@ -367,16 +590,44 @@ def _wake_note(proj: dict) -> str:
 
 
 def sleep_preview_text(proj: dict, rules: dict | None = None) -> str:
+    if proj.get("exhaustion"):
+        hours = pass_out_minutes(rules) // hour_minutes(rules)
+        return (
+            f"you'd pass out for {hours} hours and wake at sunrise at the cabin bed"
+            + (
+                f" ({proj['minutes']} of {proj['needed']} minutes of rest"
+                + (
+                    f", -{proj['penalty']} max energy, sleep debt {proj['debt_after']}"
+                    if proj.get("penalty")
+                    else (
+                        f", repaid {proj.get('cleared') or 0} sleep debt"
+                        if proj.get("cleared")
+                        else (", a full rest" if proj.get("full") else "")
+                    )
+                )
+                + ")"
+            )
+        )
     if proj.get("passout"):
         hours = pass_out_minutes(rules) // hour_minutes(rules)
         return (
-            f"{proj['minutes']} of {proj['needed']} minutes of sleep: sleep debt reaches "
-            f"{pass_out_debt(rules)}, so you would pass out for {hours} hours"
+            f"{proj['minutes']} of {proj['needed']} minutes of rest: sleep debt reaches "
+            f"{pass_out_debt(rules)}, so you would pass out for {hours} hours "
+            f"and wake at sunrise at the cabin bed (sleep debt {proj['debt_after']})"
         )
     if proj.get("full"):
-        if proj.get("debt_before"):
+        if proj.get("debt_before") and not proj.get("debt_after"):
             return (
-                f"{proj['minutes']} minutes of sleep: a full night clears your sleep debt"
+                f"{proj['minutes']} minutes of sleep: enough past 80 to clear your sleep debt"
+                + _wake_note(proj)
+            )
+        if proj.get("debt_after"):
+            rate = proj.get("repay_rate") or debt_repay_minutes_per_10(rules)
+            need = (int(proj["debt_after"]) * rate + 9) // 10
+            return (
+                f"{proj['minutes']} of {proj['needed']} minutes of sleep: "
+                f"sleep debt {proj['debt_after']} remains "
+                f"(need {need} more effective minutes past 80 to clear)"
                 + _wake_note(proj)
             )
         return f"{proj['minutes']} minutes of sleep: a full night" + _wake_note(proj)
@@ -386,8 +637,36 @@ def sleep_preview_text(proj: dict, rules: dict | None = None) -> str:
             f"-{proj['penalty']} max energy (sleep debt {proj['debt_after']})"
         )
     else:
-        text = f"{proj['minutes']} of {proj['needed']} minutes of sleep: no penalty (under an hour short)"
+        text = f"{proj['minutes']} of {proj['needed']} minutes of sleep: no penalty (under 10 minutes short)"
     return text + _wake_note(proj)
+
+
+def exhaustion_outlook_text(rules: dict | None = None, proj: dict | None = None) -> str:
+    """End-turn / look line when 24 hours awake overrides ordinary sleep."""
+    hours = pass_out_minutes(rules) // hour_minutes(rules)
+    extra = ""
+    if proj:
+        extra = (
+            f", {proj['minutes']} of {proj['needed']} minutes of rest"
+            + (
+                f" (-{proj['penalty']} max energy, sleep debt {proj['debt_after']})"
+                if proj.get("penalty")
+                else (" (a full rest)" if proj.get("full") else "")
+            )
+        )
+    return (
+        f"You'll pass out for {hours} hours and wake at sunrise at the cabin bed"
+        f"{extra}, no comforts or homesickness"
+    )
+
+
+def remaining_debt_need(proj: dict, rules: dict | None = None) -> int:
+    """Effective minutes past 80 still needed to clear leftover debt."""
+    debt = int(proj.get("debt_after") or 0)
+    if debt <= 0:
+        return 0
+    rate = int(proj.get("repay_rate") or debt_repay_minutes_per_10(rules))
+    return (debt * rate + 9) // 10
 
 
 def short_outlook_suffix(proj: dict, rules: dict | None = None) -> str:
@@ -396,6 +675,12 @@ def short_outlook_suffix(proj: dict, rules: dict | None = None) -> str:
         return f", but your sleep debt hits {pass_out_debt(rules)}: you'd pass out for 12 hours"
     if proj.get("penalty"):
         return f", short sleep ({proj['minutes']} of {proj['needed']} minutes): -{proj['penalty']} max energy"
+    if proj.get("full") and proj.get("debt_after"):
+        need = remaining_debt_need(proj, rules)
+        return (
+            f", sleep debt {proj['debt_after']} remains "
+            f"(need {need} more effective minutes past 80 to clear)"
+        )
     return ""
 
 
@@ -404,8 +689,9 @@ def apply_night_sleep(state: dict, rules: dict | None = None) -> dict:
 
     Runs before the dawn rebuild, while the slots still hold last night's
     minute (which may be past 240). state["day"] is already the new day.
-    A 24-hour pass-out already set on the slot is left alone (debt stays at
-    the reset value, no extra short-sleep penalty).
+    A 24-hour pass-out is scored as 12 hours of sleep (daytime minutes half
+    effective) at the cabin bed, with no comforts and no extra short-sleep
+    penalty on top of that window.
     """
     from engine import known_players, display_name, log_append
 
@@ -416,16 +702,41 @@ def apply_night_sleep(state: dict, rules: dict | None = None) -> dict:
         slot = players.get(name)
         if not isinstance(slot, dict):
             continue
-        if slot.get("long_passout") and slot.get("passout_at") is not None:
-            slot["sleep_debt"] = debt_after_pass_out(rules)
+        if is_exhaustion_passout(state, name, rules):
+            slot["long_passout"] = True
+            if slot.get("passout_at") is None:
+                slot["passout_at"] = player_minute(state, name, rules)
+            proj = project_sleep(state, name, rules, wake_day=int(state.get("day") or 1))
+            slot["sleep_debt"] = int(proj["debt_after"])
             slot["sleep_report"] = {
-                "minutes": 0,
-                "penalty": 0,
-                "debt": slot["sleep_debt"],
+                "minutes": proj["minutes"],
+                "penalty": proj["penalty"],
+                "debt": proj["debt_after"],
                 "passout": True,
                 "exhaustion": True,
+                "wake": proj["wake"],
             }
-            out[name] = {"passout": True, "exhaustion": True, "debt_after": slot["sleep_debt"]}
+            log_append(
+                state,
+                f"{display_name(name)} passed out for "
+                f"{pass_out_minutes(rules) // hour_minutes(rules)} hours after being awake 24 hours, "
+                f"waking at the cabin bed with {proj['minutes']} of {proj['needed']} minutes of rest"
+                + (
+                    f": -{proj['penalty']} max energy (sleep debt {proj['debt_after']})."
+                    if proj["penalty"]
+                    else (
+                        " and shook off the sleep debt."
+                        if proj["full"] and proj["debt_before"] and not proj["debt_after"]
+                        else (
+                            f", but {proj['debt_after']} sleep debt remains."
+                            if proj.get("debt_after")
+                            else "."
+                        )
+                    )
+                ),
+                name,
+            )
+            out[name] = proj
             continue
         proj = project_sleep(state, name, rules, wake_day=int(state.get("day") or 1))
         slot["sleep_debt"] = int(proj["debt_after"])
@@ -451,8 +762,17 @@ def apply_night_sleep(state: dict, rules: dict | None = None) -> dict:
                 f"-{proj['penalty']} max energy (sleep debt {proj['debt_after']}).",
                 name,
             )
-        elif proj["debt_before"] and proj["full"]:
+        elif proj["full"] and proj["debt_before"] and not proj["debt_after"]:
             log_append(state, f"{display_name(name)} slept a full night and shook off the sleep debt.", name)
+        elif proj["full"] and proj["debt_after"]:
+            need = remaining_debt_need(proj, rules)
+            log_append(
+                state,
+                f"{display_name(name)} slept {proj['minutes']} of {proj['needed']} minutes, "
+                f"but {proj['debt_after']} sleep debt remains "
+                f"(need {need} more effective minutes past 80 to clear).",
+                name,
+            )
         out[name] = proj
     return out
 
@@ -471,14 +791,8 @@ def wrap_wake_minute(raw: int, rules: dict | None = None) -> int:
 def wake_minute(state: dict, player: str, rules: dict | None = None) -> int:
     rise = today_daylight(state, rules)[0]
     slot = ((state or {}).get("players") or {}).get(player or "") or {}
-    if slot.get("long_passout"):
-        if slot.get("passout_at") is not None:
-            try:
-                dropped = int(slot["passout_at"])
-            except (TypeError, ValueError):
-                dropped = rise
-            return wrap_wake_minute(dropped + pass_out_minutes(rules) - day_minutes(rules), rules)
-        return wrap_wake_minute(rise + pass_out_minutes(rules), rules)
+    # long_passout and ordinary nights both go through project_sleep so a
+    # 12-hour pass-out wakes at the next sunrise after those 12 hours.
     proj = project_sleep(state, player, rules, wake_day=int(state.get("day") or 1))
     return int(proj["wake"])
 
@@ -523,11 +837,13 @@ def time_view(state: dict, player: str | None, rules: dict | None = None) -> dic
             "clock": format_clock(m, rules),
             "night": is_night_minute(state, m, rules),
             "debt": sleep_debt(state, name),
-            "past_midnight": m >= day_minutes(rules),
+            "past_midnight": m >= day_minutes(rules) and not is_exhaustion_passout(state, name, rules),
             "awake": minutes_awake(state, name, rules),
+            "exhausted": is_exhaustion_passout(state, name, rules),
         }
     awake = minutes_awake(state, who, rules) if who else 0
-    until_drop = max(0, awake_passout(rules) - awake) if who else None
+    exhausted = bool(who and is_exhaustion_passout(state, who, rules))
+    until_drop = 0 if exhausted else (max(0, awake_passout(rules) - awake) if who else None)
     return {
         "minute": minute,
         "clock": format_clock(minute, rules),
@@ -540,14 +856,23 @@ def time_view(state: dict, player: str | None, rules: dict | None = None) -> dic
         "sky": "moon" if is_night_minute(state, minute, rules) else "sun",
         "debt": sleep_debt(state, who),
         "forced_sleep": False,
-        "past_midnight": minute >= day_minutes(rules),
+        "past_midnight": (minute >= day_minutes(rules)) and not exhausted,
+        "exhausted": exhausted,
         "awake": awake,
         "awake_ok": awake_ok(rules),
         "awake_passout": awake_passout(rules),
         "until_passout": until_drop,
         "woke_at": player_woke_at(state, who, rules) if who else rise,
         "sleep": (
-            dict(proj, text=sleep_preview_text(proj, rules)) if proj else None
+            {
+                **proj,
+                "text": (
+                    exhaustion_outlook_text(rules, proj)
+                    if exhausted
+                    else sleep_preview_text(proj, rules)
+                ),
+            }
+            if proj else None
         ),
         "needed": sleep_needed(rules),
         "players": clocks,
@@ -565,7 +890,9 @@ def look_lines(state: dict, player: str | None, rules: dict | None = None) -> li
         info = view["players"].get(name)
         if info:
             extra = []
-            if info.get("past_midnight"):
+            if info.get("exhausted"):
+                extra.append("up longer than 24 hours")
+            elif info.get("past_midnight"):
                 extra.append("past midnight")
             elif info.get("night"):
                 extra.append("night")
@@ -580,7 +907,9 @@ def look_lines(state: dict, player: str | None, rules: dict | None = None) -> li
     if view["sleep"]:
         debt = f"  ·  sleep debt {view['debt']}" if view["debt"] else ""
         lines.append(f"Tonight: {view['sleep']['text']}.{debt}")
-        if view.get("awake") and view["awake"] >= view.get("awake_ok", 160):
+        if view.get("exhausted"):
+            lines.append("You've been awake 24 hours or more: you'll pass out for 12 hours and wake at sunrise at the cabin bed.")
+        elif view.get("awake") and view["awake"] >= view.get("awake_ok", 160):
             left = view.get("until_passout")
             lines.append(
                 f"You've been awake {view['awake']} minutes"

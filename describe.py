@@ -228,10 +228,10 @@ def _ascii_cell(tile: dict) -> tuple[str, str]:
     return "soil", wet + mark
 
 
-def _avatar_mark(state: dict, row: int, col: int, area: str | None = None) -> str:
+def _avatar_mark(state: dict, row: int, col: int, area: str | None = None, floor: int | None = None) -> str:
     marks = []
     seen = set()
-    for name in players_at(state, row, col, area=area):
+    for name in players_at(state, row, col, area=area, floor=floor):
         initial = (display_name(name) or name or "?").strip()[:1].upper() or "?"
         if initial in seen:
             initial = (name or "?").strip()[:1].upper() or "?"
@@ -269,7 +269,7 @@ def ascii_map(state: dict, area: str | None = None, viewer: str | None = None) -
                 a, b = town_map_cell_lines(tile)
             else:
                 a, b = _ascii_cell(get_tile(state, r, c))
-            mark = _avatar_mark(state, r, c, area=area)
+            mark = _avatar_mark(state, r, c, area=area, floor=floor)
             if mark:
                 b = f"{b} {mark}".strip()
             row_cells.append((a, b))
@@ -699,7 +699,7 @@ def describe_state(
         "You can only till, plant, water, harvest, pluck, or unearth the tile you are standing on. `unearth` (key U) needs a shovel and returns a planted plot to plain soil. "
         "Move with `move up/down/left/right` (or `go north/south/east/west`), "
         "`move to <row> <col>`, or `go cabin`; "
-        "each step costs 5 energy, diagonals included. "
+        "each step costs 5 energy and 5 minutes, diagonals included. "
         "Walk north from the cabin to reach the hills at the bottom-right tile; "
         "walk south from that tile to come home. Walk east from the cabin to the "
         "market town (entrance row 1 col 1): the stall is row 1 col 2, the honour "
@@ -709,15 +709,25 @@ def describe_state(
         "`plant` on an empty hills grass tile (10 energy) and grow into a chestnut, oak, or maple. "
         "A grown chestnut tree drops one chestnut a year at the start of autumn: `forage` it, "
         "then roast it at the kitchen or plant it. "
-        "Ending your turn in the cabin is sleep (full energy and full HP tomorrow, in the cabin). "
+        "Each of you has your own clock on a 240-minute day. "
+        "Most actions take 2 minutes per energy; walking takes 1 minute per energy (5 minutes a tile) and is never doubled at night. "
+        "Outdoor work between sunset and sunrise takes double time, not energy (walking is the exception). "
+        "You need 80 minutes of sleep and you wake at sunrise, or later if you went to bed late after a late wake. "
+        "Sleep between sunrise and sunset is only 50% effective: those minutes count half toward the 80 you need and toward clearing sleep debt; sleep after sunset and before sunrise counts fully. Drinking herbal tea that day makes daytime sleep count fully, because it knocks you out for a good sleep — that works in the cabin or a sleeping bag, and you still get the +10 cabin bonus if you sleep in the cabin. "
+        "Staying up past midnight rolls those minutes into the next morning; `look` labels that 'past midnight'. "
+        "After 16 hours awake, further time awake eats into tonight's sleep. "
+        "Each full 10 minutes short of 80 is −5 max energy as sleep debt. Less than 10 minutes short does nothing. "
+        "Clearing debt takes extra sleep past the 80 you need: 5 effective minutes per 10 debt (daytime minutes still count half). A night of exactly 80 does not wipe leftover debt. "
+        "Sleep debt of 100 is a 12-hour pass-out, then you wake at sunrise at the cabin bed. Staying awake 24 hours means you collapse where you stand for 12 hours: `look` then says 'up longer than 24 hours' instead of 'past midnight', and you wake at the next sunrise after those 12 hours, at the cabin bed (even from the mine or a sleeping bag, and even if the season changes), with no comforts and no homesickness from that night. Daytime hours during that window also count half, but the sleep through to sunrise usually covers the 80. "
+        "Ending your turn in the cabin is sleep (you wake there at your energy cap plus last night's comforts, less any sleep debt, with full HP). "
         "Ending it anywhere else is passing out (half energy tomorrow, where you fell; HP stays as it is), "
         "unless you are carrying a sleeping bag: then you sleep in the bag and wake "
-        "on the same spot with 100 energy and no comfort bonuses, including in the mine, "
-        "and HP is restored up to 50 (already-higher HP is left alone). "
-        "Nights away from the cabin build homesickness: the first night away is free (a sleeping bag wakes you at a clean 100), "
+        "on the same spot at your energy cap with no comfort bonuses, including in the mine, "
+        "less any sleep debt, and HP is restored up to 50 (already-higher HP is left alone). "
+        "Nights away from the cabin build homesickness: the first night away is free (a sleeping bag wakes you at your energy cap, less any sleep debt), "
         "then −5 energy each morning from the second night in a row, −10 from the third, and so on, capped at −50. "
         "A night in the cabin clears it. If both of you sleep on the same mine floor (or the same tile elsewhere), "
-        "home is where the heart is — neither of you takes the penalty that night. "
+        "home is where the heart is — neither of you takes the penalty that night, and homesickness clears. "
         "A mid-day faint at 0 HP still wakes at the mine entrance with 25 energy, and HP is restored only up to 50. "
         "Till needs a hoe in your backpack; water needs a watering can. There is no starting chest — "
         "the hoe, shovel, axe, two watering cans, and the starting strawberry seeds begin as ground "
@@ -747,7 +757,7 @@ def describe_state(
         "in 4 days and fruit every 7 days from spring through summer into early autumn, "
         "resting only in winter. Both live two years and may send runners into a neighbouring "
         "tilled empty plot. Staples stay year-round, including herbal tea (drink one a day "
-        "for +10 energy tomorrow if you sleep in the cabin). "
+        "for +10 energy tomorrow if you sleep in the cabin, and to make daytime sleep count fully wherever you sleep). "
         "Till, plant, and water cost energy (see rules.json); crafting at the kitchen costs 5. Harvest, buy, sell, take, drop, and eat are free. "
         "The day advances when both players are ready to end the turn. "
         "A player who is ready can still take the turn back if the other player passes. "

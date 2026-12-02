@@ -630,6 +630,12 @@
     "day_minutes": 240,
     "real_minutes_per_minute": 6,
     "minutes_per_energy": 2,
+    "day_sleep_factor": 0.5,
+    "debt_repay_minutes_per_10": 5,
+    "sleep_debt_per_10": 5,
+    "tea_negates_day_sleep_penalty": true,
+    "walk_minutes_per_energy": 1,
+    "walk_night_double": false,
     "daylight": {
       "spring": [60, 180],
       "summer": [40, 200],

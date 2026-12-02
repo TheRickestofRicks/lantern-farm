@@ -2745,7 +2745,9 @@ PAGE = r"""<!DOCTYPE html>
       function energyBit(name) {
         const slot = players[name] || {};
         const en = (slot.energy != null) ? slot.energy : capE;
-        const capBase = (data.base_energy != null && data.base_energy > 0) ? data.base_energy : 100;
+        const capBase = (data.energy_base && data.energy_base[name] != null && Number(data.energy_base[name]) > 0)
+          ? Number(data.energy_base[name])
+          : ((data.base_energy != null && data.base_energy > 0) ? data.base_energy : 100);
         const over = en > capBase;
         const capHp = data.max_hp || 100;
         const hpPair = (data.hp && data.hp[name]) || [slot.hp != null ? slot.hp : capHp, slot.hp_max || capHp];
@@ -3174,21 +3176,24 @@ PAGE = r"""<!DOCTYPE html>
       const t = data && data.time;
       if (!t) return "";
       const icon = t.night ? "\u263E" : "\u2600";
-      const past = !!t.past_midnight;
+      const exhausted = !!t.exhausted;
+      const past = !!t.past_midnight && !exhausted;
       const tired = (t.awake || 0) >= (t.awake_ok || 160);
       let tip = (t.night ? "Night" : "Daytime") + " - sunrise " + t.sunrise_clock + ", sunset " + t.sunset_clock;
       if (t.night) tip += ". Outdoor actions take double time after dark.";
-      if (past) tip += " Past midnight: this morning is already under way.";
+      if (exhausted) tip += " Up longer than 24 hours: you will pass out and wake at the cabin bed after 12 hours.";
+      else if (past) tip += " Past midnight: this morning is already under way.";
       if (t.awake) tip += " Awake " + t.awake + " minutes.";
-      if (tired && t.until_passout != null) {
+      if (!exhausted && tired && t.until_passout != null) {
         tip += " After 16 hours, further time cuts tonight's sleep. Pass-out in " + t.until_passout + " minutes.";
       }
       if (t.debt) tip += " Sleep debt " + t.debt + " (max energy -" + t.debt + ").";
       let extra = "";
-      if (past) extra += " <small>past midnight</small>";
+      if (exhausted) extra += " <small>up longer than 24 hours</small>";
+      else if (past) extra += " <small>past midnight</small>";
       if (t.awake) extra += " <small>up " + t.awake + " min</small>";
       if (t.debt) extra += " <span class='debt'>sleep debt " + t.debt + "</span>";
-      const klass = "stat time" + (t.night ? " night" : "") + (tired ? " tired" : "") + (past ? " late" : "");
+      const klass = "stat time" + (t.night ? " night" : "") + (tired ? " tired" : "") + (past || exhausted ? " late" : "");
       return "<span class='" + klass + "' title='" + tip + "' aria-label='" + tip + "'>" +
         icon + " <b>" + t.clock + "</b>" + extra + "</span>";
     }
@@ -3198,7 +3203,9 @@ PAGE = r"""<!DOCTYPE html>
       if (!t || !t.sleep) return "";
       let s = "Tonight: " + t.sleep.text + ".";
       if (t.debt) s += " Sleep debt " + t.debt + ".";
-      if ((t.awake || 0) >= (t.awake_ok || 160) && t.until_passout != null) {
+      if (t.exhausted) {
+        s += " You've been awake 24 hours or more and will pass out, waking at the cabin bed after 12 hours.";
+      } else if ((t.awake || 0) >= (t.awake_ok || 160) && t.until_passout != null) {
         s += " You've been awake " + t.awake + " minutes; you'll pass out in " + t.until_passout + " minutes if you keep going.";
       }
       return s;
@@ -6463,7 +6470,7 @@ def api_payload(
     player: str | None = None,
 ) -> dict:
     from autopass import public_autopass, format_away_summary, autopass_of, away_note_of
-    from engine import note_limit
+    from engine import note_limit, player_base_cap, known_players, player_energy_cap, max_energy
 
     rules = load_rules()
     migrate_state(state, rules)
@@ -6549,7 +6556,10 @@ def api_payload(
         "current_player": current,
         "players": state.get("players") or {},
         "max_energy": player_energy_cap(state, viewer, rules) if viewer else max_energy(rules),
-        "base_energy": max_energy(rules),
+        "energy_base": {
+            name: player_base_cap(state, name, rules) for name in known_players()
+        },
+        "base_energy": player_base_cap(state, viewer, rules) if viewer else max_energy(rules),
         "your_turn": viewer == current,
         "forecast": weather_forecast(state, crops, rules),
         "moon": __import__("moon").moon_info(state.get("day") or 1),
