@@ -76,7 +76,7 @@ Comfort bonuses only apply to a night spent in the cabin, and they stack:
 | Fire | +10 | Fuel the fireplace (stand at it, 5 energy, 1 wood in the backpack) |
 | Fed | +10 | Eat at least 10 energy worth of food that day (two small snacks, or one heartier one) |
 | Tea | +10 | Drink one herbal tea that day (`drink herbal tea`). One cup per player per day. |
-| Sleeping close | +5 | Both of you wear a Promise Ring from the same forging (see Rings below), end the night in the cabin, and anyone who was not carried home still has more than 10 energy. A player who was carried home still qualifies. Without the rings there is no bonus. |
+| Sleeping close | +5 | Both of you wear a Promise Ring from the same forging (see Rings below), sleep in the double bed (not the singles), and anyone who was not carried home still has more than 10 energy. A player who was carried home is tucked into the bed and still qualifies. Being elsewhere in the cabin is still cabin sleep (fire, fed, tea) but not sleeping close. Without the rings, or with only single beds, there is no bonus. |
 
 The morning cap can reach 135 (100 + 10 + 10 + 10 + 5). The fireplace and the stove both go out at dawn. Wood is spent when you fuel them, not at dawn. The stove is for cooking, not for the fire bonus.
 
@@ -367,14 +367,16 @@ Crafting a meal costs 5 energy.
 
 ## The cabin
 
-The cabin is its own 3×3 room. Enter from the farm cabin tile; you arrive at the door. Leave through the door, or walk to it (free) and step out onto the farm doorstep. Being anywhere inside counts as "in the cabin" for sleep and for sleeping close.
+The cabin is its own 3×3 room. Enter from the farm cabin tile; you arrive at the door. Leave through the door, or walk to it (free) and step out onto the farm doorstep. Being anywhere inside (or on the farm cabin tile) counts as "in the cabin" for sleep. Sleeping close also needs the double bed, with both of you on that tile.
 
 ```
       col 1          col 2              col 3
-row 1 double bed     chest              floor (reserved for a display case)
+row 1 single beds / double bed     chest              floor (reserved for a display case)
 row 2 floor          Crafting Table / Creation Table     fireplace
 row 3 door           kitchen            floor
 ```
+
+**Beds.** A new farm starts with two single beds side by side on the bed tile (row 1 col 1). Stand there and `build double bed` or `upgrade bed` (15 wood from the backpack, 25 energy) to replace them with a double bed. There is no ring gate on the upgrade. Existing farms that already had the original double bed keep it (`bed_kind` is filled in as `double` on load). If the cabin somehow has no bed, `build bed` (5 wood, 25 energy) places the singles. Generic wood costs — beds, the chest, the Crafting Table, and fireplace or stove fuel — accept any mix of plain, oak, chestnut, or maple wood. Floors still need a matching kind.
 
 **Cabin floors.** The room starts with the original honey-coloured planks. Inside the cabin, `lay chestnut floor`, `lay oak floor` or `lay maple floor` (also `lay floor oak`) costs 1 piece of that wood from your backpack (the plain `wood` and the other kinds do not count) and 10 energy (`action_energy.lay_floor`). The floor is a cabin setting (`cabin_floor` in the save: chestnut, oak or maple; absent means the original), the same for both players, and only changes the look. You cannot lay the floor you already have; laying a different one replaces it, and the wood is not refunded. The action appears in Legal Actions anywhere in the cabin, only for woods you carry.
 
