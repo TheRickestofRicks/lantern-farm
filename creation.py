@@ -133,27 +133,15 @@ def migrate_table(state: dict) -> bool:
 
 
 def _have_pack_cost(state: dict, player: str, cost: dict[str, int], rules: dict | None = None) -> tuple[bool, str]:
-    from inventory import item_name, pack_of, stack_count, wood_stack_count
+    from inventory import have_cost
 
-    missing = []
-    pack = pack_of(state, player, rules) if player else []
-    for item, need in cost.items():
-        have = wood_stack_count(pack) if item == "wood" else stack_count(pack, item)
-        if have < need:
-            missing.append(item_name(item, need, state=state))
-    if missing:
-        return False, "Need " + " and ".join(missing) + " in the backpack. Take it from the chest first."
-    return True, ""
+    return have_cost(state, player, cost, rules, pack_only=True)
 
 
 def _pay_pack_cost(state: dict, player: str, cost: dict[str, int], rules: dict | None = None) -> None:
-    from inventory import remove_from_pack, WOOD_ITEMS
+    from inventory import pay_cost
 
-    for item, need in cost.items():
-        left = need
-        for kind in (WOOD_ITEMS if item == "wood" else (item,)):
-            if left > 0 and player:
-                left -= remove_from_pack(state, player, kind, left, rules)
+    pay_cost(state, player, cost, rules, pack_only=True)
 
 
 def player_at_table_site(state: dict, player: str | None, rules: dict | None = None) -> bool:

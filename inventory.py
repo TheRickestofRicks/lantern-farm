@@ -149,7 +149,8 @@ STAPLES = {
 }
 
 # Wood comes in three kinds besides the plain "wood" older saves hold. Any wood
-# pays for any wood cost (fuel, chest); a few things (floors) need a specific kind.
+# pays for any generic wood cost (fuel, chest, table, beds); a few things
+# (floors) need a specific kind.
 WOOD_KINDS = ("chestnut", "oak", "maple")
 WOOD_ITEMS = ("wood",) + tuple(f"{kind}_wood" for kind in WOOD_KINDS)
 
@@ -1970,6 +1971,83 @@ def take_wood(
     return taken
 
 
+def count_cost_item(slots, item: str) -> int:
+    """How many of an item are in these slots. A plain \"wood\" cost counts every wood kind."""
+    if item == "wood":
+        return wood_stack_count(slots)
+    return stack_count(slots, item)
+
+
+def available_cost_item(
+    state: dict,
+    player: str | None,
+    item: str,
+    rules: dict | None = None,
+    *,
+    pack_only: bool = False,
+    chest_only: bool = False,
+) -> int:
+    """Count an item (or any wood, for a generic wood cost) in pack and/or chest."""
+    from chest import chest_is_built
+
+    have = 0
+    if player and not chest_only:
+        have += count_cost_item(pack_of(state, player, rules), item)
+    if not pack_only and chest_is_built(state):
+        have += count_cost_item(chest_of(state, rules), item)
+    return have
+
+
+def have_cost(
+    state: dict,
+    player: str | None,
+    cost: dict[str, int],
+    rules: dict | None = None,
+    *,
+    pack_only: bool = False,
+    chest_only: bool = False,
+) -> tuple[bool, str]:
+    """Whether the player can pay this cost. A \"wood\" entry accepts any wood kind."""
+    missing = []
+    for item, need in (cost or {}).items():
+        have = available_cost_item(
+            state, player, item, rules, pack_only=pack_only, chest_only=chest_only,
+        )
+        if have < need:
+            missing.append(item_name(item, need, state=state))
+    if missing:
+        msg = "Need " + " and ".join(missing)
+        if pack_only:
+            msg += " in the backpack. Take it from the chest first."
+        else:
+            msg += "."
+        return False, msg
+    return True, ""
+
+
+def pay_cost(
+    state: dict,
+    player: str | None,
+    cost: dict[str, int],
+    rules: dict | None = None,
+    *,
+    pack_only: bool = False,
+    chest_only: bool = False,
+) -> None:
+    """Spend a cost dict. A \"wood\" entry takes any wood kind (plain first)."""
+    for item, need in (cost or {}).items():
+        if need <= 0:
+            continue
+        if item == "wood":
+            take_wood(
+                state, need, player, pack_only=pack_only, chest_only=chest_only, rules=rules,
+            )
+        else:
+            take_available(
+                state, item, need, player, pack_only=pack_only, chest_only=chest_only, rules=rules,
+            )
+
+
 def store_item(
     state: dict,
     item: str,
@@ -2164,6 +2242,9 @@ def migrate_inventory(state: dict, crops: dict | None = None, rules: dict | None
         changed = True
     from creation import migrate_table
     if migrate_table(state):
+        changed = True
+    from beds import migrate_bed
+    if migrate_bed(state):
         changed = True
 
     for name in list((state.get("players") or {}).keys()) or list(known_players()):

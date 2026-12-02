@@ -394,38 +394,16 @@ def player_at_build_tile(state: dict, player: str | None, rules: dict | None = N
 
 
 def _have_cost(state: dict, player: str, cost: dict[str, int], rules: dict | None = None) -> tuple[bool, str]:
-    from inventory import item_name, pack_has, stack_count, chest_of, wood_stack_count
+    from inventory import have_cost
 
-    missing = []
-    for item, need in cost.items():
-        have = 0
-        # A plain "wood" cost takes any kind of wood.
-        count = wood_stack_count if item == "wood" else (lambda slots, _i=item: stack_count(slots, _i))
-        if player:
-            from inventory import pack_of
-
-            have += count(pack_of(state, player, rules))
-        if chest_is_built(state):
-            have += count(chest_of(state, rules))
-        if have < need:
-            missing.append(item_name(item, need, state=state))
-    if missing:
-        return False, "Need " + " and ".join(missing) + "."
-    return True, ""
+    return have_cost(state, player, cost, rules)
 
 
 def _pay_cost(state: dict, player: str, cost: dict[str, int], rules: dict | None = None) -> None:
     """Spend from the pack first, then the chest."""
-    from inventory import remove_from_pack, remove_from_chest, WOOD_ITEMS
+    from inventory import pay_cost
 
-    for item, need in cost.items():
-        left = need
-        # A plain "wood" cost takes any kind of wood, plain first.
-        for kind in (WOOD_ITEMS if item == "wood" else (item,)):
-            if left > 0 and player:
-                left -= remove_from_pack(state, player, kind, left, rules)
-            if left > 0 and chest_is_built(state):
-                left -= remove_from_chest(state, kind, left, rules)
+    pay_cost(state, player, cost, rules)
 
 
 def place_starting_goods(state: dict, crops: dict | None = None, rules: dict | None = None) -> bool:
