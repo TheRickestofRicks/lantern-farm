@@ -10073,6 +10073,63 @@ class TreeSeedsAndChestnuts(unittest.TestCase):
         rel = man["overlays"]["forage_chestnut"]
         self.assertTrue((_Path(__file__).parent / "static/packs/storybook" / rel).exists())
 
+    def test_look_and_web_state_with_tree_seeds_in_the_hills(self):
+        """Humanizing 'plant <tree seed>' must not crash look or the web UI.
+
+        The first planting tests called legal_actions and do_action but never
+        format_legal_action / describe_state / api_payload, which is how the
+        NameError in humanize_action_command was missed.
+        """
+        from describe import describe_state
+        from engine import format_legal_action, humanize_action_command
+        from hills import get_hills_tile, autumn_sprout_candidates
+        from inventory import pack_has, item_label
+        import web
+
+        self._set_day(5)
+        self._clear_hills()
+        tile = autumn_sprout_candidates(self.state)[0]
+        r, c = tile
+        for seed in ("chestnut", "acorn", "maple_seed"):
+            give_item(self.state, seed, 1, player=P1)
+        self._in_hills(r, c)
+
+        legal = legal_actions(self.state, self.crops, P1, self.rules)
+        for seed in ("chestnut", "acorn", "maple_seed"):
+            self.assertIn(f"plant {seed}", legal, seed)
+
+        for raw, shown in (
+            ("plant chestnut", "plant chestnut"),
+            ("plant acorn", "plant acorn"),
+            ("plant maple_seed", "plant maple seed"),
+            ("plant maple seed", "plant maple seed"),
+        ):
+            self.assertEqual(humanize_action_command(raw, self.crops, self.rules, self.state), shown, raw)
+            line = format_legal_action(raw, self.state, self.crops, P1, self.rules)
+            self.assertIn(shown, line, raw)
+            self.assertIn("10 energy", line, raw)
+
+        look = describe_state(self.state, self.crops, viewer=P1)
+        self.assertIn("plant chestnut", look)
+        self.assertIn("plant maple seed", look)
+
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        lines = payload["action_lines"]
+        self.assertIn("plant chestnut", lines)
+        self.assertIn("plant maple seed", lines["plant maple_seed"])
+        self.assertIn("plant chestnut", payload["look"])
+
+        # Planting still works end to end after the look/web path has run.
+        energy = self.state["players"][P1]["energy"]
+        ok, msg = do_action(self.state, self.crops, "plant chestnut", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        tree = get_hills_tile(self.state, r, c)["tree"]
+        self.assertEqual((tree["stage"], tree["species"]), ("sapling", "chestnut"))
+        self.assertEqual(self.state["players"][P1]["energy"], energy - 10)
+        self.assertFalse(pack_has(self.state, P1, "chestnut", 1, self.rules))
+        self.assertTrue(pack_has(self.state, P1, "acorn", 1, self.rules))
+        self.assertIn("chestnut", item_label("chestnut"))
+
 
 class StreamerMode(unittest.TestCase):
     """Streamer mode hides player names on screen only (2026-12-02).

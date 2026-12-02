@@ -6448,8 +6448,10 @@ def humanize_action_command(command: str, crops: dict | None = None, rules: dict
         if kind and info:
             return f"{prefix}{stock_label(kind, info, 1)}".strip()
         from hills import tree_seed_species
-        if kind and kind in tree_seed_species(rules):
-            return f"{prefix}{item_label(kind)}".strip()
+        from inventory import normalize_item, item_label
+        seed = normalize_item(kind) or kind
+        if seed and seed in tree_seed_species(rules):
+            return f"{prefix}{item_label(seed)}".strip()
         return f"{prefix}{kind}".strip()
     display_verb = verb
     if verb == "pick" and args and args[0].lower() == "up":
