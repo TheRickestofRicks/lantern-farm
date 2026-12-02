@@ -11,6 +11,64 @@ Finish Year 1: all four seasons playable, then settle into daily play sessions.
 Year 1 winter is in play. See Next for the remaining season work.
 The east market town is in: stall, honour store, and forge, east of the cabin.
 
+## Today (2026-12-02)
+
+Verified against the git log. Details live in "In (2026-12-02)" and in the Fixed table below.
+
+### Done
+
+- `item_label` crash: listing "plant chestnut / acorn / maple seed" in the hills no longer raises a NameError.
+- Recipes live only in `rules.json` (the four that had been Python-only moved there). Wild berries no longer count toward strawberry jam.
+- Homesickness: the first night away is free; the penalty starts on the second night in a row.
+- Tomato seeds are not sold in autumn (plants already in the ground still ripen into early autumn).
+- Fertilizer counts on a healthy, fully ripe crop (the harvest bonus can lift quality above 1.0).
+- `take` / `drop` are tier-aware (`take copper hoe 1` takes the copper one).
+- Enchants are kept when you drop, take, or box a tool or boots.
+- End-turn button and outlook show the real energy tomorrow (sleeping bag, homesickness).
+- Every successful harvest grants farming XP (including perennials, regrowing crops, and frost-bitten plants).
+- Uncountable crop plurals: spinach, corn, rhubarb, zucchini, lettuce stay one word.
+- End-turn note length is a farm setting (default 400, 100 to 1000).
+- Trees do not grow in winter; they resume in spring.
+- Per-kind tree sprites in both packs: chestnut, oak and maple each have sapling, young, grown and stump, with snow twins. The generic tree is the fallback.
+- Per-kind wood: chopping a tree or stump gives chestnut, oak or maple wood; any wood still pays a generic wood cost. Log icons in both packs.
+- Cabin floors: `lay chestnut|oak|maple floor` in the cabin for 1 matching wood (and 10 energy). Old saves keep the original floor.
+- Storybook summer maple stump was redrawn to match the snow stump (shape, bark, cut face, size).
+- Tree-seed item icons (acorn, chestnut, maple seed) in Storybook and Classic.
+- `P` plants in the hills and cycles tree seeds the same way the farm cycles crop seeds.
+- Harvestable chestnut: a grown chestnut with a dropped nut shows a few tiny chestnuts on the ground under the tree, in both packs, instead of the old flat forage overlay. Bare-ground and other-tree chestnut forage still use the overlay.
+- Also in today (morning): per-tool forge tiers (including the shovel); tree species, honour-store tree seeds, autumn chestnut drop / roasting / sprouting; streamer mode (Privacy toggle in Settings).
+
+### In progress
+
+None right now.
+
+### Still open
+
+Minor bugs still on the list (full notes in the Open table below):
+
+- Strawberry runners show the generic seed sprite.
+- Red fringes on some cut-out sprites.
+- Tile cursor stays on the old r/c after changing area.
+- Forecast: snow caption is inline; aurora night uses the sun icon.
+- Storybook: untilled soil snow is too faint next to tilled soil.
+- Can't carry a partner to bed if they have a sleeping bag.
+- Mine lantern rest text never says what resting gives.
+- Plant (P) picker lists seeds that are only in the cabin chest.
+- `wild_mushroom` still has an `eat_energy` value.
+- Regrowing crops can be picked at ~70% growth every 3 days instead of 4.
+- Fainting from a slime at 0 HP is a free trip out of the mine.
+- Buttered kabocha gives less energy than plain kabocha soup.
+- June-bearing strawberries: no runners in year 1, despite the crops.json note.
+- Only the three jams sell at the stall; other cooked dishes have a dead sell price.
+
+Design already agreed, not built yet:
+
+- Fishing (see "Fishing (design, agreed 2026-12-02)" below).
+- Dropped-seed forage overlays for acorn and maple seed (chestnut harvestable is in).
+- The rest of selectable flooring (tile, stone, honour-store floors) and furniture that wants a specific wood kind.
+
+Everything in Next, Later, and the idea sections stays open unless marked In.
+
 ## Bugs
 
 New bugs get logged in this section first (this used to be docs/BUGS.md, folded into the roadmap 2026-11-28) instead of being fixed on the spot (Rick, 2026-11-27). We pick from this list on purpose. After weekly usage passes about 50%, only critical bugs get fixed and the rest wait for next week.
@@ -53,6 +111,7 @@ Severity: **critical** (blocks play or loses saves), **major** (a feature is bro
 | 2026-11-29 | Recipes have two homes: rules.json and inventory.py | recipes live only in rules.json, 2026-12-02 |
 | 2026-11-29 | Wild berries make Strawberry jam (90G) instead of Wild berry jam (55G) | wild berries only make wild berry jam, 2026-12-02 |
 | 2026-11-28 | The hills have run out of trees: none on any tile by Day 73, so no more wood | tree seeds + autumn chestnut sprouting, 2026-12-02 |
+| 2026-12-02 | Listing "plant chestnut / acorn / maple seed" in the hills crashed (`item_label` NameError) | 2026-12-02 |
 | 2026-11-28 | Copper pickaxe: the forge offered "copper" again and iron could not be made | per-tool tiers (2026-12-02) |
 | 2026-11-28 | The forge could upgrade a tool left in the cabin chest | per-tool tiers (2026-12-02) |
 | 2026-11-28 | Forge log line said "at the cabin" instead of "at the forge" | per-tool tiers (2026-12-02) |
@@ -119,7 +178,9 @@ High means it goes in next; medium means it's wanted soon but waits on something
 
 - Cabin floors: `lay chestnut|oak|maple floor` in the cabin for 1 matching wood and 10 energy; old saves keep the original floor. This is the first slice of "selectable flooring" below (wood floors only; tile, stone and honour-store floors are still open). Art: Storybook floors are image-generated, Classic floors are drawn in code (`static/classic/sources/draw_wood.py`).
 - Wood kinds: a grown tree gives its own wood (chestnut, oak, maple); old plain wood and all current wood costs still work with any wood. Floors that need a specific kind are in; furniture comes next. Art: Storybook log icons are image-generated (like the trees), Classic ones are drawn in code (`static/classic/sources/draw_wood.py`).
-- Tree art per kind: chestnut, oak and maple each have their own sapling, young, grown and stump sprites, with snow twins, in both art styles. Sprite keys carry the kind (`hills_grass_tree_oak_grown`); a pack without a kind sprite falls back to the generic tree. Mushroom logs stay generic. Storybook art is image-generated in the existing style (prompts in `static/packs/storybook/sources/tree_kinds_prompts.md`); Classic art is drawn in code (`static/classic/sources/draw_trees.py`). Kind-specific wood and the inventory art for acorn, chestnut and maple seed are in. Still to do: dropped-nut forage overlays for acorn and maple seed (the chestnut forage overlay is still the old flat vector).
+- Tree art per kind: chestnut, oak and maple each have their own sapling, young, grown and stump sprites, with snow twins, in both art styles. Sprite keys carry the kind (`hills_grass_tree_oak_grown`); a pack without a kind sprite falls back to the generic tree. Mushroom logs stay generic. Storybook art is image-generated in the existing style (prompts in `static/packs/storybook/sources/tree_kinds_prompts.md`); Classic art is drawn in code (`static/classic/sources/draw_trees.py`). Kind-specific wood and the inventory art for acorn, chestnut and maple seed are in. The Storybook summer maple stump was redrawn to match the snow stump.
+- Harvestable chestnut: a grown chestnut tree with a forageable chestnut uses a harvestable-tree sprite (a few tiny chestnuts on the ground under the tree) in both packs, not the old flat forage overlay. Sprite key ends in `_nuts` (`hills_grass_tree_chestnut_grown_nuts`) and falls back to the plain grown tree if that art is missing. A chestnut on bare grass or under another tree still uses the overlay. Still to do: dropped-seed forage overlays for acorn and maple seed.
+- `P` plants in the hills and cycles tree seeds the same way the farm cycles crop seeds.
 - Trees do not grow in winter (saplings, young trees, stumps); they resume in spring.
 - End-turn note length is a farm setting (default 400, 100 to 1000) and cuts end with an ellipsis at a word boundary.
 - Minor fixes: end-turn button and outlook show the real energy tomorrow (sleeping bag, homesickness); faint wording; aurora tooltip; farming XP on every harvest; uncountable crop plurals.
@@ -130,6 +191,7 @@ High means it goes in next; medium means it's wanted soon but waits on something
 - Fertilizer now counts on a healthy, fully ripe crop: the harvest bonus can lift yield quality above 1.0, so yield-boost always gives the best yield and general fertilizer improves the odds.
 - Recipes live only in rules.json. The four that had been Python-only (rhubarb strawberry jam, garden salad, roasted potatoes, pumpkin soup) were moved there.
 - Wild berries no longer count toward strawberry jam; they still make their own wild berry jam.
+- `item_label` crash: humanizing "plant chestnut / acorn / maple seed" in the hills no longer raises a NameError.
 
 - Streamer mode (Rick): a Privacy toggle in Settings swaps every player name and id on screen for "Player 1" and "Player 2" (or nicknames you type), in the log, notes, journal, side panel, tooltips, legal action labels and the page title. It is per browser (localStorage) and only changes what the page shows: saves, the command line and the MCP keep real names. Not covered: the address bar (`?player=` in the URL) and text you type yourself.
 - Trees: chestnut, oak, and maple. The honour store sells tree seeds spring to autumn (chestnut 40G, acorn 30G, maple seed 35G) to plant on empty hills grass. Stumps keep their kind. One or two chestnut saplings sprout each autumn on their own.
