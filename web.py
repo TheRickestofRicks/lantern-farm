@@ -3001,6 +3001,18 @@ PAGE = r"""<!DOCTYPE html>
     function stockKey(kind) {
       return kind + "_" + stockOf(kind);
     }
+    function treeSeedKinds(inv, data) {
+      const order = (data && data.tree_seeds && data.tree_seeds.length)
+        ? data.tree_seeds
+        : ["chestnut", "acorn", "maple_seed"];
+      const found = [];
+      inv = inv || {};
+      for (const item of order) {
+        if ((inv[item] || 0) > 0) found.push(item);
+      }
+      return found;
+    }
+
     function seedKinds(inv) {
       const order = ["strawberry", "everbearing", "kabocha", "turnip", "carrot"];
       const found = [];
@@ -3033,10 +3045,11 @@ PAGE = r"""<!DOCTYPE html>
         const b = document.createElement("button");
         b.type = "button";
         b.className = "btn" + (i === pick.index ? " on" : "");
-        b.textContent = "plant " + kind;
+        b.textContent = "plant " + String(kind).replace(/_/g, " ");
         b.addEventListener("click", function () {
           plantPick = null;
-          actCmd("plant " + r + " " + c + " " + kind);
+          const area = currentArea(lastData);
+          actCmd(area === "hills" ? ("plant " + kind) : ("plant " + r + " " + c + " " + kind));
         });
         row.appendChild(b);
       });
@@ -4884,7 +4897,8 @@ PAGE = r"""<!DOCTYPE html>
         + ' &middot; <kbd>Esc</kbd> closes the shop, journal, saves, chest, inventory, table, or settings, or cancels unearth';
       let work;
       if (area === "hills") {
-        work = ' &middot; <kbd>H</kbd> or <kbd>G</kbd> forage'
+        work = ' &middot; <kbd>P</kbd> plant'
+          + ' &middot; <kbd>H</kbd> or <kbd>G</kbd> forage'
           + ' &middot; <kbd>C</kbd> chop'
           + ' &middot; <kbd>U</kbd> unearth';
       } else if (area === "mine") {
@@ -5027,15 +5041,17 @@ PAGE = r"""<!DOCTYPE html>
 
     function keyPlant() {
       if (!needTurn() || !needHere()) return;
-      if (currentArea(lastData) !== "farm") {
+      const area = currentArea(lastData);
+      if (area !== "farm" && area !== "hills") {
         farmActionToast("plant", lastData);
         return;
       }
-      const kinds = seedKinds((lastData && lastData.state && lastData.state.inventory) || {});
+      const inv = (lastData && lastData.state && lastData.state.inventory) || {};
+      const kinds = area === "hills" ? treeSeedKinds(inv, lastData) : seedKinds(inv);
       if (!kinds.length) {
         plantPick = null;
         render(lastData);
-        showToast("No seeds in the backpack.", false);
+        showToast(area === "hills" ? "No tree seeds in the backpack." : "No seeds in the backpack.", false);
         return;
       }
       if (kinds.length === 1) {
@@ -5049,7 +5065,8 @@ PAGE = r"""<!DOCTYPE html>
         plantPick.index = (plantPick.index + 1) % plantPick.kinds.length;
       }
       render(lastData);
-      showToast("Plant " + kinds[plantPick.index] + "? Enter to confirm, P to cycle.", true);
+      const label = String(kinds[plantPick.index]).replace(/_/g, " ");
+      showToast("Plant " + label + "? Enter to confirm, P to cycle.", true);
     }
 
     function confirmPlant() {
@@ -6396,6 +6413,7 @@ def api_payload(
         "stove_fueled": bool(state.get("stove_fueled")),
         "fuel_stove_energy": energy_cost("fuel_stove", rules),
         "cabin": [CABIN_ROW, CABIN_COL],
+        "tree_seeds": list(__import__("hills").tree_seed_species(rules).keys()),
         "pack": (state.get("players") or {}).get(viewer or "", {}).get("pack") or [],
         "chest": (__import__("chest").public_chest(state, rules).get("items") or []),
         "fertilizers": _fertilizer_catalog(rules),

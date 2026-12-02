@@ -7178,7 +7178,7 @@ class HillsHotkeysWeb(unittest.TestCase):
         self.assertRegex(keys, r"h or g forage")
         self.assertNotRegex(keys, r"\btill\b")
         self.assertNotRegex(keys, r"\bwater\b")
-        self.assertNotRegex(keys, r"\bplant\b")
+        self.assertRegex(keys, r"\bp\b plant")
         self.assertRegex(keys, r"\bu\b unearth")
         self.assertNotRegex(keys, r"\bfertilize\b")
         self.assertNotRegex(keys, r"\bharvest\b")
@@ -10729,6 +10729,106 @@ class MajorBugFixes20261202(unittest.TestCase):
             self.assertLess(plain, general, kind)
             self.assertLess(general, boosted, kind)
             self.assertEqual(boosted, best * 200, kind)  # yield-boost: always the best yield
+
+
+class TreeSeedIcons20261202(unittest.TestCase):
+    """Storybook tree-seed items are painted icons; Classic has distinct drawings, not lettered tiles."""
+
+    ITEMS = ("acorn", "chestnut", "maple_seed")
+
+    def test_storybook_seed_icons_are_painted_squares(self):
+        from packs import PACKS_ROOT, load_manifest
+        man = load_manifest("storybook")
+        items = man.get("items") or {}
+        sizes = set()
+        for key in self.ITEMS:
+            self.assertEqual(items.get(key), f"items/{key}.png", key)
+            path = PACKS_ROOT / "storybook" / items[key]
+            self.assertTrue(path.is_file(), key)
+            # The old flat vector placeholders were ~25-35 KB; the paintings are larger.
+            self.assertGreater(path.stat().st_size, 80000, key)
+            sizes.add(path.read_bytes())
+        self.assertEqual(len(sizes), 3)
+
+    def test_classic_seed_icons_are_drawings_not_letters(self):
+        from sprites import svg_for_item
+        svgs = {k: svg_for_item(k) for k in self.ITEMS}
+        self.assertEqual(len(set(svgs.values())), 3)
+        for k, svg in svgs.items():
+            self.assertIn(f'data-item="{k}"', svg)
+            self.assertIn("data:image/png;base64,", svg)
+            self.assertNotIn("<text", svg)
+
+
+class HillsPlantHotkeyWeb(unittest.TestCase):
+    """P plants tree seeds in the hills, cycling like the farm when you carry more than one."""
+
+    def _run(self, state, crops):
+        import shutil
+        import subprocess
+        import tempfile
+        import web
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is not installed")
+        payload = web.api_payload(state, crops, player=P1)
+        html = web.render_page(viewer=P1)
+        runner = Path(__file__).resolve().parent / "tests" / "hills-plant-hotkey.test.js"
+        self.assertTrue(runner.is_file(), str(runner))
+        with tempfile.TemporaryDirectory(prefix="lantern-hills-plant-") as tmp:
+            tmp = Path(tmp)
+            (tmp / "payload.json").write_text(json.dumps(payload), encoding="utf-8")
+            (tmp / "page.html").write_text(html, encoding="utf-8")
+            jsdom_root = Path(tempfile.gettempdir()) / "lantern-farm-jsdom"
+            env = dict(os.environ)
+            env["NODE_PATH"] = str(jsdom_root / "node_modules")
+            proc = subprocess.run(
+                [node, str(runner), str(tmp / "payload.json"), str(tmp / "page.html")],
+                cwd=tmp, capture_output=True, text=True, env=env, timeout=30,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + "\n" + proc.stderr)
+            return json.loads(proc.stdout.strip().splitlines()[-1]), payload
+
+    def _hills_state(self, *seeds):
+        from hills import set_player_place, AREA_HILLS, HILLS_GATE, get_hills_tile
+        from inventory import add_to_pack, sync_inventory_view
+        crops = load_crops()
+        rules = load_rules()
+        state = fresh_state(crops, weather_seed=1, rules=rules)
+        state["current_player"] = P1
+        state["players"][P1]["energy"] = 80
+        set_player_place(state, P1, AREA_HILLS, *HILLS_GATE)
+        tile = get_hills_tile(state, *HILLS_GATE)
+        tile["tree"] = None
+        tile["forage"] = None
+        for item in seeds:
+            add_to_pack(state, P1, item, 1, rules)
+        sync_inventory_view(state, rules)
+        return state, crops, rules
+
+    def test_p_is_listed_and_plants_a_single_tree_seed(self):
+        state, crops, _rules = self._hills_state("acorn", "strawberry_seed")
+        data, payload = self._run(state, crops)
+        keys = (data.get("keysText") or "").lower()
+        self.assertRegex(keys, r"\bp\b plant")
+        self.assertEqual(payload.get("tree_seeds"), ["chestnut", "acorn", "maple_seed"])
+        self.assertEqual(data.get("commands"), ["plant acorn"])
+        self.assertEqual(data["afterFirst"]["commands"], ["plant acorn"])
+
+    def test_p_cycles_multiple_tree_seeds_and_enter_plants(self):
+        state, crops, _rules = self._hills_state("maple_seed", "chestnut", "acorn")
+        data, _payload = self._run(state, crops)
+        self.assertEqual(data.get("afterFirst", {}).get("commands"), [])
+        self.assertIn("chestnut", (data.get("afterFirst", {}).get("toast") or "").lower())
+        self.assertEqual(data.get("afterSecond", {}).get("commands"), [])
+        self.assertIn("acorn", (data.get("afterSecond", {}).get("toast") or "").lower())
+        self.assertEqual(data.get("commands"), ["plant acorn"])
+
+    def test_p_without_tree_seeds_does_not_plant_a_crop_seed(self):
+        state, crops, _rules = self._hills_state("strawberry_seed")
+        data, _payload = self._run(state, crops)
+        self.assertEqual(data.get("commands"), [])
+        self.assertIn("tree seed", (data.get("afterFirst", {}).get("toast") or data.get("toast") or "").lower())
 
 if __name__ == "__main__":
     unittest.main()

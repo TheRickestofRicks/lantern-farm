@@ -2,6 +2,8 @@
 
 ## 2026-12-02
 
+- Tree seed icons. Acorns, chestnuts and maple seeds have Storybook inventory pictures (the same ink-and-watercolour style as the wood and forage icons; the old flat vector placeholders are replaced) and simple Classic drawings (`static/classic/sources/draw_seeds.py`).
+- In the hills, <kbd>P</kbd> plants a tree seed from the backpack, with the same cycle as the farm: one seed plants at once, several seeds cycle with P and confirm with Enter.
 - Cabin floors. Inside the cabin, `lay chestnut floor`, `lay oak floor` or `lay maple floor` (10 energy, 1 piece of that wood from your backpack) changes the whole room's floor. The button shows up in Legal Actions only when you carry that wood, and not for the floor you already have. Laying another floor replaces the old one (its wood is not refunded). Old saves keep the original floor until you lay one. Each floor has Classic art (drawn in code) and Storybook art (image-generated), and the cabin description names the floor.
 - Wood has kinds. Chopping a grown chestnut, oak or maple tree gives chestnut wood, oak wood or maple wood (2 per tree, 1 from a stump), and each has its own picture in Classic and Storybook. Plain wood from older saves still works, and every wood cost (fireplace, stove, chest) accepts any mix of woods. Every kind sells for 4G.
 - Chestnut, oak and maple trees now each look like themselves: their own sapling, young tree, grown tree and stump, with snowy twins in winter, in both the Classic and Storybook art. A pack that does not have a kind's art still draws the generic tree. Mushroom logs look the same as before.

@@ -12,3 +12,12 @@ All made with GenerateImage at 1024x1024, then keyed (logs) or just resized to 5
 - Logs: "A small bundle of {chestnut|oak|maple} firewood logs tied with rope, matching the reference icon's parchment ink-and-watercolour style, wood colour {warm reddish chestnut | heavy dark oak with tight grain | pale smooth maple}, subject only, centred, flat magenta/rose background."
 - Floors: "A flat top-down tile of {chestnut|oak|maple} wooden floor planks, parchment ink-and-watercolour style matching the reference cabin floor, same plank width and framing, edge to edge, no furniture, no vignette."
 - The oak floor took three tries: the first had dark vignetted ragged edges, the second looked too close to the default honey floor. The third is a dark walnut brown. It is flatter than the other two (less painterly edge detail).
+
+
+## Tree seed item icons (2026-12-02)
+
+Acorn, chestnut and maple seed inventory icons. Generated with GenerateImage at 1024x1024 on a flat magenta/rose background, then keyed like the trees (B-G alpha, un-premultiply, pink despill) and resized to 512. Style references were the existing `items/wood.png` and `items/wild_berry.png`. These replace the earlier flat vector placeholders (kept as `static/packs/storybook/sources/item_acorn.svg` and friends).
+
+- Acorn: "A single oak acorn as an inventory item icon, slightly three-quarter view, a glossy golden-brown nut with a textured scaly cap and a short curved stem. Soft parchment ink-and-watercolour style ... subject only, centered, flat vivid magenta/rose background."
+- Chestnut: "A single sweet chestnut nut ... plump glossy rich reddish-brown, pointed tip, pale creamy oval hilum at the base, no spiky green husk. Same style and magenta field."
+- Maple seed: "A maple samara, the double helicopter seed ... two papery tan-gold wings joined at a small brown seed, slightly tilted, fine vein hatching. Same style and magenta field."

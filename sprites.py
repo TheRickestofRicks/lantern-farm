@@ -14,7 +14,9 @@ TREE_KINDS = ("chestnut", "oak", "maple")
 TREE_KIND_STAGES = ("sapling", "young", "grown", "stump")
 CLASSIC_TREES = Path(__file__).resolve().parent / "static" / "classic" / "trees"
 CLASSIC_WOOD = Path(__file__).resolve().parent / "static" / "classic" / "wood"
+CLASSIC_SEEDS = Path(__file__).resolve().parent / "static" / "classic" / "seeds"
 WOOD_KINDS = TREE_KINDS
+TREE_SEED_ITEMS = ("chestnut", "acorn", "maple_seed")
 
 
 VINE_STAGES = frozenset({"seed", "sprouting", "seedling"})
@@ -1469,13 +1471,23 @@ def _classic_tree_image(kind: str, stage: str, snow: bool) -> str | None:
 
 
 @functools.lru_cache(maxsize=32)
-def _classic_wood_png(name: str) -> str | None:
-    """A classic wood PNG (log bundle or cabin floor) as a base64 data URI."""
-    path = CLASSIC_WOOD / f"{name}.png"
+def _classic_item_png(folder: Path, name: str) -> str | None:
+    """A classic item PNG as a base64 data URI."""
+    path = folder / f"{name}.png"
     try:
         return "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode("ascii")
     except OSError:
         return None
+
+
+def _classic_wood_png(name: str) -> str | None:
+    """A classic wood PNG (log bundle or cabin floor) as a base64 data URI."""
+    return _classic_item_png(CLASSIC_WOOD, name)
+
+
+def _classic_seed_png(name: str) -> str | None:
+    """A classic tree-seed PNG as a base64 data URI."""
+    return _classic_item_png(CLASSIC_SEEDS, name)
 
 
 def _tree_overlay(stage: str, kind: str | None = None, snow: bool = False) -> str:
@@ -2126,6 +2138,13 @@ def svg_for_item(item: str) -> str:
         if uri:
             return _item_tile(
                 item, "#e6d6b0",
+                f'<image href="{uri}" x="4" y="6" width="72" height="72"/>',
+            )
+    if item in TREE_SEED_ITEMS:
+        uri = _classic_seed_png(item)
+        if uri:
+            return _item_tile(
+                item, fill,
                 f'<image href="{uri}" x="4" y="6" width="72" height="72"/>',
             )
     return (
