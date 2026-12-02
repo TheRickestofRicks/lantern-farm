@@ -2,6 +2,8 @@
 
 ## 2026-12-02
 
+- Better tools now take less time as well as less energy (`time.tool_minute_factors`): copper 0.85, iron 0.70, gold 0.50 (50% less time), and 0.40 if a tier above gold (such as runestone) exists. Walking is not affected. Legal action labels show the shortened time.
+- Legal action labels, and the matching web buttons, now show the time an action takes next to its energy (for example `move down (to r2 c3, 5 energy, 5 min)`). The figure comes from the same function that charges the clock, so walking stays 1 minute per energy and is never doubled, while outdoor work still shows the night-doubled minutes when it applies.
 - The web status bar now uses each player's debt-adjusted energy cap, so sleep debt 15 shows as 3/85 (matching Text View `look`) instead of 3/100.
 - Drinking herbal tea that day makes daytime sleep count fully instead of at `day_sleep_factor` 0.5 (`time.tea_negates_day_sleep_penalty`), because it knocks you out for a good sleep. This works in the cabin or a sleeping bag, and the +10 cabin comfort bonus is unchanged.
 - A night of exactly 80 minutes no longer logs "shook off the sleep debt" if leftover debt remains; the outlook and the log now say how many extra effective minutes past 80 are still needed. Status still shows energy over the debt-lowered cap (for example 95/85 after a fire night that did not finish repaying 15 debt).

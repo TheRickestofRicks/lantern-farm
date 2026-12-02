@@ -6777,6 +6777,56 @@ def _energy_word(n: int) -> str:
     return f"{int(n)} energy"
 
 
+def minutes_for_action(
+    state: dict,
+    player: str | None,
+    verb: str,
+    energy: int,
+    rules: dict | None = None,
+    area: str | None = None,
+) -> int:
+    """Minutes this action would charge, via daytime.action_minutes."""
+    import daytime
+    from hills import player_area as hills_player_area
+
+    try:
+        n = int(energy)
+    except (TypeError, ValueError):
+        n = 0
+    if n <= 0:
+        return 0
+    actor = normalize_player(player) or ""
+    if area is None and actor:
+        area = hills_player_area(state, actor)
+    start = daytime.player_minute(state, actor, rules) if actor else 0
+    return int(daytime.action_minutes(state, actor, verb, n, start, area, rules))
+
+
+def action_cost_phrase(
+    state: dict,
+    player: str | None,
+    verb: str,
+    energy: int,
+    rules: dict | None = None,
+    area: str | None = None,
+) -> str:
+    """Legal-action cost label using the same minute charge as play.
+
+    Returns 'free' when no energy is spent, otherwise e.g. '5 energy, 5 min'.
+    Includes the night-doubled minutes when action_minutes would double them.
+    """
+    try:
+        n = int(energy)
+    except (TypeError, ValueError):
+        n = 0
+    if n <= 0:
+        return "free"
+    minutes = minutes_for_action(state, player, verb, n, rules, area)
+    if minutes <= 0:
+        return _energy_word(n)
+    return f"{_energy_word(n)}, {minutes} min"
+
+
 def action_descriptor(
     command: str,
     state: dict,
@@ -6828,6 +6878,10 @@ def action_descriptor(
     actor_area = hills_player_area(state, actor) if actor else AREA_FARM
     step = step_energy_for(state, actor, actor_area, rules)
     step_here = 0 if actor_area == _DESC_CABIN else step
+
+    def cost_word(energy: int, action: str | None = None) -> str:
+        return action_cost_phrase(state, actor, action or verb, energy, rules, actor_area)
+
     if verb == "move" and args:
         if args[0] == "to" and len(args) >= 3:
             r, c, err = parse_row_col(args[1], args[2])
@@ -6838,16 +6892,16 @@ def action_descriptor(
             if cost == 0:
                 return "free"
             step_word = "step" if steps == 1 else "steps"
-            return f"{steps} {step_word}, {_energy_word(cost)}"
+            return f"{steps} {step_word}, {cost_word(cost)}"
         direction = normalize_direction(args[0]) or args[0]
         crossing = area_crossing(actor_area, here[0], here[1], direction)
         if crossing:
             dest_area, dr, dc = crossing
-            return f"to {dest_area} r{dr} c{dc}, {_energy_word(step_here)}"
+            return f"to {dest_area} r{dr} c{dc}, {cost_word(step_here)}"
         delta = MOVE_DELTA.get(direction)
         if delta:
             dest = (here[0] + delta[0], here[1] + delta[1])
-            paid = "free" if step_here == 0 else _energy_word(step_here)
+            paid = cost_word(step_here)
             return f"to r{dest[0]} c{dest[1]}, {paid}"
         return ""
     if verb == "enter" and args and args[0].lower() in {"cabin", "house", "home"}:
@@ -6859,7 +6913,7 @@ def action_descriptor(
         steps = len(places) if places else len(path_steps(here, (CABIN_ROW, CABIN_COL)))
         cost = steps * step
         step_word = "step" if steps == 1 else "steps"
-        return f"to the cabin r{CABIN_ROW} c{CABIN_COL}, {steps} {step_word}, {_energy_word(cost)}"
+        return f"to the cabin r{CABIN_ROW} c{CABIN_COL}, {steps} {step_word}, {cost_word(cost)}"
     if verb == "go" and args and args[0] in {"town", "market"}:
         from town import TOWN_ENTRANCE
         from hills import AREA_TOWN as _TOWN
@@ -6867,12 +6921,12 @@ def action_descriptor(
         steps = len(places) if places else 1
         cost = steps * step
         step_word = "step" if steps == 1 else "steps"
-        return f"to the market town, {steps} {step_word}, {_energy_word(cost)}"
+        return f"to the market town, {steps} {step_word}, {cost_word(cost)}"
     if verb == "go" and args and args[0] in {"stall", "store", "forge"}:
         return f"to the {args[0]} in town"
     if verb == "sell" and args and " ".join(args).strip().lower() in {"now", "stall", "stall now", "now stall", "all", "everything"}:
         from town import instant_sell_energy
-        return f"{_energy_word(instant_sell_energy(rules))}, sell everything in the stall now"
+        return f"{cost_word(instant_sell_energy(rules))}, sell everything in the stall now"
     if verb == "go" and args and args[0] in {"north", "south", "east", "west", "hills", "hill"}:
         if args[0] in {"hills", "hill"}:
             direction = "up"
@@ -6888,11 +6942,11 @@ def action_descriptor(
                 label = "the market town"
             else:
                 label = "the cabin"
-            return f"to {label} r{dr} c{dc}, {_energy_word(step)}"
+            return f"to {label} r{dr} c{dc}, {cost_word(step)}"
         delta = MOVE_DELTA.get(direction)
         if delta:
             dest = (here[0] + delta[0], here[1] + delta[1])
-            return f"to r{dest[0]} c{dest[1]}, {_energy_word(step)}"
+            return f"to r{dest[0]} c{dest[1]}, {cost_word(step)}"
         return ""
     if verb == "chop":
         from mine import tool_action_cost
@@ -6903,17 +6957,17 @@ def action_descriptor(
             from inventory import wood_item_for, MATERIALS
             sp = tree_species((get_hills_tile(state, here[0], here[1]) or {}).get("tree"))
             wood_label = MATERIALS[wood_item_for(sp)]["name"]
-        return f"{_energy_word(tool_action_cost(state, actor, 'chop', rules))}, +{wood_n} {wood_label}"
+        return f"{cost_word(tool_action_cost(state, actor, 'chop', rules))}, +{wood_n} {wood_label}"
     if verb in {"mine", "break"}:
         from mine import tool_action_cost
-        return _energy_word(tool_action_cost(state, actor, "mine", rules))
+        return cost_word(tool_action_cost(state, actor, "mine", rules))
     if verb == "forage":
         kind = None
         if actor_area == AREA_HILLS:
             tile = get_hills_tile(state, here[0], here[1])
             kind = (tile.get("forage") or {}).get("kind")
         label = forage_label(kind) if kind else "forage"
-        return f"{_energy_word(energy_cost('forage', rules))}, +1 {label}"
+        return f"{cost_word(energy_cost('forage', rules))}, +1 {label}"
     if verb in {"till", "water", "harvest", "pluck", "plant", "unearth", "fertilize"}:
         if verb in {"till", "water"}:
             from mine import tool_action_cost
@@ -6938,23 +6992,23 @@ def action_descriptor(
                     from hills import tree_species
                     from inventory import wood_item_for, MATERIALS
                     stump_wood = MATERIALS[wood_item_for(tree_species((tile or {}).get("tree")))]["name"]
-                    return f"removes the stump, {_energy_word(cost)}, +1 {stump_wood}"
-                return f"removes the {name}, {_energy_word(cost)}"
+                    return f"removes the stump, {cost_word(cost)}, +1 {stump_wood}"
+                return f"removes the {name}, {cost_word(cost)}"
             tile = get_tile(state, r, c)
             crop = (tile or {}).get("crop") or {}
             kind = crop.get("kind")
             name = crop_name(kind, crop_info(crops, kind)) if kind else "plant"
-            return f"removes {name}, untills, {_energy_word(cost)}"
+            return f"removes {name}, untills, {cost_word(cost)}"
         if verb == "plant":
             kind = args[-1] if args else ""
             from hills import tree_seed_species
             species = tree_seed_species(rules).get(kind)
             if species:
                 from inventory import item_label as _seed_label
-                return f"{_energy_word(cost)}, uses 1 {_seed_label(kind)}, grows a {species} tree"
+                return f"{cost_word(cost)}, uses 1 {_seed_label(kind)}, grows a {species} tree"
             info = crop_info(crops, kind) or {}
             used = stock_label(kind, info, 1) if kind else "seed"
-            return f"{_energy_word(cost)}, uses 1 {used}"
+            return f"{cost_word(cost)}, uses 1 {used}"
         if verb == "fertilize":
             kind = None
             if len(args) == 1 and not args[0].isdigit():
@@ -6982,8 +7036,8 @@ def action_descriptor(
             bag_word = "bag" if left == 1 else "bags"
             return f"{label}, {left} {bag_word} left"
         if verb == "harvest":
-            return "into the backpack" if cost == 0 else _energy_word(cost)
-        return _energy_word(cost)
+            return "into the backpack" if cost == 0 else cost_word(cost)
+        return cost_word(cost)
     if verb == "buy":
         count = 1
         if args and args[-1].isdigit():
@@ -7117,39 +7171,39 @@ def action_descriptor(
         from creation import table_build_cost
         from inventory import item_name as inv_item_name
         parts = " and ".join(inv_item_name(k, v, crops, rules, state=state) for k, v in table_build_cost(rules).items()) or "materials"
-        return f"{parts}, {_energy_word(energy_cost('build_table', rules))}"
+        return f"{parts}, {cost_word(energy_cost('build_table', rules))}"
     if verb == "build" and args and args[0].lower() == "chest":
         from chest import build_cost
         from inventory import item_name as inv_item_name
         parts = " and ".join(inv_item_name(k, v, crops, rules, state=state) for k, v in build_cost(rules).items()) or "materials"
-        return f"{parts}, {_energy_word(energy_cost('build_chest', rules))}"
+        return f"{parts}, {cost_word(energy_cost('build_chest', rules))}"
     if verb == "build" and args and " ".join(args).lower() in {"bed", "single bed", "single beds"}:
         from beds import bed_build_cost
         from inventory import item_name as inv_item_name
         parts = " and ".join(inv_item_name(k, v, crops, rules, state=state) for k, v in bed_build_cost(rules).items()) or "materials"
-        return f"{parts}, {_energy_word(energy_cost('build_bed', rules))}"
+        return f"{parts}, {cost_word(energy_cost('build_bed', rules))}"
     if verb == "build" and args and " ".join(args).lower() in {"double bed", "bed double"}:
         from beds import bed_upgrade_cost
         from inventory import item_name as inv_item_name
         parts = " and ".join(inv_item_name(k, v, crops, rules, state=state) for k, v in bed_upgrade_cost(rules).items()) or "materials"
-        return f"{parts}, {_energy_word(energy_cost('upgrade_bed', rules))}"
+        return f"{parts}, {cost_word(energy_cost('upgrade_bed', rules))}"
     if verb == "upgrade" and args and " ".join(args).lower() in {"bed", "double bed"}:
         from beds import bed_upgrade_cost
         from inventory import item_name as inv_item_name
         parts = " and ".join(inv_item_name(k, v, crops, rules, state=state) for k, v in bed_upgrade_cost(rules).items()) or "materials"
-        return f"{parts}, {_energy_word(energy_cost('upgrade_bed', rules))}"
+        return f"{parts}, {cost_word(energy_cost('upgrade_bed', rules))}"
     if verb == "upgrade" and args and args[0].lower() == "table":
         from creation import table_upgrade_cost
         from inventory import item_name as inv_item_name
         parts = " and ".join(inv_item_name(k, v, crops, rules, state=state) for k, v in table_upgrade_cost(rules).items()) or "materials"
-        return f"{parts}, {_energy_word(energy_cost('upgrade_table', rules))}"
+        return f"{parts}, {cost_word(energy_cost('upgrade_table', rules))}"
     if verb == "craft" and args and "runestone" in " ".join(args).lower() and "jam" not in " ".join(args).lower():
         from creation import runestone_recipe
         from inventory import item_name as inv_item_name
         rec = runestone_recipe(rules)
         return (
             f"{inv_item_name('runestone_ore', rec['ore'], crops, rules, state=state)}, "
-            f"{_energy_word(rec['energy'])}"
+            f"{cost_word(rec['energy'])}"
         )
     if verb == "carve":
         from rings import normalize_ring_request, promise_energy, self_reliance_energy
@@ -7159,16 +7213,16 @@ def action_descriptor(
         if which == PROMISE_RING:
             return (
                 f"{inv_item_name('pure_runestone_ore', 1, crops, rules, state=state)}, "
-                f"{_energy_word(promise_energy(rules))}, aurora night, both players at the table"
+                f"{cost_word(promise_energy(rules))}, aurora night, both players at the table"
             )
         return (
             f"{inv_item_name('pure_runestone_ore', 1, crops, rules, state=state)}, "
-            f"{_energy_word(self_reliance_energy(rules))}, new moon night, adds +20 energy cap"
+            f"{cost_word(self_reliance_energy(rules))}, new moon night, adds +20 energy cap"
         )
     if verb == "call":
         from rings import call_energy
         cost = call_energy(rules)
-        return "free, once a year, to your partner's side" if not cost else f"{_energy_word(cost)}, once a year"
+        return "free, once a year, to your partner's side" if not cost else f"{cost_word(cost)}, once a year"
     if verb == "enchant":
         from creation import normalize_enchant, enchant_info, enchant_energy, ENCHANT_NIMBLE, PICKAXE_ENCHANTS
         text = " ".join(args).lower()
@@ -7189,7 +7243,7 @@ def action_descriptor(
         if info.get("overall_level"):
             from xp import overall_cap
             bits.append(f"overall level {info['overall_level']} out of {overall_cap(rules)}")
-        bits.append(_energy_word(enchant_energy(kind, rules)))
+        bits.append(cost_word(enchant_energy(kind, rules)))
         bits.append("aurora night")
         return ", ".join(bits)
     if verb == "craft":
@@ -7201,11 +7255,11 @@ def action_descriptor(
             from inventory import item_name as inv_item_name
             bits.append(inv_item_name(item, n, crops, rules))
         used = ", ".join(bits) if bits else "ingredients"
-        return f"{_energy_word(cost)}, uses {used}"
+        return f"{cost_word(cost)}, uses {used}"
     if verb == "lay":
         from cabin import parse_floor_kind
         kind = parse_floor_kind(list(args)) or "matching"
-        return f"{_energy_word(energy_cost('lay_floor', rules))}, uses 1 {kind} wood"
+        return f"{cost_word(energy_cost('lay_floor', rules))}, uses 1 {kind} wood"
     if verb == "fuel" or verb == "load":
         target = " ".join(args).lower()
         if verb == "load" or "stove" in target or target in {"wood", "kitchen"}:
@@ -7215,7 +7269,7 @@ def action_descriptor(
             cost = energy_cost("fuel_fireplace", rules)
             need = comfort_fire_wood(rules)
         wood = "1 wood" if need == 1 else f"{need} wood"
-        return f"{_energy_word(cost)}, uses {wood}"
+        return f"{cost_word(cost)}, uses {wood}"
     if verb == "forge":
         from mine import next_tool_tier, tool_tier, tool_tier_energy
         from inventory import normalize_item, TOOL_CAN, TOOL_SHOVEL
@@ -7225,7 +7279,7 @@ def action_descriptor(
         aliases = {"can": TOOL_CAN, "wateringcan": TOOL_CAN, "watering_can": TOOL_CAN}
         tool = aliases.get(raw, raw)
         if tool not in FORGE_TOOLS:
-            return _energy_word(energy_cost("forge", rules))
+            return cost_word(energy_cost("forge", rules))
         nxt = next_tool_tier(tool_tier(state, tool, player=actor))
         if not nxt:
             return "already gold-tier"
@@ -7234,11 +7288,11 @@ def action_descriptor(
             base = energy_cost("unearth", rules)
             after = max(1, int(round(base * _tte(nxt, rules) / max(1, _tte("basic", rules)))))
             return (
-                f"{_energy_word(energy_cost('forge', rules))}, becomes {nxt}, "
+                f"{cost_word(energy_cost('forge', rules))}, becomes {nxt}, "
                 f"{after} energy to unearth"
             )
         return (
-            f"{_energy_word(energy_cost('forge', rules))}, becomes {nxt}, "
+            f"{cost_word(energy_cost('forge', rules))}, becomes {nxt}, "
             f"{tool_tier_energy(nxt, rules)} energy to use"
         )
     if verb == "end" and args and args[0].lower() == "turn":
@@ -7264,7 +7318,7 @@ def action_descriptor(
             places, cost = carry_home_path(state, actor, rules)
             if places is None:
                 return f"carry {name} to bed, double movement"
-            return f"carry {name} to bed, double movement, {_energy_word(cost)}"
+            return f"carry {name} to bed, double movement, {cost_word(cost)}"
         return f"carry {name} to bed, double movement"
     return ""
 

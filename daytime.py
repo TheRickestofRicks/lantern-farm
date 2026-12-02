@@ -10,8 +10,10 @@ both have ended their turn or passed out.
 - Most actions cost minutes_per_energy (2) minutes per energy spent, doubled
   outdoors at night (4 minutes per energy). Walking uses walk_minutes_per_energy
   (1), so one tile is 5 energy and 5 minutes, and is not doubled at night
-  unless walk_night_double is true. Free actions cost 0. Hooks: tool_minute_factor
-  (later, better tools shave minutes without changing energy) and
+  unless walk_night_double is true. Free actions cost 0. Better tools also
+  take less time (tool_minute_factor from time.tool_minute_factors: copper
+  0.85, iron 0.70, gold 0.50, runestone 0.40 if that tier exists) without
+  changing the energy the tier already costs. Hook still open:
   lantern_removes_night_penalty (later, a carried lantern).
 - Outdoor actions between sunset and sunrise take double minutes (not energy).
   Outdoors is the farm, the hills and the town. The cabin and the mine are
@@ -284,9 +286,67 @@ def comforts_blocked(state: dict, player: str | None, rules: dict | None = None)
 
 # --- hooks for later ---------------------------------------------------------
 
+DEFAULT_TOOL_MINUTE_FACTORS = {
+    "basic": 1.0,
+    "copper": 0.85,
+    "iron": 0.70,
+    "gold": 0.50,
+    "runestone": 0.40,
+}
+
+
+def tool_minute_factors(rules: dict | None = None) -> dict[str, float]:
+    """Minutes multiplier by forge tier. Missing or invalid values keep the defaults."""
+    out = dict(DEFAULT_TOOL_MINUTE_FACTORS)
+    raw = time_cfg(rules).get("tool_minute_factors")
+    if isinstance(raw, dict):
+        for key, value in raw.items():
+            name = str(key or "").strip().lower()
+            if not name:
+                continue
+            try:
+                out[name] = max(0.0, float(value))
+            except (TypeError, ValueError):
+                continue
+    return out
+
+
+def tool_for_minute_factor(verb: str) -> str | None:
+    """Which held tool shaves minutes for this action, or None (walking, forage, craft)."""
+    from inventory import TOOL_HOE, TOOL_CAN, TOOL_AXE, TOOL_PICKAXE, TOOL_SHOVEL
+
+    mapping = {
+        "till": TOOL_HOE,
+        "water": TOOL_CAN,
+        "chop": TOOL_AXE,
+        "mine": TOOL_PICKAXE,
+        "break": TOOL_PICKAXE,
+        "unearth": TOOL_SHOVEL,
+    }
+    return mapping.get(str(verb or "").strip().lower())
+
+
 def tool_minute_factor(state: dict, player: str | None, verb: str, rules: dict | None = None) -> float:
-    """Later: better tools shave minutes (energy stays flat). 1.0 means no change."""
-    return 1.0
+    """Minutes multiplier for the tool this player would use on this action.
+
+    Copper 0.85, iron 0.70, gold 0.50, runestone 0.40. Basic, no tool, or
+    an action that does not use a hoe / can / axe / pickaxe / shovel is 1.0.
+    Energy is unchanged by this factor (tiers still have their own energy table).
+    """
+    tool = tool_for_minute_factor(verb)
+    if not tool or not player:
+        return 1.0
+    from gear import held_tool_slot
+    from inventory import stack_tool_tier
+
+    slot, _where, _idx = held_tool_slot(state, player, tool)
+    if not slot:
+        return 1.0
+    tier = str(stack_tool_tier(slot, default="basic") or "basic").strip().lower() or "basic"
+    factors = tool_minute_factors(rules)
+    if tier in factors:
+        return factors[tier]
+    return factors.get("basic", 1.0)
 
 
 def lantern_removes_night_penalty(state: dict, player: str | None) -> bool:

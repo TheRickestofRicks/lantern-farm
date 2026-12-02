@@ -40,6 +40,8 @@ from engine import (
     sleep_outlook,
     viewer_status_banner,
     energy_cost,
+    minutes_for_action,
+    unearth_energy_cost,
     weather_forecast,
 )
 from hey_notify import maybe_notify_after_end_turn
@@ -2487,6 +2489,12 @@ PAGE = r"""<!DOCTYPE html>
       else body = bits.slice(0, -1).join(", ") + ", and " + bits[bits.length - 1];
       return " On the ground: " + body + ".";
     }
+    function energyTimeLabel(energy, minutes) {
+      if (energy == null || energy === "") return "";
+      if (minutes) return energy + " energy, " + minutes + " min";
+      return energy + " energy";
+    }
+
     function describeTile(tile, r, c, data) {
       return describeTileBase(tile, r, c, data) + groundPhrase(tile);
     }
@@ -2496,7 +2504,7 @@ PAGE = r"""<!DOCTYPE html>
         const stall = (data && data.stall) || [];
         const held = stall.filter(function (s) { return s && s.item; });
         const stock = held.length ? (" In the stall: " + held.map(function (s) { return itemName(s.item, s.count || 1, null, s); }).join(", ") + ".") : " The stall is empty.";
-        return tileName(r, c) + " — the market stall, under a blue awning. Drop goods here; they sell when the day ends. Spend " + ((data && data.instant_sell_energy) || 50) + " energy to sell everything now." + stock;
+        return tileName(r, c) + " — the market stall, under a blue awning. Drop goods here; they sell when the day ends. Spend " + energyTimeLabel(((data && data.instant_sell_energy) || 50), data && data.instant_sell_minutes) + " to sell everything now." + stock;
       }
       if (tile.type === "town_store") {
         return tileName(r, c) + " — the honour store. There's no shopkeeper; leave coins in the tin for seeds, fertilizer, staples, a sleeping bag, and (once the mine is found) a pickaxe.";
@@ -4370,7 +4378,7 @@ PAGE = r"""<!DOCTYPE html>
         btn.type = "button";
         btn.className = "btn primary";
         const cost = (data.instant_sell_energy != null) ? data.instant_sell_energy : 50;
-        btn.textContent = "Sell now (" + cost + " energy)";
+        btn.textContent = "Sell now (" + energyTimeLabel(cost, data.instant_sell_minutes) + ")";
         const me = (data.players || {})[PLAYER] || {};
         const haveE = (me.energy != null) ? me.energy : 0;
         btn.disabled = haveE < cost;
@@ -4486,12 +4494,12 @@ PAGE = r"""<!DOCTYPE html>
         if (opts.data.at_fireplace) {
           const cost = (opts.data.fuel_fireplace_energy != null) ? opts.data.fuel_fireplace_energy : 5;
           if (!opts.data.fireplace_fueled && haveE >= cost) {
-            addBtn("Fuel fireplace (" + cost + " energy)", "fuel fireplace", true);
+            addBtn("Fuel fireplace (" + energyTimeLabel(cost, opts.data.fuel_fireplace_minutes) + ")", "fuel fireplace", true);
           }
         } else if (opts.data.at_kitchen) {
           const cost = (opts.data.fuel_stove_energy != null) ? opts.data.fuel_stove_energy : 5;
           if (!opts.data.stove_fueled && haveE >= cost) {
-            addBtn("Fuel stove (" + cost + " energy)", "fuel stove", true);
+            addBtn("Fuel stove (" + energyTimeLabel(cost, opts.data.fuel_stove_minutes) + ")", "fuel stove", true);
           }
         }
       }
@@ -4636,7 +4644,7 @@ PAGE = r"""<!DOCTYPE html>
         meta.className = "recipe-meta";
         const bits = [];
         if (entry.ingredients_text) bits.push(entry.ingredients_text);
-        if (entry.energy) bits.push(entry.energy + " energy");
+        if (entry.energy) bits.push(energyTimeLabel(entry.energy, entry.minutes));
         meta.textContent = bits.join(" · ");
         row.appendChild(meta);
         if (entry.missing) {
@@ -5151,7 +5159,8 @@ PAGE = r"""<!DOCTYPE html>
       unearthConfirm = true;
       endConfirm = false;
       if (lastData) render(lastData);
-      const costHint = area === "hills" ? " (20 energy)" : "";
+      const uEnergy = (lastData && lastData.unearth_energy != null) ? lastData.unearth_energy : (area === "hills" ? 20 : 0);
+      const costHint = uEnergy ? " (" + energyTimeLabel(uEnergy, lastData && lastData.unearth_minutes) + ")" : "";
       showToast("Unearth the " + name + " at r" + stand.r + " c" + stand.c + "?" + costHint + " Press U or Enter to confirm, Esc to cancel.", true);
     }
 
@@ -5607,17 +5616,17 @@ PAGE = r"""<!DOCTYPE html>
       }
       if (legal.indexOf("craft runestone") >= 0) {
         const rec = info.runestone || {};
-        addBtn("craft runestone", "Craft runestone (" + (rec.ore || 1) + " ore, " + (rec.energy || 5) + " energy)");
+        addBtn("craft runestone", "Craft runestone (" + (rec.ore || 1) + " ore, " + energyTimeLabel((rec.energy || 5), rec.minutes) + ")");
       }
       legal.forEach(function (cmd) {
         if (cmd.indexOf("enchant") === 0) addBtn(cmd, cmd);
         if (cmd === "carve promise ring") {
           const r = info.rings || {};
-          addBtn(cmd, "Carve Promise Ring pair (1 pure runestone ore, " + (r.promise_energy || 40) + " energy)");
+          addBtn(cmd, "Carve Promise Ring pair (1 pure runestone ore, " + energyTimeLabel((r.promise_energy || 40), r.promise_minutes) + ")");
         }
         if (cmd === "carve ring of self-reliance") {
           const r = info.rings || {};
-          addBtn(cmd, "Carve ring of self-reliance (1 pure runestone ore, " + (r.self_reliance_energy || 40) + " energy)");
+          addBtn(cmd, "Carve ring of self-reliance (1 pure runestone ore, " + energyTimeLabel((r.self_reliance_energy || 40), r.self_reliance_minutes) + ")");
         }
       });
       if (info.built && can && legal.length === 0) {
@@ -6299,6 +6308,7 @@ def _crafting_book_payload(state: dict, crops: dict, rules: dict | None, player:
         "ingredients_text": format_ingredient_have_need(rows),
         "ingredients": rows,
         "energy": int(rec["energy"]),
+        "minutes": minutes_for_action(state, player, "craft", int(rec["energy"]), rules) if player else 0,
         "description": "Craft a runestone from runestone ore at the Creation Table.",
         "missing": have < need,
         "craftable": bool(at_table and action in legal),
@@ -6587,10 +6597,15 @@ def api_payload(
         "at_forge": bool(viewer and is_player_at_forge(state, viewer)),
         "stall": stall_of(state),
         "instant_sell_energy": instant_sell_energy(rules),
+        "instant_sell_minutes": minutes_for_action(state, viewer, "sell", instant_sell_energy(rules), rules) if viewer else 0,
         "fireplace_fueled": bool(state.get("fireplace_fueled")),
         "fuel_fireplace_energy": energy_cost("fuel_fireplace", rules),
+        "fuel_fireplace_minutes": minutes_for_action(state, viewer, "fuel", energy_cost("fuel_fireplace", rules), rules) if viewer else 0,
         "stove_fueled": bool(state.get("stove_fueled")),
         "fuel_stove_energy": energy_cost("fuel_stove", rules),
+        "fuel_stove_minutes": minutes_for_action(state, viewer, "fuel", energy_cost("fuel_stove", rules), rules) if viewer else 0,
+        "unearth_energy": unearth_energy_cost(state, viewer, rules) if viewer else energy_cost("unearth", rules),
+        "unearth_minutes": minutes_for_action(state, viewer, "unearth", unearth_energy_cost(state, viewer, rules) if viewer else energy_cost("unearth", rules), rules) if viewer else 0,
         "cabin": [CABIN_ROW, CABIN_COL],
         "tree_seeds": list(__import__("hills").tree_seed_species(rules).keys()),
         "pack": (state.get("players") or {}).get(viewer or "", {}).get("pack") or [],

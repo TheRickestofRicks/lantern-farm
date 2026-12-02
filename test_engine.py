@@ -1743,17 +1743,17 @@ class AvatarsSleepAndSnacks(unittest.TestCase):
         stand(self.state, P1, 2, 3)
         self.assertEqual(
             format_legal_action("go cabin", self.state, self.crops, P1, self.rules),
-            "go cabin (to the cabin r1 c3, 1 step, 5 energy)",
+            "go cabin (to the cabin r1 c3, 1 step, 5 energy, 5 min)",
         )
         set_player_place(self.state, P1, AREA_HILLS, *HILLS_GATE)
         self.state["players"][P1]["energy"] = 100
         self.assertEqual(
             format_legal_action("go south", self.state, self.crops, P1, self.rules),
-            "go south (to the cabin r1 c3, 5 energy)",
+            "go south (to the cabin r1 c3, 5 energy, 5 min)",
         )
         self.assertEqual(
             format_legal_action("go cabin", self.state, self.crops, P1, self.rules),
-            "go cabin (to the cabin r1 c3, 1 step, 5 energy)",
+            "go cabin (to the cabin r1 c3, 1 step, 5 energy, 5 min)",
         )
         inside(self.state, P1, "door")
         self.assertEqual(
@@ -4374,7 +4374,7 @@ class ActionDescriptorsUnearthAndShovel(unittest.TestCase):
         actions = legal_actions(self.state, self.crops, player=P1, rules=self.rules)
         self.assertIn("unearth 1 1", actions)
         line = format_legal_action("unearth 1 1", self.state, self.crops, P1, self.rules)
-        self.assertEqual(line, "unearth (removes strawberry, untills, 5 energy)")
+        self.assertEqual(line, "unearth (removes strawberry, untills, 5 energy, 10 min)")
         ok, msg = do_action(
             self.state, self.crops,
             "unearth (removes strawberry, untills, 5 energy)",
@@ -4406,11 +4406,11 @@ class ActionDescriptorsUnearthAndShovel(unittest.TestCase):
         # Starting cabin: move down goes to r2 c3; move to 3 2 is two steps.
         self.assertEqual(
             format_legal_action("move down", self.state, self.crops, P1, self.rules),
-            "move down (to r2 c3, 5 energy)",
+            "move down (to r2 c3, 5 energy, 5 min)",
         )
         self.assertEqual(
             format_legal_action("move to 3 2", self.state, self.crops, P1, self.rules),
-            "move to 3 2 (2 steps, 10 energy)",
+            "move to 3 2 (2 steps, 10 energy, 10 min)",
         )
         gold = int(self.state["gold"])
         self.assertEqual(
@@ -4453,7 +4453,7 @@ class ActionDescriptorsUnearthAndShovel(unittest.TestCase):
         add_to_pack(self.state, P1, "strawberry", 3, self.rules)
         add_to_pack(self.state, P1, "sugar", 1, self.rules)
         line = format_legal_action("craft strawberry_jam", self.state, self.crops, P1, self.rules)
-        self.assertEqual(line, "craft strawberry jam (5 energy, uses 3 strawberries, 1 sugar)")
+        self.assertEqual(line, "craft strawberry jam (5 energy, 10 min, uses 3 strawberries, 1 sugar)")
         # legal_actions stay bare commands; look shows the human names + descriptors.
         # Take/drop are offered at the chest inside the cabin.
         inside(self.state, P1, "chest")
@@ -4471,7 +4471,7 @@ class ActionDescriptorsUnearthAndShovel(unittest.TestCase):
         self.assertIn("buy June-bearing strawberry seed 1", look)
         stand(self.state, P1, CABIN_ROW, CABIN_COL)
         look = describe_state(self.state, self.crops, viewer=P1)
-        self.assertIn("move down (to r2 c3, 5 energy)", look)
+        self.assertIn("move down (to r2 c3, 5 energy, 5 min)", look)
         self.assertIn("enter cabin (steps inside, free)", look)
         self.assertIn("end turn (ready for bed, 100 energy tomorrow; day turns when both are ready)", look)
         self.assertNotIn("take June-bearing strawberry seed 1 (leaves 1 on the ground)", look)
@@ -5332,7 +5332,7 @@ class HillsPhaseOne(unittest.TestCase):
         actions = legal_actions(self.state, self.crops, player=P1, rules=self.rules)
         self.assertIn("unearth 3 2", actions)
         line = format_legal_action("unearth 3 2", self.state, self.crops, P1, self.rules)
-        self.assertRegex(line, r"^unearth \(removes the stump, 20 energy, \+1 (chestnut |oak |maple )?wood\)$")
+        self.assertRegex(line, r"^unearth \(removes the stump, 20 energy, 40 min, \+1 (chestnut |oak |maple )?wood\)$")
         self.assertEqual(unearth_energy_cost(self.state, P1, self.rules, 3, 2), 20)
         self.assertEqual(energy_cost("unearth", self.rules), 5)
         ok, msg = do_action(
@@ -15233,6 +15233,70 @@ class TimeMechanics(unittest.TestCase):
         self.assertEqual(self.dt.walk_minutes_per_energy(self.rules), 1)
         self.assertFalse(self.dt.walk_night_double(self.rules))
 
+    def test_tool_tiers_shave_action_minutes_without_changing_energy_table(self):
+        from inventory import TOOL_HOE, TOOL_CAN, add_to_pack
+        from mine import set_tool_tier, tool_action_cost, tool_tier_energy
+        from engine import format_legal_action, minutes_for_action, energy_cost
+        from gear import held_tool_slot
+
+        kit_out(self.state, P1)
+        factors = self.dt.tool_minute_factors(self.rules)
+        self.assertEqual(factors["copper"], 0.85)
+        self.assertEqual(factors["iron"], 0.70)
+        self.assertEqual(factors["gold"], 0.50)
+        self.assertEqual(factors["runestone"], 0.40)
+        rate = self.dt.minutes_per_energy(self.rules)
+        base_e = energy_cost("till", self.rules)
+
+        # Basic hoe: no cut.
+        self.assertEqual(self.dt.tool_minute_factor(self.state, P1, "till", self.rules), 1.0)
+        self.assertEqual(
+            self.dt.action_minutes(self.state, P1, "till", base_e, 60, "farm", self.rules),
+            base_e * rate,
+        )
+
+        expected = {
+            "copper": 0.85,
+            "iron": 0.70,
+            "gold": 0.50,
+        }
+        for tier, factor in expected.items():
+            set_tool_tier(self.state, TOOL_HOE, tier, player=P1)
+            self.assertEqual(self.dt.tool_minute_factor(self.state, P1, "till", self.rules), factor)
+            spent = tool_action_cost(self.state, P1, "till", self.rules)
+            self.assertEqual(spent, tool_tier_energy(tier, self.rules))
+            minutes = self.dt.action_minutes(self.state, P1, "till", spent, 60, "farm", self.rules)
+            self.assertEqual(minutes, max(1, int(round(spent * rate * factor))))
+            line = format_legal_action("till 3 3", self.state, self.crops, P1, self.rules)
+            self.assertIn(f"{spent} energy, {minutes} min", line)
+            # Walking is not shaved by the hoe.
+            self.assertEqual(self.dt.tool_minute_factor(self.state, P1, "move", self.rules), 1.0)
+            self.assertEqual(
+                minutes_for_action(self.state, P1, "move", 5, self.rules),
+                5,
+            )
+
+        # Gold at night still doubles after the tool cut.
+        set_tool_tier(self.state, TOOL_HOE, "gold", player=P1)
+        spent = tool_action_cost(self.state, P1, "till", self.rules)
+        night = self.dt.action_minutes(self.state, P1, "till", spent, 180, "farm", self.rules)
+        self.assertEqual(night, max(1, int(round(spent * rate * 0.50))) * 2)
+        self.slot1["minute"] = 180
+        line = format_legal_action("till 3 3", self.state, self.crops, P1, self.rules)
+        self.assertIn(f"{spent} energy, {night} min", line)
+
+        # A tier above gold (runestone) uses 0.40 even though it is not a forge tier yet.
+        slot, _where, _idx = held_tool_slot(self.state, P1, TOOL_HOE)
+        slot["tier"] = "runestone"
+        self.assertEqual(self.dt.tool_minute_factor(self.state, P1, "till", self.rules), 0.40)
+        minutes = self.dt.action_minutes(self.state, P1, "till", base_e, 60, "farm", self.rules)
+        self.assertEqual(minutes, max(1, int(round(base_e * rate * 0.40))))
+
+        # Watering can uses the same table; forage (no tool) stays 1.0.
+        set_tool_tier(self.state, TOOL_CAN, "gold", player=P1)
+        self.assertEqual(self.dt.tool_minute_factor(self.state, P1, "water", self.rules), 0.50)
+        self.assertEqual(self.dt.tool_minute_factor(self.state, P1, "forage", self.rules), 1.0)
+
     def test_sleep_projection_and_penalty_maths(self):
         # Spring: the next sunrise is minute 60, so sleep = minutes left + 60.
         cases = [
@@ -15700,6 +15764,10 @@ class TimeMechanics(unittest.TestCase):
         self.assertIn("Less than 10 minutes short does nothing", notes)
         self.assertIn("5 effective minutes per 10 debt", notes)
         self.assertIn("A night of exactly 80 does not wipe leftover debt", notes)
+        self.assertIn("Legal action labels, and the matching web buttons, show the time an action takes next to its energy", notes)
+        self.assertIn("night-doubled time and any tool-tier cut when they apply", notes)
+        self.assertIn("copper 15% less, iron 30% less, gold 50% less", notes)
+        self.assertIn("tier above gold (such as runestone)", notes)
         self.assertNotIn("with 100 energy and no comfort bonuses", notes)
         self.assertNotIn("full energy and full HP tomorrow", notes)
         self.assertNotIn("clean 100", notes)
@@ -15848,4 +15916,120 @@ class TimeMechanics(unittest.TestCase):
         self.assertNotIn("mine entrance", log_text)
         self.assertNotIn("homesick -", log_text)
         self.assertNotIn("homesick −", log_text)
+
+    def test_legal_actions_show_time_cost_from_action_minutes(self):
+        from describe import describe_state
+        from engine import (
+            format_legal_action,
+            minutes_for_action,
+            energy_cost,
+            unearth_energy_cost,
+        )
+        import re
+
+        stand(self.state, P1, CABIN_ROW, CABIN_COL)
+        move = format_legal_action("move down", self.state, self.crops, P1, self.rules)
+        self.assertEqual(move, "move down (to r2 c3, 5 energy, 5 min)")
+        self.assertEqual(
+            minutes_for_action(self.state, P1, "move", 5, self.rules),
+            5,
+        )
+        look = describe_state(self.state, self.crops, viewer=P1)
+        self.assertIn("move down (to r2 c3, 5 energy, 5 min)", look)
+        self.assertIn(
+            "Legal action labels, and the matching web buttons, show the time an action takes next to its energy",
+            look[look.rfind("Notes:"):],
+        )
+
+        # Farm work uses 2 minutes per energy in daylight.
+        water_e = energy_cost("water", self.rules)
+        water = format_legal_action("water 3 3", self.state, self.crops, P1, self.rules)
+        water_m = minutes_for_action(self.state, P1, "water", water_e, self.rules)
+        self.assertEqual(water_m, water_e * 2)
+        self.assertIn(f"{water_e} energy, {water_m} min", water)
+
+        forage_e = energy_cost("forage", self.rules)
+        forage = format_legal_action("forage", self.state, self.crops, P1, self.rules)
+        forage_m = minutes_for_action(self.state, P1, "forage", forage_e, self.rules)
+        self.assertEqual(forage_m, forage_e * 2)
+        self.assertIn(f"{forage_e} energy, {forage_m} min", forage)
+
+        unearth_e = unearth_energy_cost(self.state, P1, self.rules)
+        unearth = format_legal_action("unearth", self.state, self.crops, P1, self.rules)
+        unearth_m = minutes_for_action(self.state, P1, "unearth", unearth_e, self.rules)
+        self.assertIn(f"{unearth_e} energy, {unearth_m} min", unearth)
+
+        # Night: walking stays 5 minutes; outdoor work doubles.
+        self.slot1["minute"] = 180
+        night_move = format_legal_action("move down", self.state, self.crops, P1, self.rules)
+        self.assertEqual(night_move, "move down (to r2 c3, 5 energy, 5 min)")
+        self.assertEqual(
+            minutes_for_action(self.state, P1, "move", 5, self.rules),
+            5,
+        )
+        night_water_m = minutes_for_action(self.state, P1, "water", water_e, self.rules)
+        self.assertEqual(night_water_m, water_e * 4)
+        night_water = format_legal_action("water 3 3", self.state, self.crops, P1, self.rules)
+        self.assertIn(f"{water_e} energy, {night_water_m} min", night_water)
+        night_forage = format_legal_action("forage", self.state, self.crops, P1, self.rules)
+        self.assertIn(
+            f"{forage_e} energy, {minutes_for_action(self.state, P1, 'forage', forage_e, self.rules)} min",
+            night_forage,
+        )
+
+        # Every energy-cost label also carries the minutes action_minutes would charge.
+        for cmd in ("move down", "water 3 3", "forage"):
+            line = format_legal_action(cmd, self.state, self.crops, P1, self.rules)
+            found = re.search(r"(\d+) energy, (\d+) min", line)
+            self.assertIsNotNone(found, line)
+            verb = cmd.split()[0]
+            self.assertEqual(
+                int(found.group(2)),
+                minutes_for_action(self.state, P1, verb, int(found.group(1)), self.rules),
+                line,
+            )
+
+        # Indoor fuel is never night-doubled.
+        inside(self.state, P1, "fireplace")
+        fuel_e = energy_cost("fuel_fireplace", self.rules)
+        fuel_m = minutes_for_action(self.state, P1, "fuel", fuel_e, self.rules)
+        self.assertEqual(fuel_m, fuel_e * 2)
+        fuel = format_legal_action("fuel fireplace", self.state, self.crops, P1, self.rules)
+        self.assertIn(f"{fuel_e} energy, {fuel_m} min", fuel)
+
+    def test_web_action_hints_include_time_cost(self):
+        import web
+        from engine import format_legal_action, minutes_for_action, energy_cost
+
+        page = web.render_page(viewer=P1)
+        self.assertIn("function energyTimeLabel", page)
+        self.assertIn("energyTimeLabel(cost, opts.data.fuel_fireplace_minutes)", page)
+        self.assertIn("energyTimeLabel(cost, data.instant_sell_minutes)", page)
+
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        fuel_e = energy_cost("fuel_fireplace", self.rules)
+        sell_e = payload["instant_sell_energy"]
+        self.assertEqual(payload["fuel_fireplace_energy"], fuel_e)
+        self.assertEqual(
+            payload["fuel_fireplace_minutes"],
+            minutes_for_action(self.state, P1, "fuel", fuel_e, self.rules),
+        )
+        self.assertEqual(
+            payload["instant_sell_minutes"],
+            minutes_for_action(self.state, P1, "sell", sell_e, self.rules),
+        )
+        self.assertEqual(
+            payload["fuel_stove_minutes"],
+            minutes_for_action(self.state, P1, "fuel", payload["fuel_stove_energy"], self.rules),
+        )
+        self.assertIn("5 energy, 5 min", payload["action_lines"]["move down"])
+        # Night-doubled outdoor work is also on the web action line.
+        self.slot1["minute"] = 180
+        night = web.api_payload(self.state, self.crops, player=P1)
+        water_e = energy_cost("water", self.rules)
+        night_water = format_legal_action("water 3 3", self.state, self.crops, P1, self.rules)
+        self.assertIn(f"{water_e} energy, {water_e * 4} min", night_water)
+        water_line = night["action_lines"].get("water 3 3")
+        if water_line:
+            self.assertIn(f"{water_e} energy, {water_e * 4} min", water_line)
 

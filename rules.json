@@ -636,6 +636,13 @@
     "tea_negates_day_sleep_penalty": true,
     "walk_minutes_per_energy": 1,
     "walk_night_double": false,
+    "tool_minute_factors": {
+      "basic": 1.0,
+      "copper": 0.85,
+      "iron": 0.70,
+      "gold": 0.50,
+      "runestone": 0.40
+    },
     "daylight": {
       "spring": [60, 180],
       "summer": [40, 200],

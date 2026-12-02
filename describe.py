@@ -712,6 +712,8 @@ def describe_state(
         "Each of you has your own clock on a 240-minute day. "
         "Most actions take 2 minutes per energy; walking takes 1 minute per energy (5 minutes a tile) and is never doubled at night. "
         "Outdoor work between sunset and sunrise takes double time, not energy (walking is the exception). "
+        "A better tool also takes less time: copper 15% less, iron 30% less, gold 50% less, and 60% less if a tier above gold (such as runestone) exists. That cut is on the minutes, not a second cut to energy. "
+        "Legal action labels, and the matching web buttons, show the time an action takes next to its energy, including the night-doubled time and any tool-tier cut when they apply. "
         "You need 80 minutes of sleep and you wake at sunrise, or later if you went to bed late after a late wake. "
         "Sleep between sunrise and sunset is only 50% effective: those minutes count half toward the 80 you need and toward clearing sleep debt; sleep after sunset and before sunrise counts fully. Drinking herbal tea that day makes daytime sleep count fully, because it knocks you out for a good sleep — that works in the cabin or a sleeping bag, and you still get the +10 cabin bonus if you sleep in the cabin. "
         "Staying up past midnight rolls those minutes into the next morning; `look` labels that 'past midnight'. "

@@ -596,19 +596,31 @@ def table_view(state: dict, player: str | None, rules: dict | None = None) -> di
 
     rules = _rules(rules)
     row, col = table_tile(rules)
-    rec = runestone_recipe(rules)
+    rec = dict(runestone_recipe(rules))
+    from engine import minutes_for_action
+
+    def _mins(verb: str, energy: int) -> int:
+        if not player:
+            return 0
+        return minutes_for_action(state, player, verb, energy, rules)
+
+    rec["minutes"] = _mins("craft", int(rec.get("energy") or 0))
     enchants = {}
     for kind in (ENCHANT_IMPROVED, ENCHANT_SUPERIOR, ENCHANT_NIMBLE):
         info = enchant_info(kind, rules) or {}
+        energy = int(info.get("energy") or 0)
         enchants[kind] = {
             "id": kind,
             "name": info.get("name") or kind,
             "runestones": int(info.get("runestones") or 0),
-            "energy": int(info.get("energy") or 0),
+            "energy": energy,
+            "minutes": _mins("enchant", energy),
             "skill": info.get("skill"),
             "skill_level": info.get("skill_level"),
             "overall_level": info.get("overall_level"),
         }
+    promise = promise_energy(rules)
+    reliance = self_reliance_energy(rules)
     return {
         "built": table_is_built(state),
         "upgraded": table_is_upgraded(state),
@@ -622,8 +634,10 @@ def table_view(state: dict, player: str | None, rules: dict | None = None) -> di
         "new_moon": is_new_moon(state),
         "moon": moon_info(state.get("day") or 1),
         "rings": {
-            "promise_energy": promise_energy(rules),
-            "self_reliance_energy": self_reliance_energy(rules),
+            "promise_energy": promise,
+            "promise_minutes": _mins("carve", promise),
+            "self_reliance_energy": reliance,
+            "self_reliance_minutes": _mins("carve", reliance),
             "self_reliance_cap": int(self_reliance_cfg(rules)["energy_cap"]),
         },
         "at_site": bool(player and player_at_table_site(state, player, rules)),

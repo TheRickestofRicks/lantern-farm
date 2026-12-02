@@ -97,12 +97,11 @@ Agreed 2026-12-02 by Rick and Lumen, with the stay-up rules agreed later the sam
 
 ### In so far (LUM-76)
 
-The first version shipped the per-player clock, daylight by season, night doubling outdoors, sleep and debt maths, a hard forced sleep at minute 240, the debt-100 12-hour pass-out, migration of old saves, and the `look` / web preview. A same-day follow-up (Rick, 2026-12-02) replaced the forced sleep: you can stay up past midnight, 16 hours awake cuts tonight's sleep, and 24 hours awake is a 12-hour pass-out at the cabin bed. A further follow-up the same day set ordinary actions to 2 minutes per energy so 120 energy fills a day and daylight is the gentle limit (about 80 energy in summer, 43 in winter); tools that save minutes are the upgrade. Walking was then set to 1 minute per energy (5 minutes a tile) and is not doubled at night, so getting around the farm does not eat the evening the way watering does. A later follow-up the same day made daytime sleep 50% effective (`day_sleep_factor`), scored 24-hour and debt-100 collapses as 12 hours of that sleep then wake at the next sunrise (overriding a bag or a mine season-shift), labelled the clock "up longer than 24 hours" instead of "past midnight", softened debt to −5 per 10 minutes short (`sleep_debt_per_10`), and made leftover debt repay with 5 extra effective minutes past 80 per 10 debt. Two hooks are in place but do nothing yet: `tool_minute_factor` (returns 1.0) and `lantern_removes_night_penalty` (returns False).
+The first version shipped the per-player clock, daylight by season, night doubling outdoors, sleep and debt maths, a hard forced sleep at minute 240, the debt-100 12-hour pass-out, migration of old saves, and the `look` / web preview. A same-day follow-up (Rick, 2026-12-02) replaced the forced sleep: you can stay up past midnight, 16 hours awake cuts tonight's sleep, and 24 hours awake is a 12-hour pass-out at the cabin bed. A further follow-up the same day set ordinary actions to 2 minutes per energy so 120 energy fills a day and daylight is the gentle limit (about 80 energy in summer, 43 in winter); tools that save minutes are the upgrade. Walking was then set to 1 minute per energy (5 minutes a tile) and is not doubled at night, so getting around the farm does not eat the evening the way watering does. A later follow-up the same day made daytime sleep 50% effective (`day_sleep_factor`), scored 24-hour and debt-100 collapses as 12 hours of that sleep then wake at the next sunrise (overriding a bag or a mine season-shift), labelled the clock "up longer than 24 hours" instead of "past midnight", softened debt to −5 per 10 minutes short (`sleep_debt_per_10`), and made leftover debt repay with 5 extra effective minutes past 80 per 10 debt. Tool-tier minute cuts are in: copper 0.85, iron 0.70, gold 0.50, and 0.40 if a tier above gold (such as runestone) exists (`time.tool_minute_factors`). One hook is still open: `lantern_removes_night_penalty` (returns False).
 
 ### Later
 
 - A carried lantern removes the night-time minute penalty.
-- Tool quality cuts the minutes an action takes, without changing its energy cost (for example watering might be 30 minutes at base, then 25 / 20 / 15 with copper, iron and gold).
 - Food satiety (fast energy now, slow energy over the day) needs the clock, and is still open. See "Idea: satiety, fast and slow energy".
 - The recipe pass (garden soup and salad safety net first, then the other gaps) waits for satiety so recipes can matter, planned after Thursday's reset (2026-12-03).
 - Naps, and paying sleep debt back with an early night or a nap, are still open. The older 5:30–21:30 day-length note is superseded by the 240-minute clock above.
@@ -188,7 +187,7 @@ High means it goes in next; medium means it's wanted soon but waits on something
 | In | Runestone drop rate raise to 1–3, plus Pure Runestone Ore 1 in 10 | In (2026-12-02): 1-3 ordinary ore per rock, or 1 pure ore on a 1-in-10 roll; rates live in `rules.json`. |
 | In | Moon cycle, Promise Rings, Ringbearer's Call, ring of self-reliance | In (2026-12-02). See In (2026-12-02). |
 | High | Waking order and passing out (plus turn-order setting) | Rick's call (2026-11-28): makes taking turns feel real and fair. Who goes first should follow what happened the night before, not a fixed order. |
-| In | Action-time day-to-night cycle | First version In (2026-12-02, LUM-76): per-player clock, daylight by season, night doubling, sleep debt. Still to do: tool-tier minute cuts, a lantern, travel balance. |
+| In | Action-time day-to-night cycle | First version In (2026-12-02, LUM-76): per-player clock, daylight by season, night doubling, sleep debt. Tool-tier minute cuts are in (copper 0.85, iron 0.70, gold 0.50, runestone 0.40). Still to do: a lantern, travel balance. |
 | In / Medium | Day length, sleep debt and naps | Sleep debt and the pass-out are In (LUM-76). Naps are still open. |
 | Medium | Recipe gaps (garden soup and salad safety net first, then rhubarb jams, pumpkin soup, onion pooling) | No crop should be an orphan, and the safety net is small. Deferred (Rick, 2026-12-02): wait for the action-time cycle and food satiety so recipes matter, then do the recipe pass; planned after Thursday's reset. |
 | Medium | Cooking revamp and pantry | Nice quality of life once there are more recipes. Follows the recipe gaps. |
@@ -404,10 +403,10 @@ First version of the clock, sleep debt and the pass-out is In (LUM-76). See [Tim
 
 ## Idea: action-time day-to-night cycle (Rick, 2026-11-27)
 
-First version is In (LUM-76). See [Time mechanics (WIP)](#time-mechanics-wip). Tool-tier minute cuts are still open.
+First version is In (LUM-76). See [Time mechanics (WIP)](#time-mechanics-wip). Tool-tier minute cuts are in (copper 0.85, iron 0.70, gold 0.50, runestone 0.40).
 
 - Next week: the day should move from day to night by the time actions take, not only by ending a turn.
-- Each action takes time depending on the action and the tool tier. Example: watering is 30 minutes base, 25 with a copper watering can, 20 with iron, 15 with gold.
+- Each action takes time depending on the action and the tool tier. Watering is 20 minutes at the basic can (10 energy × 2), then copper 0.85, iron 0.70, gold 0.50, and 0.40 if a tier above gold (such as runestone) exists.
 
 ## Idea: magic system (Rick, 2026-11-27)
 - A big future system built on runes. Enchanting is in; teleportation (waystones, homeward rune) is planned.
