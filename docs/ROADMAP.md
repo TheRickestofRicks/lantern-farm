@@ -77,7 +77,7 @@ High means it goes in next; medium means it's wanted soon but waits on something
 
 | Priority | Item | Why |
 |---|---|---|
-| High | Fishing minigame | Agreed as the first feature next week. Gives both players a late-game activity side by side. |
+| High | Fishing minigame | Agreed as the first feature next week. Gives both players a late-game activity side by side. Current design: see Fishing (design, agreed 2026-12-02). |
 | High | Mobile-friendly web UI | Next after fishing (Rick, 2026-11-28). Lets Rick take turns away from the PC, which means more play. |
 | High | Dandelions replace farm weeds (two-stage, warm months only, winter hardy) | Planned for next week in one pass with the crocus. Small change that turns a chore into a little harvest. |
 | High | Prairie crocus: first wildflower, pickable and giftable | Gates the wildflower sprite in the hills and starts flowers as gifts. Ships in the same pass as dandelions. |
@@ -150,7 +150,7 @@ High means it goes in next; medium means it's wanted soon but waits on something
 - Proposed: overwintering crops (garlic, spinach, kale, winter onion; wild onion planted in autumn sleeps through winter and wakes in spring).
 - Decoration phase for the cabin: a buildable display case at r3c3, rugs, lanterns, and other home decorating. A small dining table is a kitchen upgrade (+5 energy when you eat food at it). The chair is under review (see the floor plan). Cellar stairs go at r1c3 (see Cabin cellar).
 - Next week: an action/time-based day-to-night cycle. Each action takes time depending on the action and the tool tier, for example watering is 30 minutes base, 25 with copper, 20 with iron, 15 with gold.
-- **First feature next week (Rick, 2026-11-27):** fishing minigame. It waits for next week so it gets built properly instead of squeezed into the end of this week's usage. The centre hills tile becomes a pond. A fishing rod is purchasable (hook and line included), as are bait types with different effectiveness. Bites depend on weather and bait, which affects which fish bite and how often. Overfishing is possible and tracked per species. Late-game activity for both players — one farms and fishes while the other mines, or both fish and camp at the lake.
+- **First feature next week (Rick, 2026-11-27):** fishing minigame. It waits for next week so it gets built properly instead of squeezed into the end of this week's usage. The centre hills tile becomes a pond. Current design: see Fishing (design, agreed 2026-12-02). Late-game activity for both players — one farms and fishes while the other mines, or both fish and camp at the lake.
 - Mine depth beyond the first floors.
 - Sleeping bag: sleep inside the mine, wake with 50 energy on the same tile without being booted out. It takes a backpack slot (bulky).
 - More slime types deeper in the mine (grey slimes from floor 6 are in).
@@ -322,11 +322,23 @@ Needs time of day first. Food gives two kinds of energy: fast energy arrives rig
 - Open to decide when we scope it: which trees, where they're sold, what they cost, how long they take to grow, what they yield by season, and which hills tiles can take one.
 
 ## Idea: fishing minigame (Rick, 2026-11-27)
-- The centre hills tile becomes a pond.
-- A fishing rod is purchasable (hook and line included), as are bait types with different effectiveness.
-- Bites depend on weather and bait type, which affects which fish bite and how often.
-- Overfishing is possible and tracked per species.
+First sketch. The current agreed design is under Fishing (design, agreed 2026-12-02).
+- The centre hills tile becomes a pond. Still the plan; the pond is not in the game yet.
+- A fishing rod is purchasable (hook and line included), as are bait types with different effectiveness. Superseded by the rod and bait rules in the 2026-12-02 design.
+- Bites depend on weather and bait type, which affects which fish bite and how often. Superseded by the weather and bait rules in the 2026-12-02 design.
+- Overfishing is possible and tracked per species. Not revisited on 2026-12-02; still open.
 - Purpose: late-game activities for both players — one farms and fishes while the other mines, or both fish and camp at the lake.
+
+## Fishing (design, agreed 2026-12-02)
+Design only; not built yet. The pond is not in the game today. It is still the planned centre hills tile from the 2026-11-27 fishing sketch above. This section is the current design for when we build it.
+- **The pond.** A Fish action (a button) on the pond tile. It needs a fishing rod, and it uses bait from the backpack starting at the leftmost slot. The button names which bait it will use, e.g. "Fish (worm)", so you can reorder before casting and not burn your good bait by accident.
+- **Rods.** The basic fishing rod is bought at the honour store (hook and line included, from the earlier sketch). The advanced rod is a Magic Fishing Rod: made with runestones and enchanting, requiring a high fishing level. It increases fishing success (rarer fish, faster bites). It is earned, not bought.
+- **Fishing skill.** A new skill. Catches grant fishing XP.
+- **Weather.** Rain brings more fish, and some kinds become more common. Storms bring rare fish but cost more energy. Clear days are calm, with common fish.
+- **Bait.** Bait differs by fish type. Weak bait is sold at the honour store, so a new player never gets stuck. Worms are special bait: dug from the garden with the shovel at an energy cost (more likely on rainy days), or from a worm bin, a later cellar upgrade (see Cabin cellar). Open idea: crafted bait from garden scraps for rare fish.
+- **Seasons.** The pond freezes in winter. Ice fishing uses a different winter set of fish, so winter has its own thing to do.
+- **Open question:** fish sell and cook (drying racks in the cellar already assume fish). A fish book or collection to fill in was suggested by Lumen and is not decided.
+- From the 2026-11-27 sketch, still in: late-game activity for both players (one farms and fishes while the other mines, or both fish and camp at the lake).
 
 ## In: skills / XP (Rick, 2026-11-27; granted 2026-11-27)
 - Experience amounts live in one `xp` table in `rules.json` so they are easy to tune. They are granted during play, with skill levels capped at 10 and overall level taken from total XP.
@@ -364,6 +376,7 @@ Needs time of day first. Food gives two kinds of energy: fast energy arrives rig
 - The cellar is a small, dark, lantern-lit room under the cabin, with a lantern hook by the stairs.
 - Casks for making non-alcoholic cider (and later other cask goods like apple vinegar or fruit cordial).
 - Drying racks for fish, mushrooms and fruit.
+- Worm bin: a later upgrade that produces worms for fishing (see Fishing, agreed 2026-12-02).
 - Mushroom logs or beds growing only what's realistic to cultivate in a basement (oyster, shiitake, button/cremini, lion's mane).
 - Root bins plus extra storage slots, to take pressure off the chest.
 - Gentle spoilage: depending on the item, after a while it sells for less, and after longer it decays entirely. Root bins and the cellar slow it down; dried, pickled and cask goods keep much longer.
