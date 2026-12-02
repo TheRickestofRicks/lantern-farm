@@ -2,6 +2,8 @@
 
 ## 2026-12-02
 
+- All cooked recipes now live only in rules.json (the four that were only in Python — rhubarb strawberry jam, garden salad, roasted potatoes, and pumpkin soup — moved there). inventory.py no longer keeps a second recipe table.
+- Wild berries no longer count as strawberries for strawberry jam. They still make wild berry jam (3 wild berries and 1 sugar, 55G). June-bearing and everbearing strawberries still make strawberry jam.
 - Look and the web UI no longer crash when someone is in the hills holding a tree seed. Humanizing the new `plant <seed>` legal action was calling a name that was never imported.
 - Streamer mode: Settings has a new Privacy section with a Streamer mode toggle. When it is on, player names and ids are shown as "Player 1" and "Player 2" (or nicknames you set) everywhere on the page: the log, notes and journal, side panel, turn indicators, tile occupants, tooltips, legal action labels, and the tab title. It is saved in this browser only. Saves, the command line, and the AI player's tools still use real names. It does not hide the address bar (the `?player=` in the URL) or text you type yourself.
 - Trees have kinds: chestnut, oak, and maple. Stumps keep the kind and regrow it. Existing trees, stumps, and logs were given a kind on load (a fixed mix seeded by the farm).

@@ -269,7 +269,7 @@ Wild plants can be foraged (5 energy) in season, 0 to 2 new plants a day, with a
 | Season | Forage | Eat raw | Notes |
 |---|---|---|---|
 | Spring | Wild onion | 6 | Also cooks into wild onion soup |
-| Summer | Wild berry | 8 | Also cooks into wild berry jam, or counts as a jam berry |
+| Summer | Wild berry | 8 | Cooks into wild berry jam |
 | Autumn | Wild mushroom | — | Cook into mushroom soup |
 | Winter | — | — | No wild forage |
 
@@ -321,11 +321,11 @@ Cook at the kitchen (cabin row 3, column 2). First load the stove: stand there, 
 
 Jam and kabocha soup start in the recipe book. Other recipes are learned when you have all the ingredients at the cabin, or when you cook them. `recipes` lists the book. Only jams are sellable; other meals are for eating.
 
-Strawberry jam can be made with June-bearing strawberries, everbearing strawberries, or wild berries (3 berries and 1 sugar). Mushroom soup can use a wild mushroom or an oyster mushroom, plus milk.
+Strawberry jam can be made with June-bearing strawberries or everbearing strawberries (3 berries and 1 sugar). Wild berries have their own jam; they do not count as strawberries. Mushroom soup can use a wild mushroom or an oyster mushroom, plus milk.
 
 | Recipe | Ingredients | Eat | Sell? |
 |---|---|---|---|
-| Strawberry jam | 3 berries, 1 sugar | 40 | 90G |
+| Strawberry jam | 3 strawberries, 1 sugar | 40 | 90G |
 | Wild berry jam | 3 wild berries, 1 sugar | 32 | 55G |
 | Rhubarb strawberry jam | 2 rhubarb, 1 strawberry, 1 sugar | 45 | 95G |
 | Kabocha soup | 1 kabocha | 55 | no |

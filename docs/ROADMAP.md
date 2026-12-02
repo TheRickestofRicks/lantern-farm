@@ -40,18 +40,18 @@ Severity: **critical** (blocks play or loses saves), **major** (a feature is bro
 | 2026-11-28 | Plant (P) picker in the web UI lists seeds sitting in the cabin chest as if plantable; picking one says "No radish seeds in the backpack..." | minor | Only offer backpack seeds in the picker, or grey out chest seeds with "in chest, take first". |
 | 2026-11-29 | `wild_mushroom` still has an `eat_energy` value | minor | Found by Rick. Leftover from before the food change; decide what wild mushrooms should do now (cook-only?). |
 | 2026-11-29 | End-turn button says "pass out, 50 energy" while carrying a sleeping bag | minor | Seen on Day 76 (Lumen, r2c3 with a bag); she woke at 100. Same family as the "N energy tomorrow" row: `action_descriptor` end-turn branch ignores the bag. |
-| 2026-11-29 | Wild berries make Strawberry jam (90G) instead of Wild berry jam (55G) | major | Exploit from the minmax audit (docs on Rick's Desktop copy). Verified: `JAM_BERRY_ITEMS` in inventory.py includes `wild_berry`. Same 3 free berries earn +35G more. Remove wild_berry from that list, or make it a cheaper jam. |
 | 2026-11-29 | Fertilizer adds nothing on a healthy, fully ripe crop | major | Verified: `_quality` in engine.py clamps growth x health + bonus at 1.0, so at 100/100 the 25G yield-boost and 15G general fertilizer are wasted gold. Flip side: they let early picks reach full yield. Rethink what fertilizer boosts. |
 | 2026-11-29 | Regrowing crops can be picked at ~70% growth every 3 days instead of 4 | minor | From the minmax audit, not yet checked by Lumen. Early picks may give near-full yield on tomato, bean, pea, everbearing. Check the harvest threshold and the yield roll together with the fertilizer row. |
 | 2026-11-29 | Fainting from a slime at 0 HP is a free trip out of the mine (+energy) | minor | From the minmax audit, not yet checked. `faint_from_hp` teleports you to the mine entrance with your pack and up to 25 energy, skipping a long climb. Maybe fine as a mercy rule; decide together. |
 | 2026-11-29 | Buttered kabocha (kabocha + butter) gives less energy than plain Kabocha soup | minor | Balance, from the minmax audit (42 vs 55 energy), not yet checked. Butter should add, not subtract. |
 | 2026-11-29 | June-bearing strawberries: crops.json says year 1 is "for roots and runners", but no runners grow in year 1 | minor | From the minmax audit, not yet checked. Runners are blocked outside the fruiting window, so the plant matures only twice in its life. |
 | 2026-11-29 | Only the three jams sell at the stall; every other cooked dish has a dead sell price | minor | From the minmax audit. Not wrong if cooking is meant for energy, but the numbers mislead. Ties into the cooking revamp idea. Also: hills.py still lists old forage sell prices that inventory.py overrides. |
-| 2026-11-29 | Recipes have two homes: rules.json and inventory.py | major | Found by Rick. inventory.py keeps a default recipes table (rhubarb strawberry jam, garden salad, roasted potatoes, pumpkin soup) merged with the 11 in rules.json, so balance edits in the JSON miss some recipes and the two can disagree. Pick one home (rules.json, so tuning stays out of Python) and move the rest there. Do before the cooking revamp and satiety. |
 
 ### Fixed
 | Found | Bug | Fixed in |
 |---|---|---|
+| 2026-11-29 | Recipes have two homes: rules.json and inventory.py | recipes live only in rules.json, 2026-12-02 |
+| 2026-11-29 | Wild berries make Strawberry jam (90G) instead of Wild berry jam (55G) | wild berries only make wild berry jam, 2026-12-02 |
 | 2026-11-28 | The hills have run out of trees: none on any tile by Day 73, so no more wood | tree seeds + autumn chestnut sprouting, 2026-12-02 |
 | 2026-11-28 | Copper pickaxe: the forge offered "copper" again and iron could not be made | per-tool tiers (2026-12-02) |
 | 2026-11-28 | The forge could upgrade a tool left in the cabin chest | per-tool tiers (2026-12-02) |
@@ -116,6 +116,9 @@ High means it goes in next; medium means it's wanted soon but waits on something
 | Check | Snow days pause growth | Looks like it's already in (snow keeps soil wet, crops don't grow that day). Confirm, then move it to In. |
 
 ## In (2026-12-02)
+
+- Recipes live only in rules.json. The four that had been Python-only (rhubarb strawberry jam, garden salad, roasted potatoes, pumpkin soup) were moved there.
+- Wild berries no longer count toward strawberry jam; they still make their own wild berry jam.
 
 - Streamer mode (Rick): a Privacy toggle in Settings swaps every player name and id on screen for "Player 1" and "Player 2" (or nicknames you type), in the log, notes, journal, side panel, tooltips, legal action labels and the page title. It is per browser (localStorage) and only changes what the page shows: saves, the command line and the MCP keep real names. Not covered: the address bar (`?player=` in the URL) and text you type yourself.
 - Trees: chestnut, oak, and maple. The honour store sells tree seeds spring to autumn (chestnut 40G, acorn 30G, maple seed 35G) to plant on empty hills grass. Stumps keep their kind. One or two chestnut saplings sprout each autumn on their own.

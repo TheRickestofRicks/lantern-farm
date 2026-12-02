@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Iterable
+
+_RULES_PATH = Path(__file__).resolve().parent / "rules.json"
 
 PACK_SLOTS = 4
 PACK_STACK = 8
@@ -234,140 +238,15 @@ FORAGE_ITEMS = {
     },
 }
 
-# Berry kinds that can stand in for strawberry_jam's `berries` requirement.
-JAM_BERRY_ITEMS = ("strawberry", "everbearing", "wild_berry")
+# Cultivated strawberries that can stand in for strawberry_jam's `berries`
+# requirement. Wild berries are not included: they have their own jam.
+JAM_BERRY_ITEMS = ("strawberry", "everbearing")
 
 # Mushrooms that can stand in for mushroom_soup's wild mushroom.
 SOUP_MUSHROOM_ITEMS = ("wild_mushroom", "oyster_mushroom")
 
 # Recipes that are already in the book when a farm begins (or an older save is migrated).
 STARTING_DISCOVERED_RECIPES = ("strawberry_jam", "kabocha_soup")
-
-# Default recipes if rules.json has not listed them yet.
-DEFAULT_RECIPES = {
-    "strawberry_jam": {
-        "name": "strawberry jam",
-        "berries": 3,
-        "ingredients": {"sugar": 1},
-        "eat_energy": 40,
-        "sell_price": 90,
-        "sellable": True,
-        "description": "Three berries simmered with sugar into a jar of jam. A hearty snack, still worth a little more than the fruit and sugar apart.",
-    },
-    "kabocha_soup": {
-        "name": "kabocha soup",
-        "ingredients": {"kabocha": 1},
-        "eat_energy": 55,
-        "sell_price": 70,
-        "sellable": False,
-        "description": "A bowl of roasted kabocha soup. Restores more energy than eating the squash raw.",
-    },
-    "root_stew": {
-        "name": "root stew",
-        "ingredients": {"carrot": 1, "turnip": 1},
-        "eat_energy": 50,
-        "sell_price": 70,
-        "sellable": False,
-        "description": "A carrot and a turnip stewed together. Warm and filling.",
-    },
-    "bread_and_butter": {
-        "name": "bread and butter",
-        "ingredients": {"bread": 1, "butter": 1},
-        "eat_energy": 22,
-        "sell_price": 28,
-        "sellable": False,
-        "description": "A loaf split and spread with butter. More filling than eating them separately.",
-    },
-    "jam_toast": {
-        "name": "jam toast",
-        "ingredients": {"bread": 1, "strawberry_jam": 1},
-        "eat_energy": 58,
-        "sell_price": 115,
-        "sellable": False,
-        "description": "Toast with a spoon of strawberry jam. A sweeter snack than the jam alone.",
-    },
-    "strawberry_milk": {
-        "name": "strawberry milk",
-        "ingredients": {"milk": 1, "strawberry": 1},
-        "eat_energy": 45,
-        "sell_price": 45,
-        "sellable": False,
-        "description": "Cold milk stirred with a crushed strawberry. Restores more than the fruit and milk on their own.",
-    },
-    "buttered_kabocha": {
-        "name": "buttered kabocha",
-        "ingredients": {"kabocha": 1, "butter": 1},
-        "eat_energy": 42,
-        "sell_price": 75,
-        "sellable": False,
-        "description": "Roasted kabocha with a melt of butter. Heartier than the squash raw.",
-    },
-    "kabocha_cream_soup": {
-        "name": "kabocha cream soup",
-        "ingredients": {"kabocha": 1, "milk": 1, "butter": 1},
-        "eat_energy": 70,
-        "sell_price": 88,
-        "sellable": False,
-        "description": "A richer kabocha soup finished with milk and butter. The coziest bowl in the kitchen.",
-    },
-    "rhubarb_strawberry_jam": {
-        "name": "rhubarb strawberry jam",
-        "ingredients": {"rhubarb": 2, "strawberry": 1, "sugar": 1},
-        "eat_energy": 45,
-        "sell_price": 95,
-        "sellable": True,
-        "description": "Tart rhubarb simmered with a strawberry and sugar. A brighter jam than strawberries alone, and worth more than the fruit and sugar apart.",
-    },
-    "garden_salad": {
-        "name": "garden salad",
-        "ingredients": {"lettuce": 1, "tomato": 1, "cucumber": 1},
-        "eat_energy": 36,
-        "sell_price": 72,
-        "sellable": False,
-        "description": "A bowl of lettuce, tomato, and cucumber. Cooler than eating the vegetables raw.",
-    },
-    "roasted_potatoes": {
-        "name": "roasted potatoes",
-        "name_plural": "servings of roasted potatoes",
-        "ingredients": {"potato": 2, "butter": 1},
-        "eat_energy": 42,
-        "sell_price": 52,
-        "sellable": False,
-        "description": "Two potatoes roasted with a pat of butter. Heartier than the potatoes raw.",
-    },
-    "pumpkin_soup": {
-        "name": "pumpkin soup",
-        "ingredients": {"pumpkin": 1},
-        "eat_energy": 52,
-        "sell_price": 62,
-        "sellable": False,
-        "description": "A bowl of roasted pumpkin soup. Restores more energy than eating the pumpkin raw.",
-    },
-    "wild_onion_soup": {
-        "name": "wild onion soup",
-        "ingredients": {"wild_onion": 1, "milk": 1},
-        "eat_energy": 28,
-        "sell_price": 32,
-        "sellable": False,
-        "description": "A small pot of soup from a wild onion and a bottle of milk. More filling than eating them raw.",
-    },
-    "wild_berry_jam": {
-        "name": "wild berry jam",
-        "ingredients": {"wild_berry": 3, "sugar": 1},
-        "eat_energy": 32,
-        "sell_price": 55,
-        "sellable": True,
-        "description": "Three handfuls of wild berries simmered with sugar into a jar of jam. A sweeter snack than the berries raw.",
-    },
-    "mushroom_soup": {
-        "name": "mushroom soup",
-        "ingredients": {"wild_mushroom": 1, "milk": 1},
-        "eat_energy": 32,
-        "sell_price": 40,
-        "sellable": False,
-        "description": "A cooked wild mushroom simmered with milk. The safe way to eat what you find in the autumn hills.",
-    },
-}
 
 FERTILIZERS = {
     "fertilizer_general": {
@@ -601,16 +480,24 @@ def till_hold_days(rules: dict | None = None) -> int:
 
 
 def recipes(rules: dict | None = None) -> dict:
-    rules = rules or {}
-    data = dict(DEFAULT_RECIPES)
-    custom = rules.get("recipes") if isinstance(rules, dict) else None
+    """Cooked recipes. rules.json is the only source of truth.
+
+    Pass a rules dict to use that copy (tests and load_rules()). With no
+    argument, the recipes section of rules.json is read directly.
+    """
+    if not isinstance(rules, dict):
+        try:
+            rules = json.loads(_RULES_PATH.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            rules = {}
+    data: dict = {}
+    custom = rules.get("recipes")
     if isinstance(custom, dict):
         for key, rec in custom.items():
             if not isinstance(rec, dict):
                 continue
             item = normalize_item(key) or str(key).strip().lower().replace(" ", "_")
-            base = dict(data.get(item) or {})
-            base.update(rec)
+            base = dict(rec)
             if "ingredients" in rec and isinstance(rec["ingredients"], dict):
                 base["ingredients"] = {
                     (normalize_item(k) or k): int(v)

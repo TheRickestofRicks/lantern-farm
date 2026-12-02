@@ -5710,7 +5710,7 @@ def recipe_ingredient_rows(
         need = int(n)
         if item == "strawberry" and berry_need:
             have = sum(int(counts.get(b, 0) or 0) for b in JAM_BERRY_ITEMS)
-            label = "a berry (strawberries or wild berries)" if need == 1 else f"{need} berries (strawberries or wild berries)"
+            label = "a berry (strawberries or everbearing strawberries)" if need == 1 else f"{need} berries (strawberries or everbearing strawberries)"
             rows.append({"item": "berry", "need": need, "have": have, "label": label})
             continue
         if item in SOUP_MUSHROOM_ITEMS:
@@ -5945,7 +5945,7 @@ def craft(state: dict, recipe, player: str, rules: dict | None = None, crops: di
             restore_taken()
             return False, (
                 f"Can't cook {name}. Missing from the backpack: "
-                f"{berry_need} berries (strawberries or wild berries). "
+                f"{berry_need} berries (strawberries or everbearing strawberries). "
                 "Take them from the chest first."
             )
     if mushroom_need:

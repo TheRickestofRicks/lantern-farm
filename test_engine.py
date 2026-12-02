@@ -4029,7 +4029,7 @@ class StaplesAndRecipeBook(unittest.TestCase):
         self.assertNotIn("bread_and_butter", found)
         book = format_recipe_book(self.state, self.crops, self.rules, player=P1)
         self.assertIn("strawberry jam", book)
-        self.assertIn("3 berries (strawberries or wild berries)", book)
+        self.assertIn("3 berries (strawberries or everbearing strawberries)", book)
         self.assertIn("1 sugar", book)
         self.assertIn("kabocha soup", book)
         self.assertNotIn("jam toast", book)
@@ -5581,7 +5581,7 @@ class ForageFood(unittest.TestCase):
             self.assertFalse(ok, msg)
             self.assertEqual(msg, "The stall doesn't buy foraged goods.", cmd)
 
-    def test_forage_recipes_craft_and_wild_berries_count_toward_jam(self):
+    def test_forage_recipes_craft_and_wild_berries_make_their_own_jam(self):
         from inventory import (
             pack_has,
             recipes,
@@ -5630,9 +5630,7 @@ class ForageFood(unittest.TestCase):
         self.assertTrue(ok, msg)
         self.assertTrue(pack_has(self.state, P1, "mushroom_soup", 1, self.rules))
 
-        # Wild berries fill strawberry jam's berry pool.
-        # Previous cooked foods may fill the pack; drop them so these
-        # ingredients land in the backpack, not the chest.
+        # Wild berries do not fill strawberry jam's berry pool (they have their own jam).
         inside(self.state, P1, "chest")
         for cooked in ("wild_onion_soup", "wild_berry_jam", "mushroom_soup"):
             do_action(self.state, self.crops, f"drop {cooked}", player=P1, rules=self.rules)
@@ -5641,11 +5639,12 @@ class ForageFood(unittest.TestCase):
         give_item(self.state, "sugar", 1, player=P1)
         inside(self.state, P1, 'kitchen')
         stoke_stove(self.state)
+        actions = legal_actions(self.state, self.crops, player=P1, rules=self.rules)
+        self.assertNotIn("craft strawberry_jam", actions)
         ok, msg = do_action(self.state, self.crops, "craft strawberry jam", player=P1, rules=self.rules)
-        self.assertTrue(ok, msg)
-        self.assertTrue(pack_has(self.state, P1, "strawberry_jam", 1, self.rules))
-        self.assertFalse(pack_has(self.state, P1, "strawberry", 1, self.rules))
-        self.assertFalse(pack_has(self.state, P1, "wild_berry", 1, self.rules))
+        self.assertFalse(ok, msg)
+        self.assertTrue(pack_has(self.state, P1, "strawberry", 1, self.rules))
+        self.assertTrue(pack_has(self.state, P1, "wild_berry", 2, self.rules))
 
     def test_oyster_mushroom_is_cook_only_unsellable_and_cooks_soup(self):
         from inventory import add_to_pack, pack_has, item_eat_energy, item_sell_price
@@ -10249,6 +10248,80 @@ class StreamerMode(unittest.TestCase):
         text = describe_state(self.state, self.crops, viewer="zed")
         self.assertIn("Zed", text)
         self.assertNotIn("Player 1", text)
+
+
+class RecipesInRulesAndJamBerries(unittest.TestCase):
+    """Recipes live in rules.json; wild berries have their own jam (2026-12-02)."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+
+    def test_recipes_live_only_in_rules_json(self):
+        import inventory
+        from inventory import recipes
+        self.assertFalse(hasattr(inventory, "DEFAULT_RECIPES"))
+        file_keys = set((json.loads((Path(__file__).parent / "rules.json").read_text(encoding="utf-8"))).get("recipes") or {})
+        self.assertEqual(set(recipes(self.rules)), file_keys)
+        self.assertEqual(set(recipes()), file_keys)
+        for key in ("rhubarb_strawberry_jam", "garden_salad", "roasted_potatoes", "pumpkin_soup", "roasted_chestnuts"):
+            self.assertIn(key, file_keys)
+
+    def test_everbearing_strawberries_still_make_strawberry_jam(self):
+        from inventory import pack_has
+        give_item(self.state, "everbearing", 2, player=P1)
+        give_item(self.state, "strawberry", 1, player=P1)
+        give_item(self.state, "sugar", 1, player=P1)
+        inside(self.state, P1, "kitchen")
+        stoke_stove(self.state)
+        self.assertIn("craft strawberry_jam", legal_actions(self.state, self.crops, P1, self.rules))
+        ok, msg = do_action(self.state, self.crops, "craft strawberry jam", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertTrue(pack_has(self.state, P1, "strawberry_jam", 1, self.rules))
+        self.assertFalse(pack_has(self.state, P1, "everbearing", 1, self.rules))
+
+    def test_wild_berries_cannot_make_strawberry_jam_but_make_their_own(self):
+        from inventory import pack_has
+        give_item(self.state, "wild_berry", 3, player=P1)
+        give_item(self.state, "sugar", 1, player=P1)
+        inside(self.state, P1, "kitchen")
+        stoke_stove(self.state)
+        actions = legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertNotIn("craft strawberry_jam", actions)
+        self.assertIn("craft wild_berry_jam", actions)
+        ok, msg = do_action(self.state, self.crops, "craft strawberry jam", player=P1, rules=self.rules)
+        self.assertFalse(ok, msg)
+        self.assertTrue(pack_has(self.state, P1, "wild_berry", 3, self.rules))
+        ok, msg = do_action(self.state, self.crops, "craft wild berry jam", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertTrue(pack_has(self.state, P1, "wild_berry_jam", 1, self.rules))
+
+    def test_moved_recipes_show_in_cli_web_and_legal_actions(self):
+        """A recipe that used to live only in Python still crafts and appears in look and the web UI."""
+        from describe import describe_state
+        from engine import format_recipe_book, format_legal_action, discovered_recipe_ids
+        import web
+        give_item(self.state, "lettuce", 1, player=P1)
+        give_item(self.state, "tomato", 1, player=P1)
+        give_item(self.state, "cucumber", 1, player=P1)
+        inside(self.state, P1, "kitchen")
+        stoke_stove(self.state)
+        actions = legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertIn("garden_salad", discovered_recipe_ids(self.state, self.rules))
+        self.assertIn("craft garden_salad", actions)
+        book = format_recipe_book(self.state, self.crops, self.rules, player=P1)
+        self.assertIn("garden salad", book)
+        line = format_legal_action("craft garden_salad", self.state, self.crops, P1, self.rules)
+        self.assertIn("garden salad", line)
+        look = describe_state(self.state, self.crops, viewer=P1)
+        self.assertIn("garden salad", look.lower())
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        self.assertIn("craft garden_salad", payload["actions"])
+        self.assertIn("garden salad", (payload.get("action_lines") or {}).get("craft garden_salad", "").lower())
+        self.assertIn("garden_salad", payload.get("recipes") or {})
+        self.assertIn("roasted_chestnuts", payload.get("recipes") or {})
+        self.assertIn("pumpkin_soup", payload.get("recipes") or {})
 
 
 if __name__ == "__main__":
