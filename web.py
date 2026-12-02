@@ -411,6 +411,8 @@ PAGE = r"""<!DOCTYPE html>
     .forecast-day .fm { display: block; margin-top: 0.1rem; line-height: 1; }
     .forecast-day .fm svg { width: 16px; height: 16px; display: inline-block; margin: 0; vertical-align: middle; }
     .stat.time.night { color: #b9c4ff; }
+    .stat.time.late { color: #b9c4ff; }
+    .stat.time.tired { color: #e0a060; }
     .stat.time .debt { color: #e0a060; }
     .stat.moon svg { width: 18px; height: 18px; vertical-align: -3px; }
     .forecast-day svg { display: block; width: 28px; height: 28px; margin: 0 auto 0.15rem; }
@@ -3172,20 +3174,34 @@ PAGE = r"""<!DOCTYPE html>
       const t = data && data.time;
       if (!t) return "";
       const icon = t.night ? "\u263E" : "\u2600";
-      const tip = (t.night ? "Night" : "Daytime") + " - sunrise " + t.sunrise_clock + ", sunset " + t.sunset_clock +
-        (t.night ? ". Outdoor actions take double time after dark." : "") +
-        (t.debt ? " Sleep debt " + t.debt + " (max energy -" + t.debt + ")." : "");
-      const mine = t.players && t.players[PLAYER];
-      const left = t.day_minutes - t.minute;
-      return "<span class='stat time" + (t.night ? " night" : "") + "' title='" + tip + "' aria-label='" + tip + "'>" +
-        icon + " <b>" + t.clock + "</b> <small>(" + left + " min left)</small>" +
-        (t.debt ? " <span class='debt'>sleep debt " + t.debt + "</span>" : "") + "</span>";
+      const past = !!t.past_midnight;
+      const tired = (t.awake || 0) >= (t.awake_ok || 160);
+      let tip = (t.night ? "Night" : "Daytime") + " - sunrise " + t.sunrise_clock + ", sunset " + t.sunset_clock;
+      if (t.night) tip += ". Outdoor actions take double time after dark.";
+      if (past) tip += " Past midnight: this morning is already under way.";
+      if (t.awake) tip += " Awake " + t.awake + " minutes.";
+      if (tired && t.until_passout != null) {
+        tip += " After 16 hours, further time cuts tonight's sleep. Pass-out in " + t.until_passout + " minutes.";
+      }
+      if (t.debt) tip += " Sleep debt " + t.debt + " (max energy -" + t.debt + ").";
+      let extra = "";
+      if (past) extra += " <small>past midnight</small>";
+      if (t.awake) extra += " <small>up " + t.awake + " min</small>";
+      if (t.debt) extra += " <span class='debt'>sleep debt " + t.debt + "</span>";
+      const klass = "stat time" + (t.night ? " night" : "") + (tired ? " tired" : "") + (past ? " late" : "");
+      return "<span class='" + klass + "' title='" + tip + "' aria-label='" + tip + "'>" +
+        icon + " <b>" + t.clock + "</b>" + extra + "</span>";
     }
 
     function sleepPreviewText(data) {
       const t = data && data.time;
       if (!t || !t.sleep) return "";
-      return "Tonight: " + t.sleep.text + "." + (t.debt ? " Sleep debt " + t.debt + "." : "");
+      let s = "Tonight: " + t.sleep.text + ".";
+      if (t.debt) s += " Sleep debt " + t.debt + ".";
+      if ((t.awake || 0) >= (t.awake_ok || 160) && t.until_passout != null) {
+        s += " You've been awake " + t.awake + " minutes; you'll pass out in " + t.until_passout + " minutes if you keep going.";
+      }
+      return s;
     }
 
     function renderEndConfirm(data) {

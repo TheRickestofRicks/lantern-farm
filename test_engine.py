@@ -15455,3 +15455,25 @@ class TimeMechanics(unittest.TestCase):
         # No fire bonus: a 24-hour pass-out blocks cabin comforts.
         log_text = " ".join(str(e.get("text") or "") for e in (self.state.get("log") or []))
         self.assertIn("passes out", log_text.lower())
+
+    def test_look_and_web_show_past_midnight_and_the_sixteen_hour_warning(self):
+        self.slot1["woke_at"] = 60
+        self.slot1["minute"] = 260
+        from describe import describe_state
+        text = describe_state(self.state, self.crops, viewer=P1)
+        self.assertIn("past midnight", text)
+        self.assertIn("02:00", text)
+        self.assertIn("You've been awake 200 minutes", text)
+        self.assertIn("you'll pass out in 40 minutes", text)
+        self.assertIn("past midnight", text)
+        import web
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        info = payload["time"]
+        self.assertEqual(info["clock"], "02:00")
+        self.assertTrue(info["past_midnight"])
+        self.assertEqual(info["awake"], 200)
+        self.assertEqual(info["until_passout"], 40)
+        self.assertIn("past midnight", info["sleep"]["text"])
+        page = web.render_page(viewer=P1)
+        self.assertIn("past midnight", page)  # JS source contains the label
+        self.assertIn("until_passout", page)
