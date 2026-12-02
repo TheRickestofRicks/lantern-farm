@@ -225,6 +225,17 @@ def kit_out(state, player):
     sync_inventory_view(state, rules)
 
 
+def ensure_test_creation_table(state):
+    """Put the upgraded Creation Table on a test farm.
+
+    Most existing tests predate the two-stage table and expect runestone
+    work to be available. Tests for a brand-new farm should not call this.
+    """
+    from creation import install_creation_table
+    install_creation_table(state)
+    return state
+
+
 def ensure_test_chest(state, rules=None):
     """Build a wooden chest and move starting cabin-floor goods into it.
 
@@ -3134,24 +3145,46 @@ class ArtPackAndPage(unittest.TestCase):
         self.assertIn("itemIconSrc(slot.item, slot)", html)  # chest + inventory + sidebar
 
     def test_creation_table_has_art_in_both_styles(self):
-        from packs import PACKS_ROOT, load_manifest, safe_pack_file
-        from sprites import _cabin_interior_overlay
+        from packs import PACKS_ROOT, load_manifest, safe_pack_file, layers_for_key
+        from sprites import _cabin_interior_overlay, parse_sprite_key, svg_for_key
 
         man = load_manifest("storybook")
-        rel = (man.get("overlays") or {}).get("cabin_table")
-        self.assertEqual(rel, "overlays/cabin_table.png")
-        path = PACKS_ROOT / "storybook" / rel
-        self.assertTrue(path.is_file())
-        width, height, color, raw = self._png_info(path)
-        self.assertEqual((width, height), (512, 512))
-        self.assertEqual(color, 6)  # RGBA
-        rows = self._unfilter_rows(width, height, 4, raw)
-        for x, y in ((0, 0), (511, 0), (0, 511), (511, 511)):
-            self.assertLessEqual(rows[y][x * 4 + 3], 16, f"corner {x},{y}")
-        self.assertIsNotNone(safe_pack_file("/static/packs/storybook/overlays/cabin_table.png"))
+        overlays = man.get("overlays") or {}
+        for key, rel in (
+            ("cabin_table", "overlays/cabin_table.png"),
+            ("cabin_table_basic", "overlays/cabin_table_basic.png"),
+        ):
+            self.assertEqual(overlays.get(key), rel, key)
+            path = PACKS_ROOT / "storybook" / rel
+            self.assertTrue(path.is_file(), key)
+            width, height, color, raw = self._png_info(path)
+            self.assertEqual((width, height), (512, 512), key)
+            self.assertEqual(color, 6, key)  # RGBA
+            rows = self._unfilter_rows(width, height, 4, raw)
+            for x, y in ((0, 0), (511, 0), (0, 511), (511, 511)):
+                self.assertLessEqual(rows[y][x * 4 + 3], 16, f"{key} corner {x},{y}")
+            self.assertIsNotNone(safe_pack_file("/static/packs/storybook/" + rel), key)
+
+        self.assertEqual(parse_sprite_key("cabin_interior_table")["kind"], "cabin_interior")
+        self.assertEqual(parse_sprite_key("cabin_interior_table")["tile"], "table")
+        crafting = parse_sprite_key("cabin_interior_table_crafting")
+        self.assertEqual(crafting["kind"], "cabin_interior")
+        self.assertEqual(crafting["tile"], "table")
+        self.assertEqual(crafting.get("stage"), "crafting")
+        layers = layers_for_key("cabin_interior_table", man)
+        self.assertTrue(any("cabin_table.png" in str(L.get("file")) for L in (layers or [])))
+        layers = layers_for_key("cabin_interior_table_crafting", man)
+        self.assertTrue(any("cabin_table_basic.png" in str(L.get("file")) for L in (layers or [])))
+
         svg = _cabin_interior_overlay("table")
         self.assertIn("<rect", svg)
         self.assertIn("#8a5a28", svg)
+        self.assertIn("#6a8aa8", svg)  # runestones on the Creation Table
+        basic = _cabin_interior_overlay("table", stage="crafting")
+        self.assertIn("#8a5a28", basic)
+        self.assertNotIn("#6a8aa8", basic)
+        self.assertIn("#6a8aa8", svg_for_key("cabin_interior_table"))
+        self.assertNotIn("#6a8aa8", svg_for_key("cabin_interior_table_crafting"))
 
 
 class TillHold(unittest.TestCase):
@@ -9099,6 +9132,7 @@ class CabinInterior(unittest.TestCase):
         self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
         self.state["current_player"] = P1
         ensure_test_chest(self.state, self.rules)
+        ensure_test_creation_table(self.state)
 
     def test_enter_cabin_from_the_farm_tile_lands_on_the_door_and_is_free(self):
         from hills import player_area, AREA_CABIN, AREA_FARM
@@ -12789,6 +12823,7 @@ class MainRoundCreationInventoryAndSkills(unittest.TestCase):
         self.state["current_player"] = P1
         stand(self.state, P1, CABIN_ROW, CABIN_COL)
         self.state["players"][P1]["energy"] = 120
+        ensure_test_creation_table(self.state)
 
     def test_leather_boots_are_equipped_on_migrate_and_walking_still_costs_five(self):
         from gear import gear_item, LEATHER_BOOTS, SLOT_BOOTS
@@ -12803,26 +12838,33 @@ class MainRoundCreationInventoryAndSkills(unittest.TestCase):
         self.assertEqual(before - int(self.state["players"][P1]["energy"]), 5)
         self.assertEqual(step_energy_for(self.state, P1, AREA_FARM, self.rules), 5)
 
-    def test_creation_table_starts_built_at_r2c2_and_is_not_a_legal_build(self):
-        from creation import table_is_built
+    def test_creation_table_from_an_existing_save_stays_upgraded(self):
+        from creation import table_is_built, table_is_upgraded, table_stage, migrate_table
         from cabin import cabin_tile_kind
         from engine import energy_cost, migrate_state
 
         self.assertEqual(energy_cost("build_chest", self.rules), 25)
+        self.assertEqual(energy_cost("build_table", self.rules), 25)
+        self.assertEqual(energy_cost("upgrade_table", self.rules), 5)
+        # This class installs the Creation Table in setUp, like an existing farm.
         self.assertTrue(table_is_built(self.state))
+        self.assertTrue(table_is_upgraded(self.state))
         self.assertEqual(cabin_tile_kind(2, 2, self.state), "table")
         inside(self.state, P1, "table")
         legal = legal_actions(self.state, self.crops, P1, self.rules)
         self.assertNotIn("build table", legal)
+        self.assertNotIn("upgrade table", legal)
         ok, msg = do_action(self.state, self.crops, "build table", player=P1, rules=self.rules)
         self.assertFalse(ok)
         self.assertIn("already", msg.lower())
-        # Existing unbuilt saves are migrated as built.
+        # An older save that already has the Creation Table keeps it as stage 2.
         older = fresh_state(self.crops, rules=self.rules)
-        older["table_built"] = False
-        self.assertTrue(migrate_state(older, self.rules))
-        self.assertTrue(table_is_built(older))
-        self.assertNotIn("build table", legal_actions(older, self.crops, P1, self.rules))
+        self.assertFalse(table_is_built(older))
+        older["table_built"] = True
+        self.assertTrue(migrate_state(older, self.rules) or table_stage(older) == "creation")
+        migrate_table(older)
+        self.assertTrue(table_is_upgraded(older))
+        self.assertEqual(older.get("table_stage"), "creation")
 
     def test_crafting_menu_is_only_on_the_creation_table_and_uses_legal_craft_actions(self):
         import web
@@ -13092,6 +13134,171 @@ class MainRoundCreationInventoryAndSkills(unittest.TestCase):
         self.assertTrue(pack_has(self.state, P1, HIKING_BOOTS, 1))
         self.assertEqual(self.state["gold"], 0)
 
+
+
+class CraftingTableThenCreationTable(unittest.TestCase):
+    """The cabin table is a two-stage build: Crafting Table, then Creation Table."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = no_weed_rules()
+        self.state = fresh_state(self.crops, rules=self.rules)
+        self.state["current_player"] = P1
+        self.state["players"][P1]["energy"] = 100
+        inside(self.state, P1, "table")
+
+    def _act(self, cmd, player=P1):
+        return do_action(self.state, self.crops, cmd, player=player, rules=self.rules)
+
+    def test_a_new_farm_starts_with_no_table(self):
+        from creation import table_is_built, table_is_upgraded
+        from cabin import cabin_tile_kind, describe_cabin_tile
+        self.assertFalse(table_is_built(self.state))
+        self.assertFalse(table_is_upgraded(self.state))
+        self.assertEqual(cabin_tile_kind(2, 2, self.state), "floor")
+        self.assertEqual(cabin_tile_kind(2, 2), "table")  # designated site, no state
+        text = describe_cabin_tile(self.state, 2, 2).lower()
+        self.assertIn("crafting table", text)
+        self.assertIn("5 wood", text)
+
+    def test_building_needs_five_wood_and_the_tile(self):
+        from creation import table_is_built, table_stage, table_is_upgraded
+        from inventory import add_to_pack, pack_of, wood_stack_count
+        from cabin import cabin_tile_kind
+        from engine import format_legal_action
+
+        legal = legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertIn("build table", legal)
+        self.assertNotIn("upgrade table", legal)
+        self.assertNotIn("craft runestone", legal)
+        desc = format_legal_action("build table", self.state, self.crops, P1, self.rules)
+        self.assertIn("5", desc)
+        self.assertIn("wood", desc.lower())
+        self.assertIn("25", desc)
+
+        ok, msg = self._act("build table")
+        self.assertFalse(ok)
+        self.assertIn("wood", msg.lower())
+
+        add_to_pack(self.state, P1, "wood", 5, self.rules)
+        # Must stand on the tile.
+        inside(self.state, P1, "door")
+        ok, msg = self._act("build table")
+        self.assertFalse(ok)
+        self.assertIn("stand", msg.lower())
+        inside(self.state, P1, "table")
+        energy = int(self.state["players"][P1]["energy"])
+        ok, msg = self._act("build table")
+        self.assertTrue(ok, msg)
+        self.assertTrue(table_is_built(self.state))
+        self.assertFalse(table_is_upgraded(self.state))
+        self.assertEqual(table_stage(self.state), "crafting")
+        self.assertEqual(cabin_tile_kind(2, 2, self.state), "table")
+        self.assertEqual(wood_stack_count(pack_of(self.state, P1, self.rules)), 0)
+        self.assertEqual(self.state["players"][P1]["energy"], energy - 25)
+        self.assertIn("Crafting Table", msg)
+        ok, msg = self._act("build table")
+        self.assertFalse(ok)
+        self.assertIn("already", msg.lower())
+
+    def test_upgrading_needs_two_runestone_ore_and_the_crafting_table_first(self):
+        from creation import table_is_upgraded, table_stage
+        from inventory import add_to_pack, pack_has
+        from engine import format_legal_action
+
+        add_to_pack(self.state, P1, "runestone_ore", 2, self.rules)
+        ok, msg = self._act("upgrade table")
+        self.assertFalse(ok)
+        self.assertIn("crafting table", msg.lower())
+
+        add_to_pack(self.state, P1, "wood", 5, self.rules)
+        ok, msg = self._act("build table")
+        self.assertTrue(ok, msg)
+        legal = legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertIn("upgrade table", legal)
+        self.assertNotIn("build table", legal)
+        self.assertNotIn("craft runestone", legal)
+        desc = format_legal_action("upgrade table", self.state, self.crops, P1, self.rules)
+        self.assertIn("2", desc)
+        self.assertIn("runestone ore", desc.lower())
+
+        # Spend the ore, then try with none.
+        from inventory import take_available
+        take_available(self.state, "runestone_ore", 2, P1, pack_only=True, rules=self.rules)
+        ok, msg = self._act("upgrade table")
+        self.assertFalse(ok)
+        self.assertIn("runestone", msg.lower())
+        add_to_pack(self.state, P1, "runestone_ore", 2, self.rules)
+        energy = int(self.state["players"][P1]["energy"])
+        ok, msg = self._act("upgrade table")
+        self.assertTrue(ok, msg)
+        self.assertTrue(table_is_upgraded(self.state))
+        self.assertEqual(table_stage(self.state), "creation")
+        self.assertFalse(pack_has(self.state, P1, "runestone_ore", 1, self.rules))
+        self.assertEqual(self.state["players"][P1]["energy"], energy - 5)
+        self.assertIn("Creation Table", msg)
+        ok, msg = self._act("upgrade table")
+        self.assertFalse(ok)
+        self.assertIn("already", msg.lower())
+
+    def test_runestone_work_is_gated_until_the_upgrade(self):
+        from creation import install_crafting_table, table_is_upgraded
+        from inventory import add_to_pack, pack_has
+        from sprites import sprite_key
+        from cabin import get_cabin_tile, describe_cabin_tile
+
+        install_crafting_table(self.state)
+        add_to_pack(self.state, P1, "runestone_ore", 3, self.rules)
+        add_to_pack(self.state, P1, "pure_runestone_ore", 1, self.rules)
+        self.state["weather"] = "aurora"
+        legal = legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertIn("upgrade table", legal)
+        self.assertNotIn("craft runestone", legal)
+        self.assertFalse(any(a.startswith("enchant") or a.startswith("carve") for a in legal))
+        ok, msg = self._act("craft runestone")
+        self.assertFalse(ok)
+        self.assertIn("upgrade", msg.lower())
+        ok, msg = self._act("carve ring of self-reliance")
+        self.assertFalse(ok)
+        self.assertIn("upgrade", msg.lower())
+        text = describe_cabin_tile(self.state, 2, 2)
+        self.assertIn("Crafting Table", text)
+        self.assertNotIn("Craft runestones here any day", text)
+        key = sprite_key(get_cabin_tile(self.state, 2, 2))
+        self.assertEqual(key, "cabin_interior_table_crafting")
+
+        ok, msg = self._act("upgrade table")
+        self.assertTrue(ok, msg)
+        self.assertTrue(table_is_upgraded(self.state))
+        legal = legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertIn("craft runestone", legal)
+        self.assertNotIn("upgrade table", legal)
+        ok, msg = self._act("craft runestone")
+        self.assertTrue(ok, msg)
+        self.assertTrue(pack_has(self.state, P1, "runestone", 1, self.rules))
+        key = sprite_key(get_cabin_tile(self.state, 2, 2))
+        self.assertEqual(key, "cabin_interior_table")
+        text = describe_cabin_tile(self.state, 2, 2)
+        self.assertIn("Creation Table", text)
+
+    def test_existing_saves_keep_the_creation_table(self):
+        from creation import table_is_upgraded, migrate_table, table_stage
+        from engine import migrate_state
+
+        # A live farm that already had the table (no stage field yet).
+        older = fresh_state(self.crops, rules=self.rules)
+        older["table_built"] = True
+        older.pop("table_stage", None)
+        self.assertTrue(migrate_table(older) or table_stage(older) == "creation")
+        migrate_state(older, self.rules)
+        self.assertTrue(table_is_upgraded(older))
+        self.assertEqual(older["table_stage"], "creation")
+        # A brand-new farm is left unbuilt.
+        fresh = fresh_state(self.crops, rules=self.rules)
+        self.assertFalse(bool(fresh.get("table_built")))
+        self.assertIsNone(table_stage(fresh))
+        migrate_state(fresh, self.rules)
+        self.assertFalse(bool(fresh.get("table_built")))
 
 
 class EHotkeyInteractOnly(unittest.TestCase):
@@ -14096,6 +14303,45 @@ class MoonCycle(unittest.TestCase):
         self.assertEqual((info["night"], info["cycle_days"]), (3, 5))
         self.assertEqual(moon_info(5)["name"], "dark crescent")
 
+    def test_dark_crescent_alternates_sides_each_cycle(self):
+        from moon import crescent_side, moon_info, moon_cycle, moon_name, DARK_CRESCENT
+        # Cycle 1 (odd, days 1-5): lit on the left. Cycle 2 (even, 6-10): on the right.
+        self.assertEqual(moon_cycle(5), 1)
+        self.assertEqual(crescent_side(5), "left")
+        self.assertEqual(moon_cycle(10), 2)
+        self.assertEqual(crescent_side(10), "right")
+        self.assertEqual(crescent_side(15), "left")
+        self.assertEqual(crescent_side(20), "right")
+        # Other phases have no side, and the public name never mentions left or right.
+        self.assertIsNone(crescent_side(1))
+        self.assertIsNone(crescent_side(6))
+        for day in (5, 10, 15, 20):
+            info = moon_info(day)
+            self.assertEqual(info["phase"], DARK_CRESCENT)
+            self.assertEqual(info["name"], "dark crescent")
+            self.assertEqual(moon_name(info["phase"]), "dark crescent")
+            self.assertEqual(info["crescent_side"], "left" if moon_cycle(day) % 2 else "right")
+        import web
+        from engine import weather_forecast
+        html = web.render_page(viewer=P1)
+        self.assertIn("scale(-1,1)", html)
+        self.assertIn("dark crescent (", html)
+        state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        state["day"] = 4  # next day is a left crescent
+        days = weather_forecast(state, self.crops, self.rules)
+        first = days[0]
+        self.assertEqual(first["day"], 5)
+        self.assertEqual(first["moon"], "dark_crescent")
+        self.assertEqual(first["crescent_side"], "left")
+        state["day"] = 9
+        days = weather_forecast(state, self.crops, self.rules)
+        self.assertEqual(days[0]["crescent_side"], "right")
+        state["day"] = 10
+        payload = web.api_payload(state, self.crops, player=P1)
+        self.assertEqual(payload["moon"]["phase"], "dark_crescent")
+        self.assertEqual(payload["moon"]["name"], "dark crescent")
+        self.assertEqual(payload["moon"]["crescent_side"], "right")
+
     def test_look_and_forecast_show_the_moon(self):
         from describe import describe_state, forecast_lines
         state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
@@ -14227,6 +14473,7 @@ class PromiseRingsAndSelfReliance(unittest.TestCase):
         self.state["day"] = 2  # a waxing moon, so the new-moon ring is shut
         inside(self.state, P1, "table")
         inside(self.state, P2, "table")
+        ensure_test_creation_table(self.state)
         for p in (P1, P2):
             self.state["players"][p]["energy"] = 100
         add_to_pack(self.state, P1, "pure_runestone_ore", 2, self.rules)

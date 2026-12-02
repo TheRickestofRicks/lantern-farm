@@ -1716,7 +1716,7 @@ def weather_forecast(state: dict, crops: dict | None = None, rules: dict | None 
     for lead in range(1, n + 1):
         target = made_on + lead
         predicted = forecast_weather(target, made_on, seed, crops, rules)
-        from moon import moon_phase
+        from moon import moon_phase, crescent_side
         from rings import is_anniversary_day
 
         item = {
@@ -1726,6 +1726,9 @@ def weather_forecast(state: dict, crops: dict | None = None, rules: dict | None 
             "weather": predicted,
             "moon": moon_phase(target),
         }
+        side = crescent_side(target)
+        if side:
+            item["crescent_side"] = side
         if is_anniversary_day(state, target):
             item["ring_anniversary"] = True
         out.append(item)
@@ -2778,6 +2781,9 @@ def migrate_state(state: dict, rules: dict | None = None) -> bool:
         changed = True
     from inventory import migrate_ground
     if migrate_ground(state, rules):
+        changed = True
+    from creation import migrate_table
+    if migrate_table(state):
         changed = True
     if ensure_discovered_recipes(state, rules):
         changed = True
@@ -6989,12 +6995,20 @@ def action_descriptor(
     if verb == "drink":
         return "+10 energy tomorrow if you sleep in the cabin"
     if verb == "build" and args and args[0].lower() == "table":
-        return "free"
+        from creation import table_build_cost
+        from inventory import item_name as inv_item_name
+        parts = " and ".join(inv_item_name(k, v, crops, rules, state=state) for k, v in table_build_cost(rules).items()) or "materials"
+        return f"{parts}, {_energy_word(energy_cost('build_table', rules))}"
     if verb == "build" and args and args[0].lower() == "chest":
         from chest import build_cost
         from inventory import item_name as inv_item_name
         parts = " and ".join(inv_item_name(k, v, crops, rules, state=state) for k, v in build_cost(rules).items()) or "materials"
         return f"{parts}, {_energy_word(energy_cost('build_chest', rules))}"
+    if verb == "upgrade" and args and args[0].lower() == "table":
+        from creation import table_upgrade_cost
+        from inventory import item_name as inv_item_name
+        parts = " and ".join(inv_item_name(k, v, crops, rules, state=state) for k, v in table_upgrade_cost(rules).items()) or "materials"
+        return f"{parts}, {_energy_word(energy_cost('upgrade_table', rules))}"
     if verb == "craft" and args and "runestone" in " ".join(args).lower() and "jam" not in " ".join(args).lower():
         from creation import runestone_recipe
         from inventory import item_name as inv_item_name
@@ -7467,7 +7481,8 @@ def do_action(
         what = (args[0].lower() if args else "")
         cost_verb = "build_table" if what == "table" else "build_chest"
     elif verb == "upgrade":
-        cost_verb = "upgrade_chest"
+        what = (args[0].lower() if args else "")
+        cost_verb = "upgrade_table" if what == "table" else "upgrade_chest"
     elif verb == "lay":
         cost_verb = "lay_floor"
     if cost_verb in {"enter_cabin", "leave_cabin"}:
@@ -7631,10 +7646,15 @@ def do_action(
         from cabin import lay_floor, parse_floor_kind
         ok, msg = lay_floor(state, actor, parse_floor_kind(args), rules)
     elif verb == "upgrade":
-        if not args or args[0].lower() != "chest":
-            return False, "Usage: upgrade chest"
-        from chest import upgrade_chest
-        ok, msg = upgrade_chest(state, actor, rules, crops)
+        what = (args[0].lower() if args else "")
+        if what == "table":
+            from creation import upgrade_table
+            ok, msg = upgrade_table(state, actor, rules, crops)
+        elif what == "chest":
+            from chest import upgrade_chest
+            ok, msg = upgrade_chest(state, actor, rules, crops)
+        else:
+            return False, "Usage: upgrade chest   or: upgrade table"
     elif verb == "transfer":
         # transfer pack 2 chest 5  /  transfer pack 1 boots  /  transfer boots 1 pack 2
         from chest import move_pack_chest_slot
@@ -7668,7 +7688,7 @@ def do_action(
             False,
             "Unknown action. Try look, move, go cabin, go town, go north, enter cabin, leave cabin, enter mine, climb, mine, rest, "
             "strike, forge, till, plant, water, harvest, pluck, unearth, fertilize, chop, forage, "
-            "eat, buy, sell, sell now, take, drop, craft, recipes, build chest, build table, upgrade chest, lay oak floor (or chestnut / maple), enchant, carve, call ringbearer, equip, fuel fireplace, fuel stove, or end turn.",
+            "eat, buy, sell, sell now, take, drop, craft, recipes, build chest, build table, upgrade chest, upgrade table, lay oak floor (or chestnut / maple), enchant, carve, call ringbearer, equip, fuel fireplace, fuel stove, or end turn.",
         )
 
     if ok and cost:

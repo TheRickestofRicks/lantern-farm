@@ -2162,6 +2162,9 @@ def migrate_inventory(state: dict, crops: dict | None = None, rules: dict | None
                 changed = True
     if migrate_chest(state, crops, rules):
         changed = True
+    from creation import migrate_table
+    if migrate_table(state):
+        changed = True
 
     for name in list((state.get("players") or {}).keys()) or list(known_players()):
         slot = player_slot(state, name)

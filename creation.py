@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 TABLE_KEY = "table_built"
+TABLE_STAGE_KEY = "table_stage"
+STAGE_CRAFTING = "crafting"
+STAGE_CREATION = "creation"
 DEFAULT_ROW = 2
 DEFAULT_COL = 2
+DEFAULT_BUILD_COST = {"wood": 5}
+DEFAULT_UPGRADE_COST = {"runestone_ore": 2}
 RUNESTONE = "runestone"
 RUNESTONE_ORE = "runestone_ore"
 
@@ -39,7 +44,116 @@ def table_tile(rules: dict | None = None) -> tuple[int, int]:
 
 
 def table_is_built(state: dict | None) -> bool:
+    """True when a Crafting Table or Creation Table stands on the site."""
     return bool(state and state.get(TABLE_KEY))
+
+
+def normalize_table_stage(raw) -> str | None:
+    name = str(raw or "").strip().lower().replace("-", "_")
+    if name in {STAGE_CRAFTING, "basic", "plain", "crafting_table"}:
+        return STAGE_CRAFTING
+    if name in {STAGE_CREATION, "upgraded", "creation_table", "full"}:
+        return STAGE_CREATION
+    return None
+
+
+def table_stage(state: dict | None) -> str | None:
+    """'crafting', 'creation', or None when nothing is built."""
+    if not table_is_built(state):
+        return None
+    stage = normalize_table_stage((state or {}).get(TABLE_STAGE_KEY))
+    # A built table with no stage is an older save: it already is the Creation Table.
+    return stage or STAGE_CREATION
+
+
+def table_is_upgraded(state: dict | None) -> bool:
+    """True when the site holds the Creation Table (stage 2)."""
+    return table_stage(state) == STAGE_CREATION
+
+
+def table_display_name(state: dict | None) -> str:
+    stage = table_stage(state)
+    if stage == STAGE_CRAFTING:
+        return "Crafting Table"
+    if stage == STAGE_CREATION:
+        return "Creation Table"
+    return "Crafting Table"
+
+
+def table_build_cost(rules: dict | None = None) -> dict[str, int]:
+    cfg = creation_rules(rules).get("table") or {}
+    raw = cfg.get("build") if isinstance(cfg.get("build"), dict) else DEFAULT_BUILD_COST
+    out: dict[str, int] = {}
+    for key, val in raw.items():
+        try:
+            n = int(val)
+        except (TypeError, ValueError):
+            continue
+        if n > 0:
+            out[str(key)] = n
+    return out or dict(DEFAULT_BUILD_COST)
+
+
+def table_upgrade_cost(rules: dict | None = None) -> dict[str, int]:
+    cfg = creation_rules(rules).get("table") or {}
+    raw = cfg.get("upgrade") if isinstance(cfg.get("upgrade"), dict) else DEFAULT_UPGRADE_COST
+    out: dict[str, int] = {}
+    for key, val in raw.items():
+        try:
+            n = int(val)
+        except (TypeError, ValueError):
+            continue
+        if n > 0:
+            out[str(key)] = n
+    return out or dict(DEFAULT_UPGRADE_COST)
+
+
+def install_creation_table(state: dict) -> None:
+    """Put the upgraded Creation Table in place (tests and old-save migration)."""
+    state[TABLE_KEY] = True
+    state[TABLE_STAGE_KEY] = STAGE_CREATION
+
+
+def install_crafting_table(state: dict) -> None:
+    """Put the plain Crafting Table in place (tests)."""
+    state[TABLE_KEY] = True
+    state[TABLE_STAGE_KEY] = STAGE_CRAFTING
+
+
+def migrate_table(state: dict) -> bool:
+    """Keep an already-built Creation Table as stage 2; do not auto-build new farms."""
+    if not isinstance(state, dict):
+        return False
+    if not state.get(TABLE_KEY):
+        return False
+    if normalize_table_stage(state.get(TABLE_STAGE_KEY)):
+        return False
+    state[TABLE_STAGE_KEY] = STAGE_CREATION
+    return True
+
+
+def _have_pack_cost(state: dict, player: str, cost: dict[str, int], rules: dict | None = None) -> tuple[bool, str]:
+    from inventory import item_name, pack_of, stack_count, wood_stack_count
+
+    missing = []
+    pack = pack_of(state, player, rules) if player else []
+    for item, need in cost.items():
+        have = wood_stack_count(pack) if item == "wood" else stack_count(pack, item)
+        if have < need:
+            missing.append(item_name(item, need, state=state))
+    if missing:
+        return False, "Need " + " and ".join(missing) + " in the backpack. Take it from the chest first."
+    return True, ""
+
+
+def _pay_pack_cost(state: dict, player: str, cost: dict[str, int], rules: dict | None = None) -> None:
+    from inventory import remove_from_pack, WOOD_ITEMS
+
+    for item, need in cost.items():
+        left = need
+        for kind in (WOOD_ITEMS if item == "wood" else (item,)):
+            if left > 0 and player:
+                left -= remove_from_pack(state, player, kind, left, rules)
 
 
 def player_at_table_site(state: dict, player: str | None, rules: dict | None = None) -> bool:
@@ -113,23 +227,61 @@ def enchant_energy(kind: str, rules: dict | None = None) -> int:
 
 
 def build_table(state: dict, player: str, rules: dict | None = None, crops=None) -> tuple[bool, str]:
-    """Place the Creation Table at cabin row 2 col 2. Free to build."""
-    del crops
+    """Place the Crafting Table at cabin row 2 col 2 for 5 wood."""
     from engine import log_append, display_name
+    from inventory import item_name
 
     rules = _rules(rules)
     if table_is_built(state):
-        return False, "The Creation Table is already built."
+        return False, f"The {table_display_name(state)} is already built."
     if not player_at_table_site(state, player, rules):
         row, col = table_tile(rules)
         return False, (
             f"Stand at row {row} col {col} in the cabin (the middle of the room) "
-            "to build the Creation Table."
+            "to build a Crafting Table."
         )
-    state[TABLE_KEY] = True
+    cost = table_build_cost(rules)
+    ok, err = _have_pack_cost(state, player, cost, rules)
+    if not ok:
+        parts = " and ".join(item_name(k, v, crops, state=state) for k, v in cost.items())
+        return False, f"Building a Crafting Table needs {parts}. {err}"
+    _pay_pack_cost(state, player, cost, rules)
+    install_crafting_table(state)
     msg = (
-        f"{display_name(player)} sets up the Creation Table in the middle of the cabin. "
-        "Craft runestones here any day; on an aurora night you can enchant a pickaxe or boots."
+        f"{display_name(player)} builds a Crafting Table in the middle of the cabin. "
+        "Upgrade it with 2 runestone ore to make the Creation Table."
+    )
+    log_append(state, msg, player)
+    return True, msg
+
+
+def upgrade_table(state: dict, player: str, rules: dict | None = None, crops=None) -> tuple[bool, str]:
+    """Upgrade the Crafting Table into the Creation Table for 2 runestone ore."""
+    from engine import log_append, display_name
+    from inventory import item_name
+
+    rules = _rules(rules)
+    if not table_is_built(state):
+        row, col = table_tile(rules)
+        return False, (
+            f"There isn't a Crafting Table yet. Stand at row {row} col {col} in the cabin "
+            "and build one (5 wood)."
+        )
+    if table_is_upgraded(state):
+        return False, "The Creation Table is already fully upgraded."
+    if not player_at_table_site(state, player, rules):
+        return False, "Stand at the Crafting Table to upgrade it."
+    cost = table_upgrade_cost(rules)
+    ok, err = _have_pack_cost(state, player, cost, rules)
+    if not ok:
+        parts = " and ".join(item_name(k, v, crops, state=state) for k, v in cost.items())
+        return False, f"Upgrading to the Creation Table needs {parts}. {err}"
+    _pay_pack_cost(state, player, cost, rules)
+    state[TABLE_STAGE_KEY] = STAGE_CREATION
+    msg = (
+        f"{display_name(player)} sets runestone into the Crafting Table and it becomes "
+        "the Creation Table. Craft runestones here any day; on an aurora night you can "
+        "enchant a pickaxe or boots, or carve a Promise Ring pair."
     )
     log_append(state, msg, player)
     return True, msg
@@ -147,14 +299,9 @@ def craft_runestone(
     from inventory import pack_has, take_available, give_or_drop_at_player, item_name, item_label
 
     rules = _rules(rules)
-    if not table_is_built(state):
-        row, col = table_tile(rules)
-        return False, (
-            f"There is no Creation Table yet. Stand at row {row} col {col} in the cabin "
-            "and build one (free)."
-        )
-    if not player_at_table_site(state, player, rules):
-        return False, "Stand at the Creation Table to craft runestones."
+    blocked = _need_creation_table(state, player, rules, "craft runestones")
+    if blocked:
+        return False, blocked
     rec = runestone_recipe(rules)
     try:
         times = int(count or 1)
@@ -197,15 +344,30 @@ def _need_aurora() -> str:
     return "Enchants can only be worked at the Creation Table on an aurora night."
 
 
-def _check_table(state: dict, player: str, rules: dict | None) -> str | None:
+def _need_creation_table(
+    state: dict, player: str, rules: dict | None, action: str = "do that"
+) -> str | None:
+    """Gate runestone work, enchants and ring carving behind the upgraded table."""
     if not table_is_built(state):
         row, col = table_tile(rules)
         return (
             f"There is no Creation Table yet. Stand at row {row} col {col} in the cabin "
-            "and build one (free)."
+            "and build a Crafting Table (5 wood), then upgrade it with 2 runestone ore."
+        )
+    if not table_is_upgraded(state):
+        return (
+            "The Crafting Table can't do that yet. Upgrade it with 2 runestone ore "
+            "(stand here and `upgrade table`)."
         )
     if not player_at_table_site(state, player, rules):
-        return "Stand at the Creation Table to work an enchant."
+        return f"Stand at the Creation Table to {action}."
+    return None
+
+
+def _check_table(state: dict, player: str, rules: dict | None) -> str | None:
+    blocked = _need_creation_table(state, player, rules, "work an enchant")
+    if blocked:
+        return blocked
     if not is_aurora(state):
         return _need_aurora()
     return None
@@ -380,9 +542,17 @@ def legal_table_actions(state: dict, player: str, rules: dict | None = None) -> 
     rules = _rules(rules)
     if not player_at_table_site(state, player, rules):
         return []
+    from engine import energy_cost as _energy_cost
+
     energy = int(player_slot(state, player).get("energy") or 0)
     out: list[str] = []
     if not table_is_built(state):
+        if energy >= _energy_cost("build_table", rules):
+            out.append("build table")
+        return out
+    if not table_is_upgraded(state):
+        if energy >= _energy_cost("upgrade_table", rules):
+            out.append("upgrade table")
         return out
     rec = runestone_recipe(rules)
     if pack_has(state, player, RUNESTONE_ORE, rec["ore"], rules) and energy >= rec["energy"]:
@@ -453,6 +623,11 @@ def table_view(state: dict, player: str | None, rules: dict | None = None) -> di
         }
     return {
         "built": table_is_built(state),
+        "upgraded": table_is_upgraded(state),
+        "stage": table_stage(state),
+        "name": table_display_name(state) if table_is_built(state) else "Crafting Table",
+        "build_cost": table_build_cost(rules),
+        "upgrade_cost": table_upgrade_cost(rules),
         "row": row,
         "col": col,
         "aurora": is_aurora(state),

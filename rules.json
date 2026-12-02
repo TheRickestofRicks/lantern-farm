@@ -32,7 +32,8 @@
     "fuel_stove": 5,
     "build_chest": 25,
     "upgrade_chest": 5,
-    "build_table": 0,
+    "build_table": 25,
+    "upgrade_table": 5,
     "lay_floor": 10,
     "craft_runestone": 5,
     "enchant": 0
@@ -545,7 +546,13 @@
   "creation": {
     "table": {
       "row": 2,
-      "col": 2
+      "col": 2,
+      "build": {
+        "wood": 5
+      },
+      "upgrade": {
+        "runestone_ore": 2
+      }
     },
     "runestone": {
       "ore": 1,

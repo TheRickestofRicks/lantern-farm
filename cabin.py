@@ -106,6 +106,10 @@ def cabin_tile_kind(row: int, col: int, state: dict | None = None) -> str:
         from chest import chest_is_built
         if not chest_is_built(state):
             return "floor"
+    if kind == "table" and state is not None:
+        from creation import table_is_built
+        if not table_is_built(state):
+            return "floor"
     return kind
 
 
@@ -139,6 +143,9 @@ def get_cabin_tile(state: dict, row: int, col: int) -> dict:
         from chest import chest_tier, chest_band_color
         tile["chest_tier"] = chest_tier(state)
         tile["chest_band"] = chest_band_color(state)
+    elif kind == "table":
+        from creation import table_stage
+        tile["table_stage"] = table_stage(state)
     return tile
 
 
@@ -171,22 +178,30 @@ def player_at_cabin_tile(state: dict, player: str | None, kind: str) -> bool:
     return player_cabin_kind(state, player) == kind
 
 
-def describe_cabin_place(row: int, col: int) -> str:
+def _cabin_kind_label(kind: str, state: dict | None = None) -> str:
+    if kind == "table" and state is not None:
+        from creation import table_display_name, table_is_built
+        if table_is_built(state):
+            return table_display_name(state)
+    return KIND_LABEL.get(kind, "floor")
+
+
+def describe_cabin_place(row: int, col: int, state: dict | None = None) -> str:
     from engine import position_name
 
-    kind = cabin_tile_kind(row, col)
-    label = KIND_LABEL.get(kind, "floor")
+    kind = cabin_tile_kind(row, col, state)
+    label = _cabin_kind_label(kind, state)
     here = position_name(row, col)
     if kind == "floor":
         return f"{here} in the cabin"
     return f"the {label} ({here} in the cabin)"
 
 
-def describe_cabin_where(row: int, col: int) -> str:
+def describe_cabin_where(row: int, col: int, state: dict | None = None) -> str:
     from engine import position_name
 
-    kind = cabin_tile_kind(row, col)
-    label = KIND_LABEL.get(kind, "floor")
+    kind = cabin_tile_kind(row, col, state)
+    label = _cabin_kind_label(kind, state)
     here = position_name(row, col)
     if kind == "floor":
         return f"at {here} in the cabin"
@@ -199,18 +214,25 @@ def describe_cabin_tile(state: dict, row: int, col: int) -> str:
     from hills import AREA_CABIN
     from inventory import ground_look_phrase
 
-    kind = cabin_tile_kind(row, col)
-    place = describe_cabin_place(row, col)
+    kind = cabin_tile_kind(row, col, state)
+    place = describe_cabin_place(row, col, state)
     if kind == "bed":
         body = f"{place} — a double bed. Ending your turn anywhere inside is still cabin sleep."
     elif kind == "chest":
         body = f"{place} — the cabin chest. Open it from this tile."
     elif kind == "table":
-        body = (
-            f"{place} — the Creation Table. Craft runestones here any day; "
-            "on an aurora night you can enchant a pickaxe or boots, or carve a Promise Ring pair "
-            "with your partner; on a new moon night you can carve a ring of self-reliance."
-        )
+        from creation import table_is_upgraded, table_display_name
+        if table_is_upgraded(state):
+            body = (
+                f"{place} — the Creation Table. Craft runestones here any day; "
+                "on an aurora night you can enchant a pickaxe or boots, or carve a Promise Ring pair "
+                "with your partner; on a new moon night you can carve a ring of self-reliance."
+            )
+        else:
+            body = (
+                f"{place} — the Crafting Table. Upgrade it with 2 runestone ore "
+                "to make the Creation Table."
+            )
     elif kind == "fireplace":
         from engine import fireplace_is_fueled
 
@@ -228,7 +250,10 @@ def describe_cabin_tile(state: dict, row: int, col: int) -> str:
         floor_kind = cabin_floor_kind(state)
         floor_word = f"{floor_kind} wooden floor" if floor_kind else "wooden floor"
         if (int(row), int(col)) == (tr, tc) and not table_is_built(state):
-            body = f"{place} — {floor_word}, a clear space for a Creation Table (free to build)."
+            body = (
+                f"{place} — {floor_word}, a clear space for a Crafting Table "
+                "(build it here for 5 wood)."
+            )
         else:
             body = f"{place} — {floor_word}."
     return body + ground_look_phrase(state, AREA_CABIN, row, col)

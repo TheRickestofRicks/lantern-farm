@@ -266,9 +266,6 @@ def migrate_player_gear(state: dict, rules: dict | None = None) -> bool:
     from xp import empty_xp, SKILLS
 
     changed = False
-    if not state.get("table_built"):
-        state["table_built"] = True
-        changed = True
 
     names = list((state.get("players") or {}).keys()) or list(known_players())
     for name in names:

@@ -126,17 +126,9 @@ def _has_promise_ring(state: dict, player: str, rules: dict | None = None) -> bo
 # -------------------------------------------------------------------- carving
 
 def _table_blocked(state: dict, player: str, rules: dict | None) -> str | None:
-    from creation import table_is_built, player_at_table_site, table_tile
+    from creation import _need_creation_table
 
-    if not table_is_built(state):
-        row, col = table_tile(rules)
-        return (
-            f"There is no Creation Table yet. Stand at row {row} col {col} in the cabin "
-            "and build one (free)."
-        )
-    if not player_at_table_site(state, player, rules):
-        return "Stand at the Creation Table to carve a ring."
-    return None
+    return _need_creation_table(state, player, rules, "carve a ring")
 
 
 def _free_pack_slots(state: dict, player: str, rules: dict | None) -> int:
