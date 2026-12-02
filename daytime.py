@@ -1,9 +1,11 @@
 """Time mechanics, first version: a per-player clock, daylight, night, and sleep debt.
 
-Each player has their own clock for the day, 0 to 240 game minutes (the page
+Each player has their own clock for the day. A day is 240 game minutes (the page
 shows it as 24 hours: one game minute is 6 real minutes, so minute 60 is 06:00).
-Both players' days still turn together, as before: the day advances when both
-have ended their turn, and each player wakes at that day's sunrise.
+You can stay up past minute 240: the extra minutes are already on the next
+morning's clock (260 is 02:00). Both players' days still turn together, when
+both have ended their turn or passed out.
+
 
 - Actions cost minutes equal to the energy they spend (1 energy = 1 minute).
   Walking is 1 minute per tile. Free actions cost 0. Hooks: tool_minute_factor
@@ -14,14 +16,21 @@ have ended their turn, and each player wakes at that day's sunrise.
   indoors, so they never double.
 - Daylight comes from the season (rules.json time.daylight). All four seasons
   are centred on midday, minute 120.
-- Sleep: you need 80 minutes and you always wake at sunrise. Sleep length is
-  the minutes left in your day plus the next day's minutes up to sunrise. Each
-  full hour (10 minutes) short is -10 to max energy, stacking as sleep debt
-  until a full night clears it. Debt lowers the energy cap, so rings and
-  cabin comforts sit on top of it.
-- Reaching minute 240 awake forces sleep on the spot, with no cabin comforts.
-- Debt of 100 or more is a 12-hour pass-out: you wake at the cabin bed at
-  sunrise plus 120 minutes, with the debt reset to 50 and no comforts.
+- Sleep: you need 80 minutes. Sleep is the time from when you go to bed until
+  the next sunrise, or 80 minutes minus any time you've been up past 16 hours
+  (160 minutes), whichever is longer (so an early night still sleeps through
+  to sunrise, and a late wake can sleep in). Each full hour (10 minutes)
+  short of 80 is -10 to max energy, stacking as sleep debt until a full night
+  clears it. Debt lowers the energy cap, so rings and cabin comforts sit on
+  top of it. You wake at bedtime plus the sleep you got, rolled onto the new
+  day's clock.
+- After 16 hours awake, each further minute awake is subtracted from the 80
+  minutes of rest you can still get (the same number already comes off the
+  sunrise window if you woke at sunrise, so it is not counted twice).
+- At 24 hours awake (240 minutes) you pass out where you stand for 12 hours,
+  wake at the cabin bed, and the debt is reset to 50 with no comforts.
+- Debt of 100 or more after a night's sleep is the same 12-hour pass-out,
+  waking at sunrise plus 120 minutes.
 """
 
 from __future__ import annotations
@@ -83,6 +92,16 @@ def penalty_per_hour(rules: dict | None = None) -> int:
     return max(0, _int(_sleep_cfg(rules), "penalty_per_hour", 10))
 
 
+def awake_ok(rules: dict | None = None) -> int:
+    """Minutes you can be awake before further minutes eat into tonight's sleep."""
+    return max(0, _int(_sleep_cfg(rules), "awake_ok", 160))
+
+
+def awake_passout(rules: dict | None = None) -> int:
+    """Minutes awake that trigger the 24-hour pass-out."""
+    return max(1, _int(_sleep_cfg(rules), "awake_passout", 240))
+
+
 def pass_out_debt(rules: dict | None = None) -> int:
     return max(1, _int(_sleep_cfg(rules), "pass_out_debt", 100))
 
@@ -124,18 +143,42 @@ def today_daylight(state: dict, rules: dict | None = None) -> tuple[int, int]:
 
 
 def format_clock(minute: int, rules: dict | None = None) -> str:
-    """24-hour HH:MM for a game minute (240 minutes is a whole day)."""
-    real = int(minute) * real_minutes_per_minute(rules)
+    """24-hour HH:MM for a game minute. Values past 240 wrap (260 is 02:00).
+
+    Exact multiples of 240 (the end of a day) display as 24:00, not 00:00.
+    """
+    day = day_minutes(rules)
+    m = int(minute)
+    tod = day if (m > 0 and m % day == 0) else (m % day)
+    real = max(0, tod) * real_minutes_per_minute(rules)
     real = max(0, min(real, 24 * 60))
     return f"{real // 60:02d}:{real % 60:02d}"
+
+
+def clock_of_day(minute: int, rules: dict | None = None) -> int:
+    """Time of day on a 0–239 clock. 240 and 480 are midnight (0)."""
+    day = day_minutes(rules)
+    return int(minute) % day
 
 
 def player_minute(state: dict, player: str | None, rules: dict | None = None) -> int:
     slot = ((state or {}).get("players") or {}).get(player or "") or {}
     try:
-        return max(0, min(day_minutes(rules), int(slot["minute"])))
+        return max(0, int(slot["minute"]))
     except (KeyError, TypeError, ValueError):
         return today_daylight(state, rules)[0]
+
+
+def player_woke_at(state: dict, player: str | None, rules: dict | None = None) -> int:
+    slot = ((state or {}).get("players") or {}).get(player or "") or {}
+    try:
+        return max(0, int(slot["woke_at"]))
+    except (KeyError, TypeError, ValueError):
+        return today_daylight(state, rules)[0]
+
+
+def minutes_awake(state: dict, player: str | None, rules: dict | None = None) -> int:
+    return max(0, player_minute(state, player, rules) - player_woke_at(state, player, rules))
 
 
 def sleep_debt(state: dict, player: str | None) -> int:
@@ -148,7 +191,8 @@ def sleep_debt(state: dict, player: str | None) -> int:
 
 def is_night_minute(state: dict, minute: int, rules: dict | None = None) -> bool:
     rise, sset = today_daylight(state, rules)
-    return int(minute) < rise or int(minute) >= sset
+    tod = clock_of_day(minute, rules)
+    return tod < rise or tod >= sset
 
 
 def is_night(state: dict, player: str | None, rules: dict | None = None) -> bool:
@@ -160,9 +204,9 @@ def sky_state(state: dict, player: str | None, rules: dict | None = None) -> str
 
 
 def comforts_blocked(state: dict, player: str | None) -> bool:
-    """Forced sleepers and long pass-outs get no cabin comforts."""
+    """A 12-hour pass-out (sleep debt or 24 hours awake) gets no cabin comforts."""
     slot = ((state or {}).get("players") or {}).get(player or "") or {}
-    return bool(slot.get("forced_sleep") or slot.get("long_passout"))
+    return bool(slot.get("long_passout") or slot.get("forced_sleep"))
 
 
 # --- hooks for later ---------------------------------------------------------
@@ -223,12 +267,13 @@ def charge_action(
     area: str | None,
     rules: dict | None = None,
 ) -> tuple[int, bool]:
-    """Advance the player's clock. Returns (minutes charged, hit the end of the day)."""
+    """Advance the player's clock. Returns (minutes charged, hit the 24-hour pass-out)."""
     from engine import player_slot
 
     minutes = action_minutes(state, player, verb, energy_spent, start_minute, area, rules)
     slot = player_slot(state, player)
-    limit = day_minutes(rules)
+    woke = player_woke_at(state, player, rules)
+    limit = woke + awake_passout(rules)
     new = min(limit, int(start_minute) + minutes)
     slot["minute"] = new
     return minutes, new >= limit
@@ -243,14 +288,27 @@ def project_sleep(
     wake_day: int | None = None,
     crops: dict | None = None,
 ) -> dict:
-    """What tonight's sleep would be if the player went to bed at their current minute."""
+    """What tonight's sleep would be if the player went to bed at their current minute.
+
+    Sleep is the longer of: the minutes until the next sunrise (on a clock that
+    continues past 240), and the rest you can still get (80 minutes minus any
+    minutes you have been awake past 16 hours). Going to bed early still sleeps
+    through to sunrise. Staying up past 16 hours cuts the 80; if you woke at
+    sunrise that cut matches the shrinking sunrise window, so it is not applied
+    twice. A late wake can sleep in past sunrise. You wake at bedtime plus the
+    sleep you got, minus 240 once the day turns.
+    """
     rules = _rules(rules)
     minute = player_minute(state, player, rules)
-    left = max(0, day_minutes(rules) - minute)
+    day_len = day_minutes(rules)
     day = int(wake_day) if wake_day is not None else int(state.get("day") or 1) + 1
     sunrise = sunrise_for_day(day, rules, crops)
-    slept = left + sunrise
+    until_sunrise = max(0, (day_len + sunrise) - minute)
+    awake = minutes_awake(state, player, rules)
+    excess = max(0, awake - awake_ok(rules))
     needed = sleep_needed(rules)
+    rest_capacity = max(0, needed - excess)
+    slept = max(until_sunrise, rest_capacity)
     missed = max(0, needed - slept)
     hours = missed // hour_minutes(rules)
     penalty = hours * penalty_per_hour(rules)
@@ -258,6 +316,11 @@ def project_sleep(
     full = slept >= needed
     new_debt = 0 if full else debt + penalty
     passout = new_debt >= pass_out_debt(rules)
+    wake_abs = minute + slept
+    wake = wake_abs - day_len
+    while wake >= day_len:
+        wake -= day_len
+    wake = max(0, wake)
     return {
         "minutes": slept,
         "needed": needed,
@@ -268,7 +331,26 @@ def project_sleep(
         "debt_after": debt_after_pass_out(rules) if passout else new_debt,
         "passout": passout,
         "sunrise": sunrise,
+        "awake": awake,
+        "excess": excess,
+        "until_sunrise": until_sunrise,
+        "wake": wake,
+        "wake_clock": format_clock(wake, rules),
+        "past_midnight": minute >= day_len,
     }
+
+
+def _wake_note(proj: dict) -> str:
+    """Mention a non-sunrise wake, or a bedtime past midnight."""
+    bits = []
+    if proj.get("past_midnight"):
+        bits.append("past midnight")
+    wake = proj.get("wake")
+    sunrise = proj.get("sunrise")
+    clock = proj.get("wake_clock")
+    if clock and wake is not None and sunrise is not None and wake != sunrise:
+        bits.append(f"you'd wake at {clock}")
+    return (" (" + ", ".join(bits) + ")" if bits else "")
 
 
 def sleep_preview_text(proj: dict, rules: dict | None = None) -> str:
@@ -280,14 +362,19 @@ def sleep_preview_text(proj: dict, rules: dict | None = None) -> str:
         )
     if proj.get("full"):
         if proj.get("debt_before"):
-            return f"{proj['minutes']} minutes of sleep: a full night clears your sleep debt"
-        return f"{proj['minutes']} minutes of sleep: a full night"
+            return (
+                f"{proj['minutes']} minutes of sleep: a full night clears your sleep debt"
+                + _wake_note(proj)
+            )
+        return f"{proj['minutes']} minutes of sleep: a full night" + _wake_note(proj)
     if proj.get("penalty"):
-        return (
+        text = (
             f"{proj['minutes']} of {proj['needed']} minutes of sleep: "
             f"-{proj['penalty']} max energy (sleep debt {proj['debt_after']})"
         )
-    return f"{proj['minutes']} of {proj['needed']} minutes of sleep: no penalty (under an hour short)"
+    else:
+        text = f"{proj['minutes']} of {proj['needed']} minutes of sleep: no penalty (under an hour short)"
+    return text + _wake_note(proj)
 
 
 def short_outlook_suffix(proj: dict, rules: dict | None = None) -> str:
@@ -303,7 +390,9 @@ def apply_night_sleep(state: dict, rules: dict | None = None) -> dict:
     """At the day turn: score each player's night and update their sleep debt.
 
     Runs before the dawn rebuild, while the slots still hold last night's
-    minute. state["day"] is already the new day, so its sunrise is the wake time.
+    minute (which may be past 240). state["day"] is already the new day.
+    A 24-hour pass-out already set on the slot is left alone (debt stays at
+    the reset value, no extra short-sleep penalty).
     """
     from engine import known_players, display_name, log_append
 
@@ -314,6 +403,17 @@ def apply_night_sleep(state: dict, rules: dict | None = None) -> dict:
         slot = players.get(name)
         if not isinstance(slot, dict):
             continue
+        if slot.get("long_passout") and slot.get("passout_at") is not None:
+            slot["sleep_debt"] = debt_after_pass_out(rules)
+            slot["sleep_report"] = {
+                "minutes": 0,
+                "penalty": 0,
+                "debt": slot["sleep_debt"],
+                "passout": True,
+                "exhaustion": True,
+            }
+            out[name] = {"passout": True, "exhaustion": True, "debt_after": slot["sleep_debt"]}
+            continue
         proj = project_sleep(state, name, rules, wake_day=int(state.get("day") or 1))
         slot["sleep_debt"] = int(proj["debt_after"])
         slot["sleep_report"] = {
@@ -321,7 +421,7 @@ def apply_night_sleep(state: dict, rules: dict | None = None) -> dict:
             "penalty": proj["penalty"],
             "debt": proj["debt_after"],
             "passout": proj["passout"],
-            "forced": bool(slot.get("forced_sleep")),
+            "wake": proj["wake"],
         }
         if proj["passout"]:
             slot["long_passout"] = True
@@ -344,12 +444,30 @@ def apply_night_sleep(state: dict, rules: dict | None = None) -> dict:
     return out
 
 
+def wrap_wake_minute(raw: int, rules: dict | None = None) -> int:
+    """Roll a post-sleep time onto the new day's clock. A rare second midnight
+    (24-hour pass-out after a very late wake) wraps once more so the clock
+    stays on the new game day; that extra morning is lost."""
+    day = day_minutes(rules)
+    wake = int(raw)
+    while wake >= day:
+        wake -= day
+    return max(0, wake)
+
+
 def wake_minute(state: dict, player: str, rules: dict | None = None) -> int:
     rise = today_daylight(state, rules)[0]
     slot = ((state or {}).get("players") or {}).get(player or "") or {}
     if slot.get("long_passout"):
-        return min(day_minutes(rules), rise + pass_out_minutes(rules))
-    return rise
+        if slot.get("passout_at") is not None:
+            try:
+                dropped = int(slot["passout_at"])
+            except (TypeError, ValueError):
+                dropped = rise
+            return wrap_wake_minute(dropped + pass_out_minutes(rules) - day_minutes(rules), rules)
+        return wrap_wake_minute(rise + pass_out_minutes(rules), rules)
+    proj = project_sleep(state, player, rules, wake_day=int(state.get("day") or 1))
+    return int(proj["wake"])
 
 
 def migrate_clock(state: dict, rules: dict | None = None) -> bool:
@@ -366,6 +484,9 @@ def migrate_clock(state: dict, rules: dict | None = None) -> bool:
             changed = True
         if "sleep_debt" not in slot:
             slot["sleep_debt"] = 0
+            changed = True
+        if "woke_at" not in slot:
+            slot["woke_at"] = rise
             changed = True
     return changed
 
@@ -389,7 +510,11 @@ def time_view(state: dict, player: str | None, rules: dict | None = None) -> dic
             "clock": format_clock(m, rules),
             "night": is_night_minute(state, m, rules),
             "debt": sleep_debt(state, name),
+            "past_midnight": m >= day_minutes(rules),
+            "awake": minutes_awake(state, name, rules),
         }
+    awake = minutes_awake(state, who, rules) if who else 0
+    until_drop = max(0, awake_passout(rules) - awake) if who else None
     return {
         "minute": minute,
         "clock": format_clock(minute, rules),
@@ -401,7 +526,13 @@ def time_view(state: dict, player: str | None, rules: dict | None = None) -> dic
         "night": is_night_minute(state, minute, rules),
         "sky": "moon" if is_night_minute(state, minute, rules) else "sun",
         "debt": sleep_debt(state, who),
-        "forced_sleep": bool(((state.get("players") or {}).get(who or "") or {}).get("forced_sleep")),
+        "forced_sleep": False,
+        "past_midnight": minute >= day_minutes(rules),
+        "awake": awake,
+        "awake_ok": awake_ok(rules),
+        "awake_passout": awake_passout(rules),
+        "until_passout": until_drop,
+        "woke_at": player_woke_at(state, who, rules) if who else rise,
         "sleep": (
             dict(proj, text=sleep_preview_text(proj, rules)) if proj else None
         ),
@@ -420,7 +551,15 @@ def look_lines(state: dict, player: str | None, rules: dict | None = None) -> li
     for name in known_players():
         info = view["players"].get(name)
         if info:
-            bits.append(f"{display_name(name)} {info['clock']}{' (night)' if info['night'] else ''}")
+            extra = []
+            if info.get("past_midnight"):
+                extra.append("past midnight")
+            elif info.get("night"):
+                extra.append("night")
+            bits.append(
+                f"{display_name(name)} {info['clock']}"
+                + (f" ({', '.join(extra)})" if extra else "")
+            )
     lines = [
         "Time: " + ", ".join(bits)
         + f"  ·  sunrise {view['sunrise_clock']}, sunset {view['sunset_clock']}"
@@ -428,4 +567,10 @@ def look_lines(state: dict, player: str | None, rules: dict | None = None) -> li
     if view["sleep"]:
         debt = f"  ·  sleep debt {view['debt']}" if view["debt"] else ""
         lines.append(f"Tonight: {view['sleep']['text']}.{debt}")
+        if view.get("awake") and view["awake"] >= view.get("awake_ok", 160):
+            left = view.get("until_passout")
+            lines.append(
+                f"You've been awake {view['awake']} minutes"
+                + (f": you'll pass out in {left} minutes if you keep going." if left else ".")
+            )
     return lines

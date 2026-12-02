@@ -2638,6 +2638,7 @@ def apply_new_day_turns(state: dict, rules: dict | None = None) -> None:
                 0, cap + ring_energy_bonus(state, key, rules) - daytime.sleep_debt(state, key)
             ),
             "minute": daytime.wake_minute(state, key, rules),
+            "woke_at": daytime.wake_minute(state, key, rules),
             "sleep_debt": daytime.sleep_debt(state, key),
             "ended_turn": False,
             "row": row,
@@ -2651,7 +2652,7 @@ def apply_new_day_turns(state: dict, rules: dict | None = None) -> None:
         })
         for daily in (
             "ate_today", "ate_energy_today", "herbal_tea", "carry_home", "carry_reopened",
-            "forced_sleep", "long_passout",
+            "forced_sleep", "long_passout", "passout_at",
         ):
             slot.pop(daily, None)
         from autopass import normalize_autopass, AUTOPASS_KEY
@@ -2681,6 +2682,7 @@ def apply_new_day_turns(state: dict, rules: dict | None = None) -> None:
                 "snacks_eaten": 0,
                 "pack": empty_pack(),
                 "minute": daytime.today_daylight(state, rules)[0],
+                "woke_at": daytime.today_daylight(state, rules)[0],
                 "sleep_debt": 0,
             }
     state["players"] = slots
@@ -7257,8 +7259,8 @@ def do_action(
     """Apply one command, then charge the actor's clock for it (see daytime.py).
 
     An action takes as many game minutes as it costs energy (walking: one per
-    tile), doubled outdoors at night. Reaching the end of the day awake puts
-    the player to sleep where they stand.
+    tile), doubled outdoors at night. Staying awake for 24 hours passes you
+    out where you stand for 12 hours.
     """
     rules = rules or load_rules()
     import daytime
@@ -7292,12 +7294,18 @@ def do_action(
     spent = max(0, energy_before - energy_after)
     if spent <= 0:
         return ok, msg
-    _minutes, day_over = daytime.charge_action(
+    _minutes, passed_out = daytime.charge_action(
         state, actor, verb, spent, start_minute, area_before, rules
     )
-    if day_over:
-        slot["forced_sleep"] = True
-        note = f"{display_name(actor)} runs out of day and falls asleep where they stand."
+    if passed_out:
+        slot["long_passout"] = True
+        slot["passout_at"] = slot["minute"]
+        hours = daytime.awake_passout(rules) // daytime.hour_minutes(rules)
+        rest = daytime.pass_out_minutes(rules) // daytime.hour_minutes(rules)
+        note = (
+            f"{display_name(actor)} has been awake for {hours} hours and passes out "
+            f"where they stand, and will sleep for {rest} hours at the cabin bed."
+        )
         log_append(state, note, actor)
         end_ok, end_msg = end_turn(state, crops, actor, rules)
         return ok, f"{msg} {note} {end_msg}".strip()

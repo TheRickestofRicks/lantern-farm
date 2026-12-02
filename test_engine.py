@@ -15087,6 +15087,8 @@ class TimeMechanics(unittest.TestCase):
         self.assertEqual(self.dt.format_clock(60, self.rules), "06:00")
         self.assertEqual(self.dt.format_clock(120, self.rules), "12:00")
         self.assertEqual(self.dt.format_clock(240, self.rules), "24:00")
+        self.assertEqual(self.dt.format_clock(260, self.rules), "02:00")
+        self.assertEqual(self.dt.format_clock(300, self.rules), "06:00")
         self.assertEqual(self.dt.daylight("summer", self.rules), (40, 200))
         self.assertEqual(self.dt.daylight("spring", self.rules), (60, 180))
         self.assertEqual(self.dt.daylight("autumn", self.rules), (60, 180))
@@ -15099,6 +15101,7 @@ class TimeMechanics(unittest.TestCase):
     def test_a_fresh_day_starts_at_sunrise_with_no_debt(self):
         for slot in (self.slot1, self.slot2):
             self.assertEqual(slot["minute"], 60)
+            self.assertEqual(slot["woke_at"], 60)
             self.assertEqual(slot["sleep_debt"], 0)
         self.assertEqual(self.dt.sky_state(self.state, P1, self.rules), "sun")
 
@@ -15251,30 +15254,40 @@ class TimeMechanics(unittest.TestCase):
         text = sleep_outlook(self.state, P1, self.rules)
         self.assertIn("short sleep (65 of 80 minutes): -10 max energy", text)
 
-    def test_reaching_the_end_of_the_day_forces_sleep_where_you_stand(self):
+    def test_you_can_stay_up_past_midnight_and_the_clock_keeps_going(self):
         self._till_ready()
         self.slot1["minute"] = 239
         ok, msg = self._act("till 3 3")
         self.assertTrue(ok, msg)
-        self.assertEqual(self.slot1["minute"], 240)
-        self.assertTrue(self.slot1["ended_turn"])
-        self.assertTrue(self.slot1.get("forced_sleep"))
-        self.assertIn("falls asleep where they stand", msg)
-        self.assertEqual(self.state["current_player"], P2)
+        self.assertGreater(self.slot1["minute"], 240)
+        self.assertFalse(self.slot1.get("ended_turn"))
+        self.assertFalse(self.slot1.get("forced_sleep"))
+        self.assertFalse(self.slot1.get("long_passout"))
+        self.assertNotIn("falls asleep where they stand", msg)
+        self.assertEqual(self.state["current_player"], P1)
+        clock = self.dt.format_clock(self.slot1["minute"], self.rules)
+        self.assertTrue(clock.startswith("00:") or clock.startswith("01:"), clock)
+        self.assertTrue(self.dt.is_night(self.state, P1, self.rules))
 
-    def test_forced_sleep_gets_no_cabin_comforts_and_flags_clear_at_dawn(self):
+    def test_staying_up_past_midnight_still_gets_cabin_comforts(self):
         inside(self.state, P1, "bed")
         inside(self.state, P2, "bed")
         engine.set_cabin_fire(self.state, True)
-        self.slot1["minute"] = 240
-        self.slot1["forced_sleep"] = True
+        self.slot1["minute"] = 260
         self.slot2["minute"] = 100
+        # Bed at 02:00, woke at 06:00: 40 minutes until sunrise, 40 minutes of rest
+        # left after 16 hours, so 40 of sleep, -40 debt, plus the fire.
+        self.assertEqual(engine.preview_wake_energy(self.state, P1, self.rules), 100 - 40 + 10)
         self._end_both()
         s1, s2 = self.state["players"][P1], self.state["players"][P2]
-        # P1: 20 short = 2 hours = -20, no fire bonus. P2 keeps the fire.
-        self.assertEqual(s1["energy"], 80)
+        self.assertEqual(s1["sleep_debt"], 40)
+        self.assertEqual(s1["energy"], 70)
+        self.assertEqual(s1["minute"], 60)
+        self.assertEqual(s1["woke_at"], 60)
         self.assertEqual(s2["energy"], 110)
+        self.assertEqual(s2["minute"], 60)
         self.assertNotIn("forced_sleep", s1)
+        self.assertNotIn("long_passout", s1)
 
     def test_debt_of_a_hundred_is_a_twelve_hour_pass_out_at_home(self):
         self._till_ready()
@@ -15306,10 +15319,12 @@ class TimeMechanics(unittest.TestCase):
         for slot in self.state["players"].values():
             slot.pop("minute", None)
             slot.pop("sleep_debt", None)
+            slot.pop("woke_at", None)
         self.assertTrue(engine.migrate_state(self.state, self.rules))
         for slot in self.state["players"].values():
             self.assertEqual(slot["minute"], 60)
             self.assertEqual(slot["sleep_debt"], 0)
+            self.assertEqual(slot["woke_at"], 60)
         self.assertFalse(engine.migrate_state(self.state, self.rules))
 
     def test_each_player_spends_their_own_minutes(self):
@@ -15354,3 +15369,89 @@ class TimeMechanics(unittest.TestCase):
         page = web.render_page(viewer=P1)
         self.assertIn("timeStatMarkup", page)
         self.assertIn("sleepPreviewText", page)
+
+    def test_sixteen_hours_awake_starts_eating_into_tonight_s_sleep(self):
+        # Woke at sunrise (60). 16 hours is minute 220, which still gives a full 80.
+        self.slot1["woke_at"] = 60
+        self.slot1["minute"] = 220
+        proj = self.dt.project_sleep(self.state, P1, self.rules)
+        self.assertEqual(proj["awake"], 160)
+        self.assertEqual(proj["excess"], 0)
+        self.assertEqual(proj["minutes"], 80)
+        self.assertTrue(proj["full"])
+        self.slot1["minute"] = 230
+        proj = self.dt.project_sleep(self.state, P1, self.rules)
+        self.assertEqual(proj["excess"], 10)
+        self.assertEqual(proj["minutes"], 70)
+        self.assertEqual(proj["penalty"], 10)
+        # A late wake: up only 60 minutes at midnight, so no exhaustion cut,
+        # and you sleep in past sunrise to get a full 80, waking at 08:00.
+        self.slot1["woke_at"] = 180
+        self.slot1["minute"] = 240
+        proj = self.dt.project_sleep(self.state, P1, self.rules)
+        self.assertEqual(proj["excess"], 0)
+        self.assertEqual(proj["minutes"], 80)
+        self.assertTrue(proj["full"])
+        self.assertEqual(proj["wake"], 80)
+        self.assertEqual(proj["wake_clock"], "08:00")
+
+    def test_acting_until_260_rolls_into_the_next_morning_then_you_sleep(self):
+        # Overflow is 20 (02:00). Sleep of 40 runs from there to sunrise (06:00).
+        self.slot1["woke_at"] = 60
+        self.slot1["minute"] = 260
+        proj = self.dt.project_sleep(self.state, P1, self.rules)
+        self.assertTrue(proj["past_midnight"])
+        self.assertEqual(proj["minutes"], 40)
+        self.assertEqual(proj["excess"], 40)
+        self.assertEqual(proj["penalty"], 40)
+        self.assertEqual(proj["wake"], 60)
+        self.assertEqual(self.dt.format_clock(260, self.rules), "02:00")
+
+    def test_two_players_can_end_on_different_clocks_and_wake_at_different_times(self):
+        inside(self.state, P1, "bed")
+        inside(self.state, P2, "bed")
+        self.slot1["woke_at"] = 60
+        self.slot1["minute"] = 260
+        self.slot2["woke_at"] = 180
+        self.slot2["minute"] = 240
+        self._end_both()
+        s1, s2 = self.state["players"][P1], self.state["players"][P2]
+        self.assertEqual(s1["minute"], 60)
+        self.assertEqual(s1["woke_at"], 60)
+        self.assertEqual(s1["sleep_debt"], 40)
+        self.assertEqual(s2["minute"], 80)
+        self.assertEqual(s2["woke_at"], 80)
+        self.assertEqual(s2["sleep_debt"], 0)
+        self.assertEqual(self.state["day"], 2)
+
+    def test_twenty_four_hours_awake_is_a_twelve_hour_pass_out_at_home(self):
+        self._till_ready()
+        inside(self.state, P2, "bed")
+        engine.set_cabin_fire(self.state, True)
+        # Woke at sunrise; 24 hours is minute 300. A 5-energy till is doubled
+        # outdoors after dark, so start at 299 to land on or past 300.
+        self.slot1["woke_at"] = 60
+        self.slot1["minute"] = 299
+        ok, msg = self._act("till 3 3")
+        self.assertTrue(ok, msg)
+        self.assertTrue(self.slot1.get("long_passout"))
+        self.assertEqual(self.slot1.get("passout_at"), 300)
+        self.assertTrue(self.slot1["ended_turn"])
+        self.assertIn("awake for 24 hours", msg)
+        self.assertEqual(self.state["current_player"], P2)
+        self._act("end turn", P2)
+        s1 = self.state["players"][P1]
+        self.assertEqual(s1["area"], "cabin")
+        self.assertEqual((s1["row"], s1["col"]), tuple(__import__("cabin").CABIN_BED))
+        self.assertEqual(s1["sleep_debt"], 50)
+        # Passed out at 300 (next sunrise), plus 12 hours = 180 on the new day.
+        self.assertEqual(s1["minute"], 180)
+        self.assertEqual(s1["woke_at"], 180)
+        self.assertEqual(s1["energy"], 50)
+        self.assertEqual(s1["energy_max"], 50)
+        self.assertNotIn("long_passout", s1)
+        self.assertNotIn("passout_at", s1)
+        self.assertEqual(self.state["players"][P2]["minute"], 60)
+        # No fire bonus: a 24-hour pass-out blocks cabin comforts.
+        log_text = " ".join(str(e.get("text") or "") for e in (self.state.get("log") or []))
+        self.assertIn("passes out", log_text.lower())

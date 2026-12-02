@@ -642,7 +642,9 @@
       "penalty_per_hour": 10,
       "pass_out_debt": 100,
       "pass_out_minutes": 120,
-      "debt_after_pass_out": 50
+      "debt_after_pass_out": 50,
+      "awake_ok": 160,
+      "awake_passout": 240
     }
   }
 }
