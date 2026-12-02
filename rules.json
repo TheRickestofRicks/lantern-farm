@@ -457,7 +457,7 @@
     "fire_wood": 1,
     "fed_energy": 10,
     "tea_bonus": 10,
-    "together_bonus": 5,
+    "together_bonus": 10,
     "together_energy": 10,
     "stove_wood": 1
   },

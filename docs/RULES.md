@@ -76,9 +76,9 @@ Comfort bonuses only apply to a night spent in the cabin, and they stack:
 | Fire | +10 | Fuel the fireplace (stand at it, 5 energy, 1 wood in the backpack) |
 | Fed | +10 | Eat at least 10 energy worth of food that day (two small snacks, or one heartier one) |
 | Tea | +10 | Drink one herbal tea that day (`drink herbal tea`). One cup per player per day. |
-| Sleeping close | +5 | Both of you wear a Promise Ring from the same forging (see Rings below), sleep in the double bed (not the singles), and anyone who was not carried home still has more than 10 energy. A player who was carried home is tucked into the bed and still qualifies. Being elsewhere in the cabin is still cabin sleep (fire, fed, tea) but not sleeping close. Without the rings, or with only single beds, there is no bonus. |
+| Sleeping close | +10 | Both of you wear a Promise Ring from the same forging (see Rings below), sleep in the double bed (not the singles), and anyone who was not carried home still has more than 10 energy. A player who was carried home is tucked into the bed and still qualifies. Being elsewhere in the cabin is still cabin sleep (fire, fed, tea) but not sleeping close. Without the rings, or with only single beds, there is no bonus. |
 
-The morning cap can reach 135 (100 + 10 + 10 + 10 + 5). The fireplace and the stove both go out at dawn. Wood is spent when you fuel them, not at dawn. The stove is for cooking, not for the fire bonus.
+The morning cap can reach 140 (100 + 10 + 10 + 10 + 10). The fireplace and the stove both go out at dawn. Wood is spent when you fuel them, not at dawn. The stove is for cooking, not for the fire bonus.
 
 **Sleeping bag.** The honour store sells a sleeping bag for 120G. If it is in your backpack and you end the turn outside the cabin, you sleep in it: same spot (including a mine floor), 100 energy, no comfort bonuses. HP is restored up to 50, and already-higher HP is left alone. A season change still evicts everyone in the mine to the hills entrance, bag or not.
 
@@ -327,7 +327,7 @@ Carving rings (also at the table, see Rings and the moon below) needs Pure Runes
 
 **Promise Ring pair.** `carve promise ring` at the Creation Table, on an aurora night, with both players standing on the table tile. It costs 1 Pure Runestone Ore and 40 energy (the carver pays). Each player gets one Promise Ring in their backpack and wears it in the ring slot. The rings remember the day they were forged, shown when you hover over them. They give no stat bonus. Neither player may already own a Promise Ring, and neither may be wearing the ring of self-reliance. There are no vows in the game; those stay between you.
 
-- Sleeping close: the +5 comfort bonus only applies when both players wear Promise Rings from the same forging.
+- Sleeping close: the +10 comfort bonus only applies when both players wear Promise Rings from the same forging, and both sleep in the double bed.
 - Ringbearer's Call: `call ringbearer` is free and takes you to the other ringbearer, wherever they are (the mine and hills too). Both of you must be wearing your rings. The first charge is ready the day the pair is forged, and each anniversary of that day (every 60 game days) gives each of you a fresh charge. Unused charges do not stack. In the week before the anniversary, `look` mentions it and the forecast marks the day.
 
 **Ring of self-reliance.** `carve ring of self-reliance`, alone at the Creation Table on a new moon night, for 1 Pure Runestone Ore and 40 energy. Wearing it adds a flat 20 to your energy cap (you wake with up to 120, and food and lantern rest fill to 120). It cannot be worn together with a Promise Ring: both rings use the single ring slot, you cannot carve it while wearing a Promise Ring, and a pair cannot be carved while either player wears it. Take it off whenever you like.

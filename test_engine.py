@@ -764,9 +764,9 @@ class TurnsAndEnergy(unittest.TestCase):
         self.assertTrue(ok, msg)
         self.assertEqual(self.state["day"], 2)
         self.assertEqual(self.state["current_player"], config_starting_player())
-        # Both slept in the double bed with rings, so sleeping close raises the wake to 105.
-        self.assertEqual(self.state["players"][P1]["energy"], 105)
-        self.assertEqual(self.state["players"][P2]["energy"], 105)
+        # Both slept in the double bed with rings, so sleeping close raises the wake to 110.
+        self.assertEqual(self.state["players"][P1]["energy"], 110)
+        self.assertEqual(self.state["players"][P2]["energy"], 110)
         self.assertFalse(self.state["players"][P1]["ended_turn"])
         self.assertFalse(self.state["players"][P2]["ended_turn"])
         crop = self.state["tiles"][0][0]["crop"]
@@ -8624,7 +8624,7 @@ class PassTurnAndWalkHome(unittest.TestCase):
         # also applies once both actually end.
         self.assertEqual(
             sleep_outlook(self.state, P1, self.rules),
-            "You'll sleep in the cabin — 115 energy tomorrow, sleeping close tonight",
+            "You'll sleep in the cabin — 120 energy tomorrow, sleeping close tonight",
         )
         ok, msg = do_action(self.state, self.crops, "end turn", player=P2, rules=self.rules)
         self.assertTrue(ok, msg)
@@ -8633,13 +8633,13 @@ class PassTurnAndWalkHome(unittest.TestCase):
         ok, msg = do_action(self.state, self.crops, "end turn", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
         self.assertIn("Day 2 ·", msg)
-        self.assertIn("You: 115", msg)
+        self.assertIn("You: 120", msg)
         self.assertEqual(int(self.state["day"]), 2)
-        self.assertEqual(self.state["players"][P1]["energy"], 115)
+        self.assertEqual(self.state["players"][P1]["energy"], 120)
         log_text = " ".join(str(e.get("text") or "") for e in (self.state.get("log") or []))
         self.assertIn("slept in the cabin", log_text)
         self.assertIn("Sleeping close tonight", log_text)
-        self.assertEqual(self.state["players"][P1]["energy_max"], 115)
+        self.assertEqual(self.state["players"][P1]["energy_max"], 120)
         self.assertTrue(is_player_in_cabin(self.state, P1))
         from cabin import CABIN_BED
         from hills import AREA_CABIN
@@ -8992,19 +8992,19 @@ class TogetherRest(unittest.TestCase):
         wear_promise_rings(self.state)
         self.assertEqual(
             sleep_outlook(self.state, P1, self.rules),
-            "You'll sleep in the cabin — 105 energy tomorrow, sleeping close tonight",
+            "You'll sleep in the cabin — 110 energy tomorrow, sleeping close tonight",
         )
         self.assertEqual(
             format_legal_action("end turn", self.state, self.crops, P1, self.rules),
-            "end turn (ready for bed, 105 energy tomorrow; day turns when both are ready, sleeping close tonight)",
+            "end turn (ready for bed, 110 energy tomorrow; day turns when both are ready, sleeping close tonight)",
         )
         _m1, msg2 = self._end_both()
         log_text = " ".join(str(e.get("text") or "") for e in (self.state.get("log") or []))
         self.assertIn("Sleeping close tonight", log_text)
-        self.assertEqual(self.state["players"][P1]["energy"], 105)
-        self.assertEqual(self.state["players"][P1]["energy_max"], 105)
-        self.assertEqual(self.state["players"][P2]["energy"], 105)
-        self.assertEqual(self.state["players"][P2]["energy_max"], 105)
+        self.assertEqual(self.state["players"][P1]["energy"], 110)
+        self.assertEqual(self.state["players"][P1]["energy_max"], 110)
+        self.assertEqual(self.state["players"][P2]["energy"], 110)
+        self.assertEqual(self.state["players"][P2]["energy_max"], 110)
 
     def test_together_rest_does_not_apply_if_one_player_is_at_the_threshold(self):
         self.state["players"][P2]["energy"] = 10
@@ -9046,11 +9046,11 @@ class TogetherRest(unittest.TestCase):
         self.assertTrue(self.state["players"][P1].get("carried_home"))
         self.assertEqual(
             sleep_outlook(self.state, P1, self.rules),
-            "You'll sleep in the cabin — 105 energy tomorrow, sleeping close tonight",
+            "You'll sleep in the cabin — 110 energy tomorrow, sleeping close tonight",
         )
         self.assertEqual(
             sleep_outlook(self.state, P2, self.rules),
-            "You'll sleep in the cabin — 105 energy tomorrow, sleeping close tonight",
+            "You'll sleep in the cabin — 110 energy tomorrow, sleeping close tonight",
         )
         ok, msg = do_action(self.state, self.crops, "end turn", player=P2, rules=self.rules)
         self.assertTrue(ok, msg)
@@ -9059,11 +9059,11 @@ class TogetherRest(unittest.TestCase):
         ok, msg = do_action(self.state, self.crops, "end turn", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
         self.assertIn("Day 2 ·", msg)
-        self.assertIn("You: 105", msg)
+        self.assertIn("You: 110", msg)
         log_text = " ".join(str(e.get("text") or "") for e in (self.state.get("log") or []))
         self.assertIn("Sleeping close tonight", log_text)
-        self.assertEqual(self.state["players"][P1]["energy"], 105)
-        self.assertEqual(self.state["players"][P2]["energy"], 105)
+        self.assertEqual(self.state["players"][P1]["energy"], 110)
+        self.assertEqual(self.state["players"][P2]["energy"], 110)
 
     def test_carried_player_does_not_get_together_rest_if_the_carrier_has_only_10(self):
         from hills import set_player_place, AREA_HILLS, HILLS_GATE
@@ -9107,24 +9107,24 @@ class TogetherRest(unittest.TestCase):
         inside(self.state, P2, "bed")
         self.assertEqual(
             sleep_outlook(self.state, P1, self.rules),
-            "You'll sleep in the cabin — 135 energy tomorrow, sleeping close tonight",
+            "You'll sleep in the cabin — 140 energy tomorrow, sleeping close tonight",
         )
         self.assertEqual(
             format_legal_action("end turn", self.state, self.crops, P1, self.rules),
-            "end turn (ready for bed, 135 energy tomorrow; day turns when both are ready, sleeping close tonight)",
+            "end turn (ready for bed, 140 energy tomorrow; day turns when both are ready, sleeping close tonight)",
         )
         # P2 did not drink or eat, but still gets fire + together rest.
         self.assertEqual(
             sleep_outlook(self.state, P2, self.rules),
-            "You'll sleep in the cabin — 115 energy tomorrow, sleeping close tonight",
+            "You'll sleep in the cabin — 120 energy tomorrow, sleeping close tonight",
         )
         _m1, msg2 = self._end_both()
-        self.assertEqual(self.state["players"][P1]["energy"], 135)
-        self.assertEqual(self.state["players"][P1]["energy_max"], 135)
-        self.assertEqual(self.state["players"][P2]["energy"], 115)
-        self.assertEqual(self.state["players"][P2]["energy_max"], 115)
+        self.assertEqual(self.state["players"][P1]["energy"], 140)
+        self.assertEqual(self.state["players"][P1]["energy_max"], 140)
+        self.assertEqual(self.state["players"][P2]["energy"], 120)
+        self.assertEqual(self.state["players"][P2]["energy_max"], 120)
         log_text = " ".join(str(e.get("text") or "") for e in (self.state.get("log") or []))
-        self.assertIn("wakes with 135 energy", log_text)
+        self.assertIn("wakes with 140 energy", log_text)
         self.assertIn("Sleeping close tonight", log_text)
 
 
@@ -9378,8 +9378,8 @@ class CabinInterior(unittest.TestCase):
         self.assertTrue(ok)
         ok, msg = do_action(self.state, self.crops, "end turn", player=P2, rules=self.rules)
         self.assertTrue(ok, msg)
-        self.assertEqual(self.state["players"][P1]["energy"], 105)
-        self.assertEqual(self.state["players"][P2]["energy"], 105)
+        self.assertEqual(self.state["players"][P1]["energy"], 110)
+        self.assertEqual(self.state["players"][P2]["energy"], 110)
 
     def test_shop_is_in_town_not_on_the_farm_cabin_tile_or_inside(self):
         stand(self.state, P1, CABIN_ROW, CABIN_COL)
@@ -14775,11 +14775,11 @@ class SleepCloseNeedsPromiseRings(unittest.TestCase):
         self.assertTrue(engine.together_rest_applies(self.state, self.rules))
         self.assertEqual(
             sleep_outlook(self.state, P1, self.rules),
-            "You'll sleep in the cabin — 105 energy tomorrow, sleeping close tonight",
+            "You'll sleep in the cabin — 110 energy tomorrow, sleeping close tonight",
         )
         self._both_end()
-        self.assertEqual(self.state["players"][P1]["energy"], 105)
-        self.assertEqual(self.state["players"][P2]["energy"], 105)
+        self.assertEqual(self.state["players"][P1]["energy"], 110)
+        self.assertEqual(self.state["players"][P2]["energy"], 110)
 
     def test_taking_a_ring_off_stops_the_bonus(self):
         self._ring(P1)

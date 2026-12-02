@@ -510,7 +510,7 @@ Status (2026-12-02): the moon cycle, the Promise Ring pair, Ringbearer's Call an
 
 - Legal actions: label foods that can't be eaten yet, e.g. "oyster mushroom (inedible until cooked)", so nobody tries eating them raw. Correction (Day 20): mushroom soup already exists (1 wild or oyster mushroom + 1 milk, +32 energy); recipes stay hidden until discovered, which is why Lumen missed it. The raw-eat label should point to it.
 - Recipe lookup from anywhere: a `recipe_lookup` MCP command (and a matching CLI and web action) that lists every recipe, its ingredients, and what you're missing, so you can plan without standing at the kitchen. Today `recipes` only shows up usefully at the kitchen tile.
-- End-turn preview: warn when sleeping close will be missed, e.g. "you're at 10 energy, you need more than 10 to sleep close (+5)". Also state the rule in the help text. Why the rule exists: if you're too tired you can't even cuddle; you just need rest, so there's no bonus.
+- End-turn preview: warn when sleeping close will be missed, e.g. "you're at 10 energy, you need more than 10 to sleep close (+10)". Also state the rule in the help text. Why the rule exists: if you're too tired you can't even cuddle; you just need rest, so there's no bonus.
 
 ## Design principle: no mandatory nutrition (Rick, 2026-11-27)
 

@@ -310,9 +310,9 @@ def comfort_tea_bonus(rules: dict | None = None) -> int:
 
 def comfort_together_bonus(rules: dict | None = None) -> int:
     try:
-        return max(0, int(_comfort_cfg(rules).get("together_bonus", 5)))
+        return max(0, int(_comfort_cfg(rules).get("together_bonus", 10)))
     except (TypeError, ValueError):
-        return 5
+        return 10
 
 
 def together_rest_energy_needed(rules: dict | None = None) -> int:
@@ -426,7 +426,7 @@ def player_drank_herbal_tea(state: dict, player: str) -> bool:
 
 
 def together_rest_applies(state: dict, rules: dict | None = None) -> bool:
-    """True if both players would get +5 sleeping close were the day to turn now.
+    """True if both players would get +10 sleeping close were the day to turn now.
 
     Sleeping close needs Promise Rings from the same forging, a double bed,
     and both players on that bed tile. Single beds never give the bonus.
@@ -609,7 +609,7 @@ def preview_wake_energy(state: dict, player: str, rules: dict | None = None) -> 
 
 
 def player_energy_cap(state: dict, player: str, rules: dict | None = None) -> int:
-    """Today's energy cap for this player (may be 110–135 after a comfortable night)."""
+    """Today's energy cap for this player (may be 110–140 after a comfortable night)."""
     rules = rules or load_rules()
     slot = player_slot(state, player)
     try:
