@@ -118,6 +118,7 @@ High means it goes in next; medium means it's wanted soon but waits on something
 
 ## In (2026-12-02)
 
+- Trees do not grow in winter (saplings, young trees, stumps); they resume in spring.
 - End-turn note length is a farm setting (default 400, 100 to 1000) and cuts end with an ellipsis at a word boundary.
 - Minor fixes: end-turn button and outlook show the real energy tomorrow (sleeping bag, homesickness); faint wording; aurora tooltip; farming XP on every harvest; uncountable crop plurals.
 - Tool tiers in `take`/`drop`: `take copper hoe 1` takes the copper one (it used to take whichever stack came last), a missing tier is refused clearly, and mixed-tier stacks get their own legal actions.

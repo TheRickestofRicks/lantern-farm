@@ -244,7 +244,7 @@ Upgrade a hoe, watering can, axe, shovel, or pickaxe at the town forge (stand th
 
 Walk north from the cabin to a second 3×3: the hills. You arrive at the bottom-right hill (row 3, column 3). Walk south from that tile to come home.
 
-Trees grow on their own: sapling (3 days) to young (4 days) to grown. `chop` a grown tree for 2 wood. The stump sits for 4 days; one in three stumps becomes a mushroom log, and the rest send up a new sapling. Unearth a stump (20 energy, shovel) for 1 wood, leaving plain grass that will not resprout. A mushroom log gives no wood when unearthed.
+Trees grow on their own: sapling (3 days) to young (4 days) to grown. They rest in winter: saplings, young trees and stumps put on no growth from the first winter dawn until spring, and a grown tree stays grown. `chop` a grown tree for 2 wood. The stump sits for 4 days; one in three stumps becomes a mushroom log, and the rest send up a new sapling. Unearth a stump (20 energy, shovel) for 1 wood, leaving plain grass that will not resprout. A mushroom log gives no wood when unearthed.
 
 Every tree is a chestnut, an oak, or a maple. A chopped tree's stump keeps its kind, and a stump that resprouts grows a sapling of the same kind. Trees from before kinds existed were given one (a fixed mix per farm).
 

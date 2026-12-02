@@ -25,6 +25,7 @@
 - The end-turn button and the sleep outlook now show the real energy you will wake with: "sleeping bag, 95 energy (homesick -5)" instead of "pass out, 50 energy" while you carry a bag.
 - Every successful harvest gives farming XP, including regrowing crops, perennials, and frost-bitten plants.
 - Spinach, corn, rhubarb, zucchini and lettuce keep one word in the plural ("2 spinach", not "2 spinachs").
+- Trees rest in winter. Saplings, young trees and stumps no longer grow (or resprout) from the first winter dawn until spring, and pick up where they left off. Mushroom logs still follow their own yearly clock.
 - End-turn notes: the default length is now 400 characters (was 280), and it is a farm setting under Settings > Note length (100 to 1000, shared by both players; the web box, the command line and the MCP all follow it). A note that is too long is shortened at a word and ends with an ellipsis (…) instead of being cut off silently. The away note is shortened the same way.
 - The faint-from-wounds message says how much HP you really wake with. The aurora tooltip no longer says "rare".
 

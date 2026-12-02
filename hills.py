@@ -516,6 +516,10 @@ def _grow_trees(state: dict, rules: dict | None = None, *, log: bool = True) -> 
                         f"Oyster mushrooms sprouted on a log at hills row {r} col {c}."
                     )
             continue
+        if season == "winter":
+            # Trees rest in winter: saplings, young trees and stumps put on no growth
+            # (the day count does not move), and pick up again in spring.
+            continue
         tree["days_grown"] = int(tree.get("days_grown") or 0) + 1
         needed = tree_days_for(stage, rules)
         if tree["days_grown"] < needed:

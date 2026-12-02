@@ -10376,6 +10376,81 @@ class RecipesInRulesAndJamBerries(unittest.TestCase):
         self.assertIn("pumpkin_soup", payload.get("recipes") or {})
 
 
+class WinterTreeRest20261202(unittest.TestCase):
+    """Trees do not grow in winter."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+
+    def _hills_tile(self, row, col):
+        from hills import get_hills_tile
+        return get_hills_tile(self.state, row, col)
+
+    def _set_day(self, day, season):
+        self.state["day"] = day
+        self.state["season"] = season
+
+    def _clear_hills(self):
+        from hills import iter_hills_tiles
+        for _r, _c, tile in iter_hills_tiles(self.state):
+            tile["tree"] = None
+            tile["forage"] = None
+
+    def test_saplings_young_trees_and_stumps_do_not_advance_in_winter(self):
+        from hills import tick_hills, make_tree
+        self._clear_hills()
+        self._hills_tile(1, 1)["tree"] = make_tree("sapling", days_grown=2, species="oak")
+        self._hills_tile(1, 2)["tree"] = make_tree("young", days_grown=3, species="maple")
+        self._hills_tile(2, 1)["tree"] = make_tree("stump", days_grown=3, species="chestnut")
+        self._hills_tile(2, 2)["tree"] = make_tree("grown", species="oak")
+        for day in range(91, 106):  # winter days
+            self._set_day(day, "winter")
+            tick_hills(self.state, self.rules)
+        self.assertEqual(self._hills_tile(1, 1)["tree"]["stage"], "sapling")
+        self.assertEqual(self._hills_tile(1, 1)["tree"]["days_grown"], 2)
+        self.assertEqual(self._hills_tile(1, 2)["tree"]["stage"], "young")
+        self.assertEqual(self._hills_tile(1, 2)["tree"]["days_grown"], 3)
+        self.assertEqual(self._hills_tile(2, 1)["tree"]["stage"], "stump")
+        self.assertEqual(self._hills_tile(2, 1)["tree"]["days_grown"], 3)
+        self.assertEqual(self._hills_tile(2, 2)["tree"]["stage"], "grown")
+
+    def test_growth_resumes_in_spring_where_it_left_off(self):
+        from hills import tick_hills, make_tree
+        self._clear_hills()
+        self._hills_tile(1, 1)["tree"] = make_tree("sapling", days_grown=2, species="oak")
+        self._set_day(91, "winter")
+        tick_hills(self.state, self.rules)
+        self.assertEqual(self._hills_tile(1, 1)["tree"]["days_grown"], 2)
+        self._set_day(1 + 4 * 15 * 1 + 0, "spring")  # a spring day
+        tick_hills(self.state, self.rules)
+        self.assertEqual(self._hills_tile(1, 1)["tree"]["stage"], "young")  # needed 3 days, had 2
+
+    def test_trees_still_grow_in_the_other_seasons(self):
+        from hills import tick_hills, make_tree
+        self._clear_hills()
+        self._hills_tile(1, 1)["tree"] = make_tree("sapling", days_grown=0, species="maple")
+        for season, day in (("spring", 2), ("summer", 17), ("autumn", 32)):
+            self._set_day(day, season)
+            tick_hills(self.state, self.rules)
+        self.assertEqual(self._hills_tile(1, 1)["tree"]["stage"], "young")  # 3 growing days: sapling is done
+
+    def test_a_new_farm_started_in_winter_has_trees_that_stopped_growing(self):
+        from hills import generate_hills_tiles
+        from engine import season_for_day
+        self.assertEqual(season_for_day(46, self.crops), "winter")
+        self.assertEqual(season_for_day(61, self.crops), "spring")
+        def shape(as_of):
+            tiles = generate_hills_tiles(self.state, as_of_day=as_of, rules=self.rules)
+            return [
+                (r, c, (t.get("tree") or {}).get("stage"), (t.get("tree") or {}).get("days_grown"))
+                for r, row in enumerate(tiles) for c, t in enumerate(row) if t.get("tree")
+            ]
+        # The whole of winter (days 46-60) adds nothing to a tree.
+        self.assertEqual(shape(46), shape(61))
+
+
 class MinorBugFixes20261202(unittest.TestCase):
     """End-turn preview with a bag or homesickness, faint wording, aurora tooltip, harvest XP."""
 
