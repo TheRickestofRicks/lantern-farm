@@ -1690,7 +1690,7 @@ class AvatarsSleepAndSnacks(unittest.TestCase):
         ok, msg = do_action(self.state, self.crops, "end turn", player=P2)
         self.assertTrue(ok, msg)
         self.assertEqual(self.state["day"], 2)
-        self.assertEqual(self.state["players"][P1]["energy"], 45)
+        self.assertEqual(self.state["players"][P1]["energy"], 50)  # first night away is free
         self.assertEqual(player_where(self.state, P1), (3, 1))
         self.assertEqual(self.state["players"][P2]["energy"], 100)
         self.assertTrue(is_player_in_cabin(self.state, P2))
@@ -5427,7 +5427,7 @@ class HillsPhaseOne(unittest.TestCase):
         hp, cap = player_hp(self.state, P1, self.rules)
         self.assertEqual(hp, 40)
         self.assertEqual(player_area(self.state, P1), AREA_HILLS)
-        self.assertEqual(self.state["players"][P1]["energy"], 45)
+        self.assertEqual(self.state["players"][P1]["energy"], 50)  # first night away is free
 
     def test_zero_hp_wakes_at_the_mine_entrance(self):
         from hills import faint_from_hp, player_area, AREA_HILLS, MINE_ENTRANCE, player_hp
@@ -6226,7 +6226,7 @@ class MinePhaseTwo(unittest.TestCase):
         self.assertEqual(player_area(self.state, P1), AREA_HILLS)
         self.assertEqual(player_where(self.state, P1), MINE_ENTRANCE)
         self.assertIsNone(self.state["players"][P1].get("floor"))
-        self.assertEqual(self.state["players"][P1]["energy"], 45)
+        self.assertEqual(self.state["players"][P1]["energy"], 50)  # first night away is free
         self.assertIn("passed out in the mine", msg.lower())
 
         # Season change at dawn also wakes them at the hills entrance.
@@ -6248,7 +6248,7 @@ class MinePhaseTwo(unittest.TestCase):
         self.assertEqual(player_area(self.state, P1), AREA_HILLS)
         self.assertEqual(player_where(self.state, P1), MINE_ENTRANCE)
         self.assertIsNone(self.state["players"][P1].get("floor"))
-        self.assertEqual(self.state["players"][P1]["energy"], 45)
+        self.assertEqual(self.state["players"][P1]["energy"], 50)  # first night away is free
 
     def test_zero_hp_still_wakes_at_the_hills_entrance_with_25_energy(self):
         from hills import faint_from_hp, player_area, AREA_HILLS, MINE_ENTRANCE, set_player_place, AREA_MINE
@@ -8096,7 +8096,7 @@ class CabinComfort(unittest.TestCase):
         self.assertIn("50", sleep_outlook(self.state, P1, self.rules))
         # P2 is still in the cabin, so the laid fire warms them.
         _msg1, msg2 = self._end_both()
-        self.assertEqual(self.state["players"][P1]["energy"], 45)
+        self.assertEqual(self.state["players"][P1]["energy"], 50)  # first night away is free
         self.assertEqual(self.state["players"][P1].get("energy_max"), 100)
         self.assertEqual(self.state["players"][P2]["energy"], 110)
         # Fuel now comes from the pack; the chest wood is untouched.
@@ -8118,8 +8118,8 @@ class CabinComfort(unittest.TestCase):
         set_player_place(self.state, P2, AREA_HILLS, 3, 3)
         _msg1, msg2 = self._end_both()
         self.assertEqual(stack_count(chest_of(self.state, self.rules), "wood"), 1)
-        self.assertEqual(self.state["players"][P1]["energy"], 45)
-        self.assertEqual(self.state["players"][P2]["energy"], 45)
+        self.assertEqual(self.state["players"][P1]["energy"], 50)  # first night away is free
+        self.assertEqual(self.state["players"][P2]["energy"], 50)  # first night away is free
         self.assertNotIn("fire crackled", msg2)
         self.assertIn("passed out", msg2)
         self.assertFalse(self.state.get("fireplace_fueled"))
@@ -8203,7 +8203,7 @@ class CabinComfort(unittest.TestCase):
         self.assertIn("50", sleep_outlook(self.state, P1, self.rules))
         self.assertNotIn("110", sleep_outlook(self.state, P1, self.rules))
         _msg1, msg2 = self._end_both()
-        self.assertEqual(self.state["players"][P1]["energy"], 45)
+        self.assertEqual(self.state["players"][P1]["energy"], 50)  # first night away is free
         self.assertEqual(self.state["players"][P1].get("energy_max"), 100)
 
     def test_herbal_tea_from_the_chest_at_the_cabin(self):
@@ -8571,7 +8571,7 @@ class PassTurnAndWalkHome(unittest.TestCase):
         self.assertTrue(ok, msg)
         self.assertEqual(int(self.state["day"]), 2)
         self.assertIn("passed out", msg)
-        self.assertEqual(self.state["players"][P2]["energy"], 45)
+        self.assertEqual(self.state["players"][P2]["energy"], 50)  # first night away is free
         self.assertFalse(is_player_in_cabin(self.state, P2))
 
     def test_partner_ending_without_carrying_lets_them_pass_out(self):
@@ -8588,7 +8588,7 @@ class PassTurnAndWalkHome(unittest.TestCase):
         self.assertTrue(ok, msg)
         self.assertEqual(int(self.state["day"]), 2)
         self.assertIn("passed out", msg)
-        self.assertEqual(self.state["players"][P1]["energy"], 45)
+        self.assertEqual(self.state["players"][P1]["energy"], 50)  # first night away is free
         self.assertFalse(is_player_in_cabin(self.state, P1))
 
     def test_pass_turn_in_the_cabin_does_not_set_a_carry_request(self):
@@ -8888,7 +8888,7 @@ class TogetherRest(unittest.TestCase):
         _m1, msg2 = self._end_both()
         self.assertIn("passed out", msg2)
         self.assertEqual(self.state["players"][P1]["energy"], 100)
-        self.assertEqual(self.state["players"][P2]["energy"], 45)
+        self.assertEqual(self.state["players"][P2]["energy"], 50)  # first night away is free
 
     def test_carried_player_at_zero_qualifies_if_the_carrier_ends_in_the_cabin_above_10(self):
         from hills import set_player_place, AREA_HILLS, HILLS_GATE
@@ -10324,6 +10324,106 @@ class RecipesInRulesAndJamBerries(unittest.TestCase):
         self.assertIn("pumpkin_soup", payload.get("recipes") or {})
 
 
+class MajorBugFixes20261202(unittest.TestCase):
+    """First-night homesickness, tomato seeds in autumn, fertilizer on a perfect crop."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+
+    def test_first_night_away_is_free_then_builds_from_the_second(self):
+        from engine import (
+            upcoming_homesickness_penalty, preview_wake_energy, player_nights_away,
+            apply_homesickness_for_wake,
+        )
+        from hills import set_player_place, AREA_HILLS
+        from inventory import add_to_pack, SLEEPING_BAG
+        add_to_pack(self.state, P1, SLEEPING_BAG, 1, self.rules)
+        set_player_place(self.state, P1, AREA_HILLS, 3, 3)
+        inside(self.state, P2, "bed")
+        # Night 1: free, a bag wakes you at a clean 100.
+        self.assertEqual(upcoming_homesickness_penalty(self.state, P1, self.rules)[0], 0)
+        self.assertEqual(preview_wake_energy(self.state, P1, self.rules), 100)
+        apply_homesickness_for_wake(self.state, self.rules)
+        self.assertEqual(player_nights_away(self.state, P1, self.rules), 1)
+        self.assertEqual(self.state["players"][P1]["homesickness"], 0)
+        # Night 2: -5 (the bag preview shows it too), night 3: -10.
+        self.assertEqual(preview_wake_energy(self.state, P1, self.rules), 95)
+        apply_homesickness_for_wake(self.state, self.rules)
+        self.assertEqual(self.state["players"][P1]["homesickness"], 5)
+        apply_homesickness_for_wake(self.state, self.rules)
+        self.assertEqual(self.state["players"][P1]["homesickness"], 10)
+        # Cap at -50.
+        for _ in range(20):
+            apply_homesickness_for_wake(self.state, self.rules)
+        self.assertEqual(self.state["players"][P1]["homesickness"], 50)
+        # A night at home resets the count: the next night away is free again.
+        inside(self.state, P1, "bed")
+        apply_homesickness_for_wake(self.state, self.rules)
+        self.assertEqual((self.state["players"][P1]["homesickness"], player_nights_away(self.state, P1, self.rules)), (0, 0))
+        set_player_place(self.state, P1, AREA_HILLS, 3, 3)
+        self.assertEqual(upcoming_homesickness_penalty(self.state, P1, self.rules)[0], 0)
+
+    def test_old_saves_keep_their_homesickness_without_a_free_night(self):
+        from engine import upcoming_homesickness_penalty, player_nights_away
+        from hills import set_player_place, AREA_HILLS
+        slot = self.state["players"][P1]
+        slot.pop("nights_away", None)
+        slot["homesickness"] = 15  # an old save: three penalty nights already taken
+        set_player_place(self.state, P1, AREA_HILLS, 3, 3)
+        inside(self.state, P2, "bed")
+        self.assertEqual(player_nights_away(self.state, P1, self.rules), 4)
+        self.assertEqual(upcoming_homesickness_penalty(self.state, P1, self.rules)[0], 20)
+
+    def test_first_night_text_says_it_is_free(self):
+        from engine import _collect_rest_outcomes
+        from hills import set_player_place, AREA_HILLS
+        from inventory import add_to_pack, SLEEPING_BAG
+        add_to_pack(self.state, P1, SLEEPING_BAG, 1, self.rules)
+        set_player_place(self.state, P1, AREA_HILLS, 3, 3)
+        inside(self.state, P2, "bed")
+        notes = _collect_rest_outcomes(self.state, self.rules, self.crops)
+        mine = next(n for n in notes if n["player"] == P1)
+        self.assertIn("First night away is free", mine["note"])
+        self.assertIn("100 energy", mine["note"])
+
+    def test_tomato_seeds_are_not_sold_in_autumn(self):
+        from engine import shop_kinds, season_for_day
+        for day in (1, 10, 16, 20):
+            self.assertIn("tomato", shop_kinds(self.crops, season_for_day(day, self.crops), day=day), day)
+        autumn_day = next(d for d in range(1, 200) if season_for_day(d, self.crops) == "autumn")
+        for day in (autumn_day, autumn_day + 1):
+            self.assertNotIn("tomato", shop_kinds(self.crops, "autumn", day=day), day)
+        self.state["day"] = autumn_day
+        self.state["season"] = "autumn"
+        self.state["gold"] = 500
+        at_town(self.state, P1, "store")
+        self.assertNotIn("buy tomato 1", legal_actions(self.state, self.crops, P1, self.rules))
+        ok, msg = do_action(self.state, self.crops, "buy tomato", player=P1, rules=self.rules)
+        self.assertFalse(ok, msg)
+        self.assertEqual(self.state["gold"], 500)
+        import web
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        self.assertFalse(payload["crops"]["tomato"]["for_sale"])
+        # Hardy autumn crops are still sold.
+        self.assertIn("carrot", shop_kinds(self.crops, "autumn", day=autumn_day))
+
+    def test_fertilizer_helps_a_healthy_fully_ripe_crop(self):
+        from engine import yield_roll, _quality, fertilizer_bonus
+        self.assertEqual(_quality(100, 100), 1.0)
+        self.assertGreater(_quality(100, 100, 0.25), 1.0)
+        self.assertEqual(fertilizer_bonus({"fertilizer": {"kind": "yield"}}), 0.25)
+
+        def total(bonus, kind="tomato", n=200):
+            return sum(yield_roll(kind, 100, 100, d, 1, 1, 0, bonus=bonus) for d in range(1, n + 1))
+
+        for kind, best in (("tomato", 3), ("carrot", 2)):
+            plain, general, boosted = total(0.0, kind), total(0.10, kind), total(0.25, kind)
+            self.assertLess(plain, general, kind)
+            self.assertLess(general, boosted, kind)
+            self.assertEqual(boosted, best * 200, kind)  # yield-boost: always the best yield
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -10747,7 +10847,7 @@ class SleepingBagAndMineDifficulty(unittest.TestCase):
         self.assertEqual(self.state["day"], 2)
         self.assertEqual(player_area(self.state, P1), AREA_FARM)
         self.assertEqual(player_where(self.state, P1), (3, 1))
-        self.assertEqual(self.state["players"][P1]["energy"], 95)
+        self.assertEqual(self.state["players"][P1]["energy"], 100)  # first night away is free
         self.assertEqual(self.state["players"][P1]["energy_max"], 100)
         self.assertGreaterEqual(self.state["players"][P2]["energy"], 100)
         self.assertIn("slept in the sleeping bag", msg2.lower())
@@ -10796,7 +10896,7 @@ class SleepingBagAndMineDifficulty(unittest.TestCase):
         self.assertEqual(player_area(self.state, P1), AREA_MINE)
         self.assertEqual(player_floor(self.state, P1), 6)
         self.assertEqual(player_where(self.state, P1), (2, 2))
-        self.assertEqual(self.state["players"][P1]["energy"], 95)
+        self.assertEqual(self.state["players"][P1]["energy"], 100)  # first night away is free
         self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
         self.state["current_player"] = P1
         give_item(self.state, "pickaxe", 1, player=P1, where="pack")
@@ -10810,7 +10910,7 @@ class SleepingBagAndMineDifficulty(unittest.TestCase):
         self._end_both()
         self.assertEqual(player_area(self.state, P1), AREA_HILLS)
         self.assertEqual(player_where(self.state, P1), MINE_ENTRANCE)
-        self.assertEqual(self.state["players"][P1]["energy"], 45)
+        self.assertEqual(self.state["players"][P1]["energy"], 50)  # first night away is free
 
 
 
@@ -11119,8 +11219,8 @@ class Round2SnowPickaxeHomesickAndCombat(unittest.TestCase):
         self.assertEqual(player_area(self.state, P1), AREA_HILLS)
         self.assertEqual(player_where(self.state, P1), MINE_ENTRANCE)
         self.assertIsNone(self.state["players"][P1].get("floor"))
-        # Bag energy 100, minus first-night homesickness of 5.
-        self.assertEqual(self.state["players"][P1]["energy"], 95)
+        # Bag energy 100; the first night away is free.
+        self.assertEqual(self.state["players"][P1]["energy"], 100)
         joined = " ".join(
             str(e.get("text") or "") for e in (self.state.get("log") or [])
             if int(e.get("day") or 0) == 61
@@ -11303,6 +11403,15 @@ class Round2SnowPickaxeHomesickAndCombat(unittest.TestCase):
         set_player_place(self.state, P1, AREA_HILLS, 3, 3)
         inside(self.state, P2, "bed")
         self._end_day()
+        # First night away is free: a clean 100 and no homesickness yet.
+        self.assertEqual(self.state["players"][P1]["homesickness"], 0)
+        self.assertEqual(self.state["players"][P1]["energy"], 100)
+        header = " ".join(turn_header_lines(self.state, self.crops, viewer=P1))
+        self.assertNotIn("homesick", header.lower())
+        # Second night away alone: −5.
+        set_player_place(self.state, P1, AREA_HILLS, 3, 3)
+        inside(self.state, P2, "bed")
+        self._end_day()
         self.assertEqual(self.state["players"][P1]["homesickness"], 5)
         self.assertEqual(self.state["players"][P1]["energy"], 95)
         header = " ".join(turn_header_lines(self.state, self.crops, viewer=P1))
@@ -11310,17 +11419,11 @@ class Round2SnowPickaxeHomesickAndCombat(unittest.TestCase):
         self.assertIn("5", header)
         payload = web.api_payload(self.state, self.crops, player=P1)
         self.assertEqual((payload.get("homesickness") or {}).get(P1), 5)
-        # Second night away alone: −10.
-        set_player_place(self.state, P1, AREA_HILLS, 3, 3)
-        inside(self.state, P2, "bed")
-        self._end_day()
-        self.assertEqual(self.state["players"][P1]["homesickness"], 10)
-        self.assertEqual(self.state["players"][P1]["energy"], 90)
-        # Same mine floor together: no penalty, stacks stay, full bag energy.
+        # Same mine floor together: no penalty, stacks stay, full bag energy, and it is not a night away.
         set_player_place(self.state, P1, AREA_MINE, 1, 1, floor=8)
         set_player_place(self.state, P2, AREA_MINE, 3, 3, floor=8)
         msg = self._end_day()
-        self.assertEqual(self.state["players"][P1]["homesickness"], 10)
+        self.assertEqual(self.state["players"][P1]["homesickness"], 5)
         self.assertEqual(self.state["players"][P1]["energy"], 100)
         self.assertEqual(self.state["players"][P2]["energy"], 100)
         joined = " ".join(
@@ -11332,8 +11435,8 @@ class Round2SnowPickaxeHomesickAndCombat(unittest.TestCase):
         set_player_place(self.state, P1, AREA_MINE, 2, 2, floor=6)
         set_player_place(self.state, P2, AREA_MINE, 2, 2, floor=8)
         self._end_day()
-        self.assertEqual(self.state["players"][P1]["homesickness"], 15)
-        self.assertEqual(self.state["players"][P1]["energy"], 85)
+        self.assertEqual(self.state["players"][P1]["homesickness"], 10)
+        self.assertEqual(self.state["players"][P1]["energy"], 90)
         # A night in the cabin clears it.
         inside(self.state, P1, "bed")
         inside(self.state, P2, "bed")

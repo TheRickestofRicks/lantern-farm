@@ -67,8 +67,9 @@ or on the same floor and tile with 100 energy if you are carrying a
 sleeping bag. HP only fills completely after a night in the cabin; a
 sleeping bag restores HP up to 50 (and never lowers it). A mid-day faint
 at 0 HP still wakes at the hills entrance with 25 energy, with HP restored
-only up to 50. Nights away from the cabin build homesickness (−5 energy
-each morning, cumulative, capped at −50); a night at home clears it, and
+only up to 50. The first night away from the cabin is free (a bag wakes you at a clean 100);
+after that homesickness builds (−5 energy each morning from the second night
+in a row, −10 from the third, capped at −50); a night at home clears it, and
 if both of you sleep on the same mine floor together, home is where the
 heart is and neither of you takes the penalty that night.
 The honour store sells a sleeping bag for 120G.

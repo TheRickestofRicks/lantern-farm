@@ -2,6 +2,9 @@
 
 ## 2026-12-02
 
+- Homesickness: the first night away from the cabin is free, so a sleeping bag wakes you at a clean 100. The penalty starts on the second night in a row (−5), then −10, and so on up to −50. A night in the cabin resets the count. The end-turn preview says "First night away is free". Saves already carrying homesickness keep it.
+- The honour store no longer sells tomato seeds in autumn (frost kills a tomato planted then). Tomatoes planted in spring or summer still ripen into early autumn.
+- Fertilizer is no longer wasted on a healthy, fully ripe crop. Yield-boost lifts a perfect crop to its best yield every time, and general fertilizer improves the odds.
 - All cooked recipes now live only in rules.json (the four that were only in Python — rhubarb strawberry jam, garden salad, roasted potatoes, and pumpkin soup — moved there). inventory.py no longer keeps a second recipe table.
 - Wild berries no longer count as strawberries for strawberry jam. They still make wild berry jam (3 wild berries and 1 sugar, 55G). June-bearing and everbearing strawberries still make strawberry jam.
 - Look and the web UI no longer crash when someone is in the hills holding a tree seed. Humanizing the new `plant <seed>` legal action was calling a name that was never imported.

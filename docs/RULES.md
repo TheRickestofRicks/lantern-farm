@@ -90,9 +90,9 @@ The morning cap can reach 135 (100 + 10 + 10 + 10 + 5). The fireplace and the st
 
 ## Homesickness
 
-Each night spent away from the cabin (sleeping bag or passing out) adds a −5 energy penalty the next morning. It stacks, and it is capped at −50. A night in the cabin clears the stacks.
+The first night spent away from the cabin (sleeping bag or passing out) is free. From the second night away in a row, you lose 5 energy the next morning, then 10 on the third night, and so on. It is capped at −50. A night in the cabin clears the stacks.
 
-The penalty is subtracted after your wake energy is set, so a sleeping-bag night away currently wakes you at 95 on the first night, then 90, and so on. A first-night grace (a clean 100) is on the bug list; it is not in the game yet.
+The penalty is subtracted after your wake energy is set, so a sleeping-bag night away wakes you at 100 on the first night, then 95, then 90, and so on. A night that is saved by home-is-where-the-heart-is does not count as a night away.
 
 **Home is where the heart is.** If both of you sleep away from the cabin on the same mine floor (even on different tiles), or on the exact same tile elsewhere, neither of you takes the penalty that night, and the stacks stay as they are. They are not cleared until you sleep in the cabin.
 
@@ -131,7 +131,7 @@ Watered plants gain a little health. Dry plants lose health. After a long drough
 
 **Till hold.** An empty tilled plot stays open for 5 days. Watering it, or a wet dawn, resets that timer.
 
-**Fertilizer.** The honour store sells three bags in spring and summer: general (15G), yield-boost (25G), and growth-boost (20G). Feed a plot with `fertilize` while the bag is in your backpack. One bag per plot per season. General gives a small harvest bump, and +10 health when you apply it to a living plant. Yield-boost gives a stronger harvest bump. Growth-boost makes a watered plant put on growth faster (one and a half times the usual step).
+**Fertilizer.** The honour store sells three bags in spring and summer: general (15G), yield-boost (25G), and growth-boost (20G). Feed a plot with `fertilize` while the bag is in your backpack. One bag per plot per season. General gives a small harvest bump, and +10 health when you apply it to a living plant. Yield-boost gives a stronger harvest bump. The bump counts even on a healthy, fully ripe plant: a perfect crop with yield-boost always rolls its best yield, and general fertilizer improves the odds of it. Growth-boost makes a watered plant put on growth faster (one and a half times the usual step).
 
 **Runners.** June-bearing and everbearing strawberries may send a runner into an orthogonally adjacent tilled, empty plot. Each plant has a 10% chance each active day, at most once per plant per season.
 
@@ -185,7 +185,7 @@ Annual shop windows today (day of the season, inclusive):
 | Bush bean | 10, then every 4 | 11G | 16G | 8 | 1–3 | Spring, summer | Spring; summer days 1–6 |
 | Cucumber | 11, then every 3 | 13G | 20G | 10 | 1–2 | Spring, summer | Spring; summer days 1–5 |
 | Zucchini | 9, then every 3 | 13G | 18G | 12 | 1–2 | Spring, summer | Spring; summer days 1–7 |
-| Tomato | 14, then every 4 | 16G | 22G | 12 | 1–3 | Spring, summer, autumn | Spring, summer; autumn days 1–2 |
+| Tomato | 14, then every 4 | 16G | 22G | 12 | 1–3 | Spring, summer, autumn | Spring and summer only |
 | Kabocha | 30 | 20G | 50G | 25 | 1–2 | Spring, summer, autumn | Spring; summer day 1 only |
 | Pumpkin | 33 | 18G | 45G | 20 | 1–2 | Spring, summer, autumn | Spring days 1–13 |
 | Corn | 28 | 14G | 24G | 14 | 1–2 | Spring, summer, autumn | Spring; summer days 1–3 |
@@ -193,7 +193,7 @@ Annual shop windows today (day of the season, inclusive):
 | Rhubarb crown | 10 to settle, then every 6 | 25G | 28G | — | 1–3 | Spring, summer | Any day of spring |
 | Asparagus crown | 10 to settle, then every 5 | 30G | 32G | 10 | 1–3 | Spring, summer | Any day of spring |
 
-Tomato seeds are still sold on autumn days 1–2, but the first snow (or the first winter dawn) can kill a non-hardy tomato. That mismatch is on the bug list.
+Tomato seeds are not sold in autumn: a frost-tender tomato planted then would be killed by the first snow. Tomatoes planted in spring or summer still ripen into early autumn.
 
 **Staples, year-round:**
 
@@ -391,4 +391,4 @@ These are not in the game yet. Details live in [ROADMAP.md](ROADMAP.md).
 - Chest and tool upgrades may all cost 8 ore per tier, so one full backpack stack pays for one upgrade. Today chests cost 8 copper, then 10 iron, then 12 gold, and tools cost 5 ore.
 - A runestone drop-rate raise (to 1–2 or 1–3, after a depth tally) is planned, because the magic system will spend runes on every spellcast.
 - Selectable cabin flooring, earned or bought from rotating honour-store stock, is planned as part of decorating the cabin.
-- See the Bugs section of [ROADMAP.md](ROADMAP.md#bugs) for open bugs that change how a rule feels, including first-night homesickness, carry blocked by a sleeping bag, and tomato seeds still sold in early autumn.
+- See the Bugs section of [ROADMAP.md](ROADMAP.md#bugs) for open bugs that change how a rule feels, including carry blocked by a sleeping bag.

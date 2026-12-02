@@ -470,6 +470,26 @@ def player_homesickness(state: dict, player: str) -> int:
         return 0
 
 
+def player_nights_away(state: dict, player: str, rules: dict | None = None) -> int:
+    """Consecutive nights spent away from the cabin (heart-is-home nights do not count).
+
+    Older saves only stored the penalty, so derive it: a penalty of N steps was
+    earned on night N + 1 (night one is free).
+    """
+    slot = player_slot(state, player)
+    raw = slot.get("nights_away")
+    if raw is not None:
+        try:
+            return max(0, int(raw))
+        except (TypeError, ValueError):
+            pass
+    step, _cap = homesickness_settings(rules)
+    current = player_homesickness(state, player)
+    if current <= 0 or step <= 0:
+        return 0
+    return current // step + 1
+
+
 def heart_is_home_tonight(state: dict, rules: dict | None = None) -> bool:
     """True when both players sleep away, together on the same mine floor (or the same tile)."""
     from hills import player_area, AREA_MINE, AREA_CABIN
@@ -500,7 +520,9 @@ def upcoming_homesickness_penalty(state: dict, player: str, rules: dict | None =
 
     Returns (penalty applied tonight, stacks after tonight, heart-is-home).
     A cabin night clears the stacks. Sleeping together away applies no penalty
-    and leaves the stacks unchanged. Otherwise the penalty grows by one step.
+    and leaves the stacks unchanged. The first night away is free (a sleeping
+    bag wakes you at a clean 100); from the second consecutive night away the
+    penalty is one step, then two, and so on up to the cap.
     """
     rules = rules or load_rules()
     step, cap = homesickness_settings(rules)
@@ -509,7 +531,8 @@ def upcoming_homesickness_penalty(state: dict, player: str, rules: dict | None =
         return 0, 0, False
     if heart_is_home_tonight(state, rules):
         return 0, current, True
-    nxt = min(cap, current + step)
+    nights = player_nights_away(state, player, rules) + 1
+    nxt = min(cap, step * max(0, nights - 1))
     return nxt, nxt, False
 
 
@@ -520,8 +543,14 @@ def apply_homesickness_for_wake(state: dict, rules: dict | None = None) -> dict:
     out = {"heart": heart, "penalty": {}, "cleared": {}, "stacks": {}}
     for name in known_players():
         current = player_homesickness(state, name)
-        penalty, stacks, _heart = upcoming_homesickness_penalty(state, name, rules)
+        penalty, stacks, heart_tonight = upcoming_homesickness_penalty(state, name, rules)
         slot = player_slot(state, name)
+        if is_player_in_cabin(state, name):
+            slot["nights_away"] = 0
+        elif not heart_tonight:
+            slot["nights_away"] = player_nights_away(state, name, rules) + 1
+        else:
+            slot["nights_away"] = player_nights_away(state, name, rules)
         slot["homesickness"] = stacks
         out["penalty"][name] = penalty
         out["cleared"][name] = bool(is_player_in_cabin(state, name) and current)
@@ -1904,6 +1933,10 @@ def crop_in_season(
     if crop_shop_uses_override(info):
         return season in list(info.get("shop_seasons") or [])
     if season not in (info.get("seasons") or []):
+        return False
+    last = str(info.get("shop_last_season") or "").strip().lower()
+    if last in SEASONS and SEASONS.index(season) > SEASONS.index(last):
+        # A frost-tender crop can stay in the ground after this, but the shop stops selling it.
         return False
     try:
         needed = grow_days(info)
@@ -3383,8 +3416,13 @@ def crop_can_be_harvested(crop: dict, info: dict | None, state: dict, crops: dic
 
 
 def _quality(growth: int, health: int, bonus: float = 0.0) -> float:
+    """Yield quality: growth x health (0..1), plus any fertilizer bonus.
+
+    The bonus is allowed to lift quality above 1.0, so a bag still helps a
+    healthy, fully ripe plant (a perfect crop is no longer the ceiling).
+    """
     q = (max(0, min(100, growth)) / 100.0) * (max(0, min(100, health)) / 100.0)
-    return max(0.0, min(1.0, q + bonus))
+    return max(0.0, min(1.5, q + bonus))
 
 
 def yield_roll(
@@ -4658,6 +4696,8 @@ def _collect_rest_outcomes(state: dict, rules: dict, crops: dict) -> list[dict]:
             note += " Home is where the heart is — sleeping together keeps homesickness at bay tonight."
         elif penalty:
             note += f" Homesick −{penalty} energy."
+        elif not in_cabin and player_nights_away(state, name, rules) == 0:
+            note += " First night away is free: no homesickness yet."
         elif in_cabin and player_homesickness(state, name):
             note += " A night at home clears the homesickness."
         if in_mine and next_season_changed:

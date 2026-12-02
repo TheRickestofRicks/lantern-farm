@@ -663,6 +663,7 @@
         "summer",
         "autumn"
       ],
+      "shop_last_season": "summer",
       "stages": [
         {
           "id": "seed",
