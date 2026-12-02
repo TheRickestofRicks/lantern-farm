@@ -331,13 +331,13 @@ def comfort_stove_wood(rules: dict | None = None) -> int:
 
 
 def chest_wood_count(state: dict, rules: dict | None = None) -> int:
-    from inventory import stack_count, normalize_chest
+    from inventory import wood_stack_count, normalize_chest
 
     # Read only. chest_of() would create an empty chest and skip the one-time
     # move of starting goods (seeds, etc.) into the chest on a fresh farm.
     if "chest" not in state:
         return 0
-    return int(stack_count(normalize_chest(state.get("chest"), rules), "wood") or 0)
+    return int(wood_stack_count(normalize_chest(state.get("chest"), rules)) or 0)
 
 
 def fireplace_is_fueled(state: dict) -> bool:
@@ -360,13 +360,13 @@ def available_wood(
     pack_only: bool = False,
 ) -> int:
     """Wood on hand. pack_only=True counts the backpack alone."""
-    from inventory import pack_of, stack_count, normalize_chest
+    from inventory import pack_of, wood_stack_count, normalize_chest
 
     n = 0
     if player:
-        n += int(stack_count(pack_of(state, player, rules), "wood") or 0)
+        n += int(wood_stack_count(pack_of(state, player, rules)) or 0)
     if not pack_only and "chest" in state:
-        n += int(stack_count(normalize_chest(state.get("chest"), rules), "wood") or 0)
+        n += int(wood_stack_count(normalize_chest(state.get("chest"), rules)) or 0)
     return n
 
 
@@ -636,7 +636,7 @@ def apply_cabin_comfort(state: dict, rules: dict | None = None) -> dict:
 
 def fuel_fireplace(state: dict, player: str, rules: dict | None = None) -> tuple[bool, str]:
     """Spend 1 wood and 5 energy to lay a fire that lasts until the next dawn."""
-    from inventory import take_available, sync_inventory_view, item_name
+    from inventory import take_wood, sync_inventory_view, item_name
 
     rules = rules or load_rules()
     player, err = parse_player(player)
@@ -653,7 +653,7 @@ def fuel_fireplace(state: dict, player: str, rules: dict | None = None) -> tuple
             f"Need {item_name('wood', need)} in the backpack to fuel the fireplace. "
             "Take wood from the chest first."
         )
-    taken = take_available(state, "wood", need, player, pack_only=True, rules=rules)
+    taken = take_wood(state, need, player, pack_only=True, rules=rules)
     if taken < need:
         return False, (
             f"Need {item_name('wood', need)} in the backpack to fuel the fireplace. "
@@ -672,7 +672,7 @@ def fuel_fireplace(state: dict, player: str, rules: dict | None = None) -> tuple
 
 def fuel_stove(state: dict, player: str, rules: dict | None = None) -> tuple[bool, str]:
     """Spend 1 wood from the pack and 5 energy so the stove can cook for the day."""
-    from inventory import take_available, sync_inventory_view, item_name
+    from inventory import take_wood, sync_inventory_view, item_name
 
     rules = rules or load_rules()
     player, err = parse_player(player)
@@ -689,7 +689,7 @@ def fuel_stove(state: dict, player: str, rules: dict | None = None) -> tuple[boo
             f"Need {item_name('wood', need)} in the backpack to load the stove. "
             "Take wood from the chest first."
         )
-    taken = take_available(state, "wood", need, player, pack_only=True, rules=rules)
+    taken = take_wood(state, need, player, pack_only=True, rules=rules)
     if taken < need:
         return False, (
             f"Need {item_name('wood', need)} in the backpack to load the stove. "
@@ -6734,7 +6734,13 @@ def action_descriptor(
     if verb == "chop":
         from mine import tool_action_cost
         wood_n = chop_wood_count(rules)
-        return f"{_energy_word(tool_action_cost(state, actor, 'chop', rules))}, +{wood_n} wood"
+        wood_label = "wood"
+        if actor and actor_area == AREA_HILLS:
+            from hills import tree_species
+            from inventory import wood_item_for, MATERIALS
+            sp = tree_species((get_hills_tile(state, here[0], here[1]) or {}).get("tree"))
+            wood_label = MATERIALS[wood_item_for(sp)]["name"]
+        return f"{_energy_word(tool_action_cost(state, actor, 'chop', rules))}, +{wood_n} {wood_label}"
     if verb in {"mine", "break"}:
         from mine import tool_action_cost
         return _energy_word(tool_action_cost(state, actor, "mine", rules))
@@ -6766,7 +6772,10 @@ def action_descriptor(
                 stage = ((tile or {}).get("tree") or {}).get("stage")
                 name = "stump" if stage == "stump" else "mushroom log"
                 if stage == "stump":
-                    return f"removes the stump, {_energy_word(cost)}, +1 wood"
+                    from hills import tree_species
+                    from inventory import wood_item_for, MATERIALS
+                    stump_wood = MATERIALS[wood_item_for(tree_species((tile or {}).get("tree")))]["name"]
+                    return f"removes the stump, {_energy_word(cost)}, +1 {stump_wood}"
                 return f"removes the {name}, {_energy_word(cost)}"
             tile = get_tile(state, r, c)
             crop = (tile or {}).get("crop") or {}

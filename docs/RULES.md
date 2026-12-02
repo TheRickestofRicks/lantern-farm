@@ -205,7 +205,7 @@ Tomato seeds are not sold in autumn: a frost-tender tomato planted then would be
 | Sugar | 5G | 2G | — |
 | Herbal tea | 15G | 7G | drink for the +10 morning bonus |
 
-**Materials the stall will buy:** wood 4G, stone 1G, copper ore 8G, iron ore 12G, gold ore 20G, quartz 6G, runestone ore 15G, a finished runestone 20G, slime goo 8G. Unused seeds sell back for half their shop price, rounded down.
+**Materials the stall will buy:** wood 4G (chestnut, oak and maple wood too, 4G each), stone 1G, copper ore 8G, iron ore 12G, gold ore 20G, quartz 6G, runestone ore 15G, a finished runestone 20G, slime goo 8G. Unused seeds sell back for half their shop price, rounded down.
 
 You may eat up to two snacks a turn, from the backpack. Eating spends the item instead of selling it.
 
@@ -244,7 +244,9 @@ Upgrade a hoe, watering can, axe, shovel, or pickaxe at the town forge (stand th
 
 Walk north from the cabin to a second 3×3: the hills. You arrive at the bottom-right hill (row 3, column 3). Walk south from that tile to come home.
 
-Trees grow on their own: sapling (3 days) to young (4 days) to grown. They rest in winter: saplings, young trees and stumps put on no growth from the first winter dawn until spring, and a grown tree stays grown. `chop` a grown tree for 2 wood. The stump sits for 4 days; one in three stumps becomes a mushroom log, and the rest send up a new sapling. Unearth a stump (20 energy, shovel) for 1 wood, leaving plain grass that will not resprout. A mushroom log gives no wood when unearthed.
+Trees grow on their own: sapling (3 days) to young (4 days) to grown. They rest in winter: saplings, young trees and stumps put on no growth from the first winter dawn until spring, and a grown tree stays grown. `chop` a grown tree for 2 wood of its own kind: chestnut wood, oak wood or maple wood. The stump sits for 4 days; one in three stumps becomes a mushroom log, and the rest send up a new sapling. Unearth a stump (20 energy, shovel) for 1 wood of the stump's kind, leaving plain grass that will not resprout. A mushroom log gives no wood when unearthed.
+
+**Kinds of wood.** Wood is chestnut wood, oak wood or maple wood, from the tree you chopped. Plain `wood` from older saves stays valid. Every plain-wood cost (the fireplace, the stove, building the chest) takes any wood, mixed freely: plain wood is used first, then chestnut, oak and maple. Each kind of wood has its own icon in both art styles. Wood that must be a specific kind (floors, furniture) comes later.
 
 Every tree is a chestnut, an oak, or a maple. A chopped tree's stump keeps its kind, and a stump that resprouts grows a sapling of the same kind. Trees from before kinds existed were given one (a fixed mix per farm).
 

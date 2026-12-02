@@ -4307,7 +4307,7 @@ PAGE = r"""<!DOCTYPE html>
       }
       // Fuel actions are pack-only and only appear on the matching cabin tile,
       // never as a greyed-out placeholder.
-      if (slot.item === "wood" && opts.drop && opts.data && opts.data.your_turn) {
+      if (/^(chestnut_|oak_|maple_)?wood$/.test(String(slot.item || "")) && opts.drop && opts.data && opts.data.your_turn) {
         const viewers = (opts.data.players || {});
         const me = viewers[PLAYER] || {};
         const haveE = (me.energy != null) ? me.energy : 0;

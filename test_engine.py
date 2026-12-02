@@ -3016,7 +3016,7 @@ class ArtPackAndPage(unittest.TestCase):
             "onion_seed", "rhubarb_crown", "asparagus_crown",
             "rhubarb_strawberry_jam", "garden_salad", "roasted_potatoes",
             "pumpkin_soup",
-            "axe", "wood", "wild_onion", "wild_berry", "wild_mushroom",
+            "axe", "wood", "chestnut_wood", "oak_wood", "maple_wood", "wild_onion", "wild_berry", "wild_mushroom",
             "wild_berry_jam", "wild_onion_soup", "mushroom_soup",
             "oyster_mushroom", "pickaxe",
             "stone", "copper_ore", "iron_ore", "gold_ore",
@@ -5004,10 +5004,11 @@ class HillsPhaseOne(unittest.TestCase):
         self.state["players"][P1]["energy"] = 100
         ok, msg = do_action(self.state, self.crops, "chop", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
-        self.assertIn("packs 2 wood", msg)
+        self.assertRegex(msg, r"packs 2 (chestnut |oak |maple )?wood")
         self.assertNotIn("and pack 2", msg)
         self.assertEqual(get_hills_tile(self.state, 3, 2)["tree"]["stage"], "stump")
-        self.assertTrue(pack_has(self.state, P1, "wood", 2, self.rules))
+        from inventory import wood_stack_count, pack_of
+        self.assertEqual(wood_stack_count(pack_of(self.state, P1, self.rules)), 2)
         self.assertEqual(self.state["players"][P1]["energy"], 90)
         from inventory import remove_from_pack, add_to_chest, sync_inventory_view
         tile2 = get_hills_tile(self.state, 2, 2)
@@ -5269,7 +5270,7 @@ class HillsPhaseOne(unittest.TestCase):
         actions = legal_actions(self.state, self.crops, player=P1, rules=self.rules)
         self.assertIn("unearth 3 2", actions)
         line = format_legal_action("unearth 3 2", self.state, self.crops, P1, self.rules)
-        self.assertEqual(line, "unearth (removes the stump, 20 energy, +1 wood)")
+        self.assertRegex(line, r"^unearth \(removes the stump, 20 energy, \+1 (chestnut |oak |maple )?wood\)$")
         self.assertEqual(unearth_energy_cost(self.state, P1, self.rules, 3, 2), 20)
         self.assertEqual(energy_cost("unearth", self.rules), 5)
         ok, msg = do_action(
@@ -5285,7 +5286,8 @@ class HillsPhaseOne(unittest.TestCase):
         self.assertIsNone(get_hills_tile(self.state, 3, 2).get("forage"))
         self.assertEqual(self.state["players"][P1]["energy"], 80)
         self.assertTrue(pack_has(self.state, P1, TOOL_SHOVEL, 1, self.rules))
-        self.assertTrue(pack_has(self.state, P1, "wood", 1, self.rules))
+        from inventory import wood_stack_count, pack_of
+        self.assertEqual(wood_stack_count(pack_of(self.state, P1, self.rules)), 1)
         ok, msg = do_action(self.state, self.crops, "unearth", player=P1, rules=self.rules)
         self.assertFalse(ok)
         self.assertEqual(msg, "There's nothing to unearth here in the hills.")
@@ -5318,11 +5320,12 @@ class HillsPhaseOne(unittest.TestCase):
         set_player_place(self.state, P1, AREA_HILLS, 3, 1)
         self.state["players"][P1]["energy"] = 50
         add_to_pack(self.state, P1, TOOL_SHOVEL, 1, self.rules)
-        before = stack_count(self.state["players"][P1]["pack"], "wood")
+        from inventory import wood_stack_count
+        before = wood_stack_count(self.state["players"][P1]["pack"])
         ok, msg = do_action(self.state, self.crops, "unearth", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
         self.assertIn("wood", msg.lower())
-        self.assertTrue(pack_has(self.state, P1, "wood", before + 1, self.rules))
+        self.assertEqual(wood_stack_count(self.state["players"][P1]["pack"]), before + 1)
         self.assertIsNone(get_hills_tile(self.state, 3, 1).get("tree"))
 
     def test_mushroom_log_expires_after_one_in_game_year(self):
@@ -5834,7 +5837,7 @@ class BreadHalvesAndChopGrammar(unittest.TestCase):
         self.state["players"][P1]["energy"] = 100
         ok, msg = do_action(self.state, self.crops, "chop", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
-        self.assertIn("packs 2 wood", msg)
+        self.assertRegex(msg, r"packs 2 (chestnut |oak |maple )?wood")
         self.assertNotIn("and pack 2", msg)
 
 
@@ -6349,9 +6352,10 @@ class MinePhaseTwo(unittest.TestCase):
         self.state["players"][P1]["energy"] = 100
         ok, msg = do_action(self.state, self.crops, "chop", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
-        self.assertIn("2 wood", msg)
-        self.assertNotIn("3 wood", msg)
-        self.assertTrue(pack_has(self.state, P1, "wood", 2, self.rules))
+        self.assertRegex(msg, r"2 (chestnut |oak |maple )?wood")
+        self.assertNotRegex(msg, r"3 (chestnut |oak |maple )?wood")
+        from inventory import wood_stack_count, pack_of
+        self.assertEqual(wood_stack_count(pack_of(self.state, P1, self.rules)), 2)
         self.assertEqual(self.state["players"][P1]["energy"], 94)
 
     def test_legal_actions_and_short_names_work_and_go_cabin_is_refused(self):
@@ -13439,3 +13443,187 @@ console.log(JSON.stringify(keys.map(k => { const p = parseHillsSpriteKey(k); ret
             ["mushroom_log", None, None, False, "grass"],
             [None, None, "chestnut", False, "grass"],
         ])
+
+
+class KindWood20261202(unittest.TestCase):
+    """Chopping a tree gives that species' wood; every plain-wood cost takes any wood."""
+
+    KINDS = ("chestnut", "oak", "maple")
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        self.state["current_player"] = P1
+
+    def _axe(self):
+        from inventory import TOOL_AXE, add_to_pack, sync_inventory_view
+        add_to_pack(self.state, P1, TOOL_AXE, 1, self.rules)
+        sync_inventory_view(self.state, self.rules)
+
+    def _chop_at(self, species, r=2, c=2):
+        from hills import set_player_place, AREA_HILLS, make_tree, get_hills_tile
+        tile = get_hills_tile(self.state, r, c)
+        tile["tree"] = make_tree("grown", planted_day=1, species=species)
+        tile["forage"] = None
+        set_player_place(self.state, P1, AREA_HILLS, r, c)
+        self.state["players"][P1]["energy"] = 100
+        return do_action(self.state, self.crops, "chop", player=P1, rules=self.rules)
+
+    def test_chopping_gives_the_species_wood_and_the_stump_keeps_the_kind(self):
+        from inventory import pack_of, stack_count
+        from hills import get_hills_tile, tree_species
+        self._axe()
+        for kind in self.KINDS:
+            ok, msg = self._chop_at(kind)
+            self.assertTrue(ok, msg)
+            self.assertIn(f"{kind} wood", msg)
+            self.assertEqual(stack_count(pack_of(self.state, P1, self.rules), f"{kind}_wood"), 2, kind)
+            self.assertEqual(tree_species(get_hills_tile(self.state, 2, 2)["tree"]), kind)
+        self.assertEqual(stack_count(pack_of(self.state, P1, self.rules), "wood"), 0)
+
+    def test_an_unknown_species_maps_to_plain_wood(self):
+        from inventory import wood_item_for
+        self.assertEqual(wood_item_for(None), "wood")
+        self.assertEqual(wood_item_for(""), "wood")
+        self.assertEqual(wood_item_for("pine"), "wood")
+        self.assertEqual(wood_item_for("Oak"), "oak_wood")
+
+    def test_unearthing_a_stump_gives_its_species_wood(self):
+        from hills import set_player_place, AREA_HILLS, make_tree, get_hills_tile
+        from inventory import add_to_pack, TOOL_SHOVEL, pack_of, stack_count
+        add_to_pack(self.state, P1, TOOL_SHOVEL, 1, self.rules)
+        tile = get_hills_tile(self.state, 3, 1)
+        tile["tree"] = make_tree("stump", planted_day=1, days_grown=0, species="maple")
+        tile["forage"] = None
+        set_player_place(self.state, P1, AREA_HILLS, 3, 1)
+        self.state["players"][P1]["energy"] = 80
+        line = format_legal_action("unearth", self.state, self.crops, P1, self.rules)
+        self.assertIn("+1 maple wood", line)
+        ok, msg = do_action(self.state, self.crops, "unearth", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("maple wood", msg)
+        self.assertEqual(stack_count(pack_of(self.state, P1, self.rules), "maple_wood"), 1)
+
+    def test_chop_label_names_the_wood(self):
+        from hills import set_player_place, AREA_HILLS, make_tree, get_hills_tile
+        self._axe()
+        tile = get_hills_tile(self.state, 2, 3)
+        tile["tree"] = make_tree("grown", planted_day=1, species="oak")
+        tile["forage"] = None
+        set_player_place(self.state, P1, AREA_HILLS, 2, 3)
+        self.state["players"][P1]["energy"] = 100
+        self.assertIn("+2 oak wood", format_legal_action("chop", self.state, self.crops, P1, self.rules))
+
+    def test_every_wood_item_exists_with_a_name_and_price(self):
+        from inventory import MATERIALS, WOOD_ITEMS, item_name, normalize_item, item_sell_price
+        self.assertEqual(WOOD_ITEMS, ("wood", "chestnut_wood", "oak_wood", "maple_wood"))
+        for item in WOOD_ITEMS:
+            self.assertIn(item, MATERIALS)
+            self.assertEqual(item_sell_price(item, self.rules), 4)
+        self.assertEqual(item_name("oak_wood", 3), "3 oak wood")
+        self.assertEqual(item_name("maple_wood", 1), "1 maple wood")
+        self.assertEqual(normalize_item("oak wood"), "oak_wood")
+        self.assertEqual(normalize_item("chestnut_wood"), "chestnut_wood")
+        self.assertEqual(normalize_item("wood"), "wood")
+
+    def test_fuel_fireplace_and_stove_accept_any_wood(self):
+        from inventory import add_to_pack, stack_count, pack_of, sync_inventory_view
+        for item in ("chestnut_wood", "oak_wood", "maple_wood"):
+            state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+            state["current_player"] = P1
+            add_to_pack(state, P1, item, 2, self.rules)
+            sync_inventory_view(state, self.rules)
+            state["players"][P1]["energy"] = 100
+            inside(state, P1, "fireplace")
+            self.assertIn("fuel fireplace", legal_actions(state, self.crops, P1, self.rules))
+            ok, msg = do_action(state, self.crops, "fuel fireplace", player=P1, rules=self.rules)
+            self.assertTrue(ok, msg)
+            self.assertEqual(stack_count(pack_of(state, P1, self.rules), item), 1)
+            inside(state, P1, "kitchen")
+            self.assertIn("fuel stove", legal_actions(state, self.crops, P1, self.rules))
+            ok, msg = do_action(state, self.crops, "fuel stove", player=P1, rules=self.rules)
+            self.assertTrue(ok, msg)
+            self.assertEqual(stack_count(pack_of(state, P1, self.rules), item), 0)
+
+    def test_fuel_prefers_plain_wood_and_can_mix(self):
+        from inventory import add_to_pack, stack_count, pack_of, sync_inventory_view
+        add_to_pack(self.state, P1, "oak_wood", 1, self.rules)
+        add_to_pack(self.state, P1, "wood", 1, self.rules)
+        sync_inventory_view(self.state, self.rules)
+        self.state["players"][P1]["energy"] = 100
+        inside(self.state, P1, "fireplace")
+        ok, msg = do_action(self.state, self.crops, "fuel fireplace", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(stack_count(pack_of(self.state, P1, self.rules), "wood"), 0)
+        self.assertEqual(stack_count(pack_of(self.state, P1, self.rules), "oak_wood"), 1)
+
+    def test_building_a_chest_takes_any_mix_of_wood(self):
+        from chest import chest_is_built
+        from inventory import add_to_pack, pack_of, wood_stack_count, sync_inventory_view
+        inside(self.state, P1, "chest")
+        add_to_pack(self.state, P1, "oak_wood", 2, self.rules)
+        add_to_pack(self.state, P1, "maple_wood", 1, self.rules)
+        add_to_pack(self.state, P1, "wood", 1, self.rules)
+        sync_inventory_view(self.state, self.rules)
+        ok, msg = do_action(self.state, self.crops, "build chest", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("wood", msg.lower())
+        self.assertFalse(chest_is_built(self.state))
+        add_to_pack(self.state, P1, "chestnut_wood", 3, self.rules)
+        sync_inventory_view(self.state, self.rules)
+        ok, msg = do_action(self.state, self.crops, "build chest", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertTrue(chest_is_built(self.state))
+        self.assertEqual(wood_stack_count(pack_of(self.state, P1, self.rules)), 2)
+
+    def test_available_wood_counts_every_kind_in_pack_and_chest(self):
+        from engine import available_wood, chest_wood_count
+        from inventory import add_to_pack, add_to_chest, sync_inventory_view
+        ensure_test_chest(self.state, self.rules)
+        add_to_pack(self.state, P1, "oak_wood", 2, self.rules)
+        add_to_pack(self.state, P1, "wood", 1, self.rules)
+        add_to_chest(self.state, "maple_wood", 4, self.rules)
+        add_to_chest(self.state, "chestnut_wood", 1, self.rules)
+        sync_inventory_view(self.state, self.rules)
+        self.assertEqual(available_wood(self.state, P1, self.rules, pack_only=True), 3)
+        self.assertEqual(available_wood(self.state, P1, self.rules), 8)
+        self.assertEqual(chest_wood_count(self.state, self.rules), 5)
+
+    def test_old_saves_with_plain_wood_still_work_and_web_lists_the_new_items(self):
+        import web
+        from inventory import add_to_pack, sync_inventory_view
+        add_to_pack(self.state, P1, "wood", 3, self.rules)
+        add_to_pack(self.state, P1, "oak_wood", 1, self.rules)
+        sync_inventory_view(self.state, self.rules)
+        catalog = web._item_name_catalog(self.crops, self.rules)
+        for item in ("wood", "chestnut_wood", "oak_wood", "maple_wood"):
+            self.assertEqual(catalog[item].get("sell_price"), 4)
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        items = [s.get("item") for s in (payload.get("pack") or []) if s]
+        self.assertIn("wood", items)
+        self.assertIn("oak_wood", items)
+
+    def test_web_shows_the_fuel_button_for_any_wood(self):
+        import web
+        page = web.render_page(viewer=P1)
+        self.assertIn("(chestnut_|oak_|maple_)?wood", page)
+
+    def test_each_wood_has_its_own_icon_in_both_styles(self):
+        from sprites import svg_for_item
+        man = json.loads((Path(__file__).parent / "static/packs/storybook/manifest.json").read_text())
+        svgs = {}
+        for kind in self.KINDS:
+            item = f"{kind}_wood"
+            rel = man["items"].get(item)
+            self.assertEqual(rel, f"items/{item}.png")
+            self.assertTrue((Path(__file__).parent / "static/packs/storybook" / rel).is_file(), item)
+            svg = svg_for_item(item)
+            self.assertIn(f'data-item="{item}"', svg)
+            self.assertIn("data:image/png;base64,", svg)
+            self.assertNotIn("<text", svg)
+            svgs[kind] = svg
+        self.assertEqual(len(set(svgs.values())), 3)
+        # Plain wood keeps its lettered classic icon and storybook picture.
+        self.assertEqual(man["items"].get("wood"), "items/wood.png")
+        self.assertIn("<text", svg_for_item("wood"))

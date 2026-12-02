@@ -13,6 +13,8 @@ SIZE = 160
 TREE_KINDS = ("chestnut", "oak", "maple")
 TREE_KIND_STAGES = ("sapling", "young", "grown", "stump")
 CLASSIC_TREES = Path(__file__).resolve().parent / "static" / "classic" / "trees"
+CLASSIC_WOOD = Path(__file__).resolve().parent / "static" / "classic" / "wood"
+WOOD_KINDS = TREE_KINDS
 
 
 VINE_STAGES = frozenset({"seed", "sprouting", "seedling"})
@@ -1464,6 +1466,16 @@ def _classic_tree_image(kind: str, stage: str, snow: bool) -> str | None:
     return f'<image href="data:image/png;base64,{data}" x="0" y="0" width="{SIZE}" height="{SIZE}"/>'
 
 
+@functools.lru_cache(maxsize=32)
+def _classic_wood_png(name: str) -> str | None:
+    """A classic wood PNG (log bundle or cabin floor) as a base64 data URI."""
+    path = CLASSIC_WOOD / f"{name}.png"
+    try:
+        return "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode("ascii")
+    except OSError:
+        return None
+
+
 def _tree_overlay(stage: str, kind: str | None = None, snow: bool = False) -> str:
     if kind:
         art = _classic_tree_image(kind, stage, bool(snow))
@@ -2092,6 +2104,13 @@ def svg_for_item(item: str) -> str:
     drawn = _STAPLE_ICONS.get(item)
     if drawn:
         return drawn(fill)
+    if item.endswith("_wood") and item[: -len("_wood")] in WOOD_KINDS:
+        uri = _classic_wood_png(item)
+        if uri:
+            return _item_tile(
+                item, "#e6d6b0",
+                f'<image href="{uri}" x="4" y="6" width="72" height="72"/>',
+            )
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" role="img">'
         f'<rect width="80" height="80" rx="14" fill="{fill}"/>'

@@ -1324,7 +1324,7 @@ def map_cell_lines(tile: dict) -> tuple[str, str]:
 
 
 def _gold_axe_splash(state: dict, player: str, row: int, col: int, rules: dict | None) -> str:
-    from inventory import pack_space_for, add_to_pack, sync_inventory_view, TOOL_AXE
+    from inventory import pack_space_for, add_to_pack, sync_inventory_view, TOOL_AXE, wood_item_for, item_name
     from mine import yield_with_upgrade, tool_tier
     for dr, dc in ((-1, 0), (0, 1), (1, 0), (0, -1)):
         rr, cc = int(row) + dr, int(col) + dc
@@ -1334,9 +1334,10 @@ def _gold_axe_splash(state: dict, player: str, row: int, col: int, rules: dict |
         if not has_grown_tree(tile):
             continue
         wood_n = yield_with_upgrade(state, TOOL_AXE, chop_wood_count(rules), rules, player=player)
-        if not pack_space_for(state, player, "wood", wood_n, rules):
+        wood = wood_item_for(tree_species(tile.get("tree")))
+        if not pack_space_for(state, player, wood, wood_n, rules):
             return ""
-        leftover = add_to_pack(state, player, "wood", wood_n, rules)
+        leftover = add_to_pack(state, player, wood, wood_n, rules)
         if leftover:
             return ""
         sync_inventory_view(state, rules)
@@ -1344,7 +1345,7 @@ def _gold_axe_splash(state: dict, player: str, row: int, col: int, rules: dict |
             "stump", planted_day=int(state.get("day") or 1), days_grown=0,
             species=tree_species(tile.get("tree")),
         )
-        return f", and the gold axe also chops the tree at {describe_place(AREA_HILLS, rr, cc)} for {wood_n} wood."
+        return f", and the gold axe also chops the tree at {describe_place(AREA_HILLS, rr, cc)} for {item_name(wood, wood_n)}."
     return ""
 
 
@@ -1370,9 +1371,11 @@ def chop(state: dict, player: str, rules: dict | None = None) -> tuple[bool, str
         if has_tree(tile):
             stage = tile["tree"]["stage"]
             if stage == "stump":
+                from inventory import item_name, wood_item_for
+                stump_wood = item_name(wood_item_for(tree_species(tile["tree"])), UNEARTH_STUMP_WOOD)
                 return False, (
                     "That's a stump. Leave it to send up a sapling or become a mushroom log, "
-                    "or unearth it with a shovel for 1 wood."
+                    f"or unearth it with a shovel for {stump_wood}."
                 )
             if stage == "mushroom_log":
                 return False, (
@@ -1389,8 +1392,10 @@ def chop(state: dict, player: str, rules: dict | None = None) -> tuple[bool, str
     from mine import yield_with_upgrade
     from inventory import TOOL_AXE
     wood_n = yield_with_upgrade(state, TOOL_AXE, chop_wood_count(rules), rules, player=player)
-    from inventory import give_or_drop_at_player
-    packed, dropped, phrase = give_or_drop_at_player(state, player, "wood", wood_n, rules)
+    from inventory import give_or_drop_at_player, wood_item_for
+    packed, dropped, phrase = give_or_drop_at_player(
+        state, player, wood_item_for(tree_species(tile.get("tree"))), wood_n, rules
+    )
     tile["tree"] = make_tree(
         "stump", planted_day=int(state.get("day") or 1), days_grown=0,
         species=tree_species(tile.get("tree")),
@@ -1451,6 +1456,7 @@ def unearth_hills(
             "Take one from the cabin chest."
         )
     stage = tile["tree"]["stage"]
+    stump_species = tree_species(tile["tree"])
     label = "stump" if stage == "stump" else "mushroom log"
     extra = ""
     if has_forage(tile):
@@ -1462,9 +1468,9 @@ def unearth_hills(
         "returning the ground to plain grass"
     )
     if stage == "stump":
-        from inventory import give_or_drop_at_player
+        from inventory import give_or_drop_at_player, wood_item_for
         packed, dropped, phrase = give_or_drop_at_player(
-            state, player, "wood", UNEARTH_STUMP_WOOD, rules
+            state, player, wood_item_for(stump_species), UNEARTH_STUMP_WOOD, rules
         )
         if dropped and not packed:
             msg = f"{msg}. {phrase}"

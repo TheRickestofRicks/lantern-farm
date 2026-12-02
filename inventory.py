@@ -148,6 +148,22 @@ STAPLES = {
     },
 }
 
+# Wood comes in three kinds besides the plain "wood" older saves hold. Any wood
+# pays for any wood cost (fuel, chest); a few things (floors) need a specific kind.
+WOOD_KINDS = ("chestnut", "oak", "maple")
+WOOD_ITEMS = ("wood",) + tuple(f"{kind}_wood" for kind in WOOD_KINDS)
+
+
+def wood_item_for(species: str | None) -> str:
+    """The wood a tree of this species yields; plain wood for an unknown species."""
+    sp = str(species or "").strip().lower()
+    return f"{sp}_wood" if sp in WOOD_KINDS else "wood"
+
+
+def is_wood_item(item: str | None) -> bool:
+    return (item or "") in WOOD_ITEMS
+
+
 # Forage and gathered materials (hills). Not shop stock.
 MATERIALS = {
     "wood": {
@@ -155,6 +171,24 @@ MATERIALS = {
         "name_plural": "wood",
         "sell_price": 4,
         "description": "A small bundle of firewood, chopped in the hills.",
+    },
+    "chestnut_wood": {
+        "name": "chestnut wood",
+        "name_plural": "chestnut wood",
+        "sell_price": 4,
+        "description": "A bundle of chestnut wood, light and warm-toned. Burns, builds, and will make a golden floor.",
+    },
+    "oak_wood": {
+        "name": "oak wood",
+        "name_plural": "oak wood",
+        "sell_price": 4,
+        "description": "A bundle of heavy oak wood with a tight grain. Burns, builds, and will make a deep brown floor.",
+    },
+    "maple_wood": {
+        "name": "maple wood",
+        "name_plural": "maple wood",
+        "sell_price": 4,
+        "description": "A bundle of pale, smooth maple wood. Burns, builds, and will make a bright blond floor.",
     },
     "stone": {
         "name": "stone",
@@ -295,6 +329,12 @@ ITEM_ALIASES = {
     "pick axe": TOOL_PICKAXE,
     "pick": TOOL_PICKAXE,
     "wood": "wood",
+    "chestnut wood": "chestnut_wood",
+    "chestnut_wood": "chestnut_wood",
+    "oak wood": "oak_wood",
+    "oak_wood": "oak_wood",
+    "maple wood": "maple_wood",
+    "maple_wood": "maple_wood",
     "stone": "stone",
     "stones": "stone",
     "copper": "copper_ore",
@@ -1241,6 +1281,11 @@ def stack_count(slots: Iterable, item: str, tier: str | None = None) -> int:
     return total
 
 
+def wood_stack_count(slots: Iterable) -> int:
+    """Wood of every kind (plain, chestnut, oak, maple) in these slots."""
+    return sum(stack_count(slots, item) for item in WOOD_ITEMS)
+
+
 def _remove_stacks_from_slots(slots: list, item: str, count: int, tier: str | None = None) -> list[dict]:
     """Remove up to count, later slots first. Returns the stacks taken (with tier).
 
@@ -1884,6 +1929,26 @@ def take_available(
     if taken < n and not pack_only:
         taken += remove_from_chest(state, item, n - taken, rules)
     sync_inventory_view(state, rules)
+    return taken
+
+
+def take_wood(
+    state: dict,
+    n: int,
+    player: str | None = None,
+    *,
+    pack_only: bool = False,
+    chest_only: bool = False,
+    rules: dict | None = None,
+) -> int:
+    """Remove n wood of any kind (plain first, then chestnut, oak, maple). Returns how many were taken."""
+    taken = 0
+    for item in WOOD_ITEMS:
+        if taken >= n:
+            break
+        taken += take_available(
+            state, item, n - taken, player, pack_only=pack_only, chest_only=chest_only, rules=rules,
+        )
     return taken
 
 
