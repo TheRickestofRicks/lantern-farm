@@ -43,6 +43,7 @@ from engine import (
     minutes_for_action,
     unearth_energy_cost,
     weather_forecast,
+    aurora_visible,
 )
 from hey_notify import maybe_notify_after_end_turn
 from packs import content_type_for, public_packs, safe_pack_file
@@ -1251,19 +1252,63 @@ PAGE = r"""<!DOCTYPE html>
       position: fixed;
       inset: 0;
       z-index: 8;
-      background: linear-gradient(
-        180deg,
-        rgba(40, 90, 180, 0.22),
-        rgba(40, 180, 130, 0.12) 45%,
-        rgba(90, 40, 150, 0.10) 75%,
-        transparent 100%
-      );
+      overflow: hidden;
+    }
+    .aurora-veil[hidden] { display: none !important; }
+    .aurora-art {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      opacity: 0.74;
+    }
+    .aurora-veil.aurora-day .aurora-art { opacity: 0.40; }
+    .aurora-veil.aurora-night .aurora-art { opacity: 0.90; }
+    .aurora-ribbon {
+      animation: aurora-drift 18s ease-in-out infinite alternate;
+      transform-origin: 50% 18%;
+    }
+    .aurora-ribbon.slow {
+      animation-duration: 26s;
+      animation-delay: -6s;
+    }
+    .aurora-ribbon.fast {
+      animation-duration: 14s;
+      animation-delay: -3s;
+    }
+    .aurora-star {
+      animation: aurora-twinkle 5.5s ease-in-out infinite alternate;
+    }
+    .aurora-shimmer {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 70% 42% at 28% 6%, rgba(70, 230, 160, 0.20), transparent 62%),
+        radial-gradient(ellipse 58% 36% at 72% 10%, rgba(50, 200, 210, 0.16), transparent 66%),
+        radial-gradient(ellipse 90% 28% at 50% 0%, rgba(90, 255, 190, 0.10), transparent 72%);
       mix-blend-mode: screen;
       animation: aurora-shift 14s ease-in-out infinite alternate;
     }
+    .aurora-veil.aurora-day .aurora-shimmer { opacity: 0.50; }
+    @keyframes aurora-drift {
+      from { transform: translateX(-2.4%) skewX(-2deg); opacity: 0.78; }
+      to { transform: translateX(3.2%) skewX(3deg); opacity: 1; }
+    }
     @keyframes aurora-shift {
-      from { opacity: 0.65; filter: hue-rotate(0deg); }
-      to { opacity: 1; filter: hue-rotate(28deg); }
+      from { opacity: 0.62; transform: translateX(-3%) scale(1); }
+      to { opacity: 1; transform: translateX(4%) scale(1.06); }
+    }
+    @keyframes aurora-twinkle {
+      from { opacity: 0.35; }
+      to { opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .aurora-veil .aurora-ribbon,
+      .aurora-veil .aurora-shimmer,
+      .aurora-veil .aurora-star {
+        animation: none !important;
+      }
     }
     #table-actions {
       display: flex;
@@ -1456,7 +1501,85 @@ PAGE = r"""<!DOCTYPE html>
       <p class="chest-help">A Crafting Table is built here for 5 wood, then upgraded to the Creation Table with 2 runestone ore. Craft runestones any day at the Creation Table. Enchants only work on an aurora night, with the pickaxe in your hands or backpack and boots on your feet.</p>
     </div>
   </div>
-  <div id="aurora-veil" class="aurora-veil" hidden></div>
+  <div id="aurora-veil" class="aurora-veil" hidden aria-hidden="true">
+    <svg class="aurora-art" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMin slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="aurora-sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#06101f" stop-opacity="0.80"/>
+          <stop offset="38%" stop-color="#0b1a32" stop-opacity="0.30"/>
+          <stop offset="100%" stop-color="#06101f" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="aurora-band-a" x1="0" y1="0" x2="1" y2="0.15">
+          <stop offset="0%" stop-color="#0d6b52" stop-opacity="0"/>
+          <stop offset="18%" stop-color="#2ee6a0" stop-opacity="0.22"/>
+          <stop offset="42%" stop-color="#7cffc8" stop-opacity="0.55"/>
+          <stop offset="68%" stop-color="#3ad4b0" stop-opacity="0.28"/>
+          <stop offset="100%" stop-color="#0d6b52" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="aurora-band-b" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#147a88" stop-opacity="0"/>
+          <stop offset="30%" stop-color="#5ef0e0" stop-opacity="0.48"/>
+          <stop offset="58%" stop-color="#c8ffe8" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#1a8f7a" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="aurora-band-c" x1="0" y1="0" x2="1" y2="0.2">
+          <stop offset="0%" stop-color="#3a6bff" stop-opacity="0"/>
+          <stop offset="25%" stop-color="#6a8cff" stop-opacity="0.16"/>
+          <stop offset="50%" stop-color="#46e8b8" stop-opacity="0.32"/>
+          <stop offset="80%" stop-color="#9b5cff" stop-opacity="0.12"/>
+          <stop offset="100%" stop-color="#3a6bff" stop-opacity="0"/>
+        </linearGradient>
+        <filter id="aurora-soft" x="-15%" y="-40%" width="130%" height="180%">
+          <feGaussianBlur stdDeviation="10"/>
+        </filter>
+        <filter id="aurora-softer" x="-20%" y="-50%" width="140%" height="200%">
+          <feGaussianBlur stdDeviation="16"/>
+        </filter>
+      </defs>
+      <rect width="1200" height="800" fill="url(#aurora-sky)"/>
+      <g class="aurora-stars" fill="#eef8ff">
+        <circle class="aurora-star" cx="64" cy="36" r="1.3"/>
+        <circle cx="112" cy="22" r="0.8" opacity="0.7"/>
+        <circle class="aurora-star" cx="168" cy="58" r="1.1" style="animation-delay:-1.2s"/>
+        <circle cx="214" cy="18" r="0.7" opacity="0.55"/>
+        <circle class="aurora-star" cx="268" cy="44" r="1.4" style="animation-delay:-2.4s"/>
+        <circle cx="322" cy="16" r="0.9" opacity="0.8"/>
+        <circle class="aurora-star" cx="390" cy="50" r="1.0" style="animation-delay:-0.8s"/>
+        <circle cx="448" cy="24" r="0.7" opacity="0.6"/>
+        <circle class="aurora-star" cx="510" cy="38" r="1.5" style="animation-delay:-3.1s"/>
+        <circle cx="572" cy="14" r="0.8" opacity="0.7"/>
+        <circle class="aurora-star" cx="636" cy="56" r="1.2" style="animation-delay:-1.7s"/>
+        <circle cx="698" cy="22" r="0.7" opacity="0.5"/>
+        <circle class="aurora-star" cx="760" cy="42" r="1.3" style="animation-delay:-4.0s"/>
+        <circle cx="818" cy="16" r="0.9" opacity="0.75"/>
+        <circle class="aurora-star" cx="876" cy="60" r="1.1" style="animation-delay:-2.2s"/>
+        <circle cx="934" cy="28" r="0.7" opacity="0.6"/>
+        <circle class="aurora-star" cx="992" cy="46" r="1.4" style="animation-delay:-0.5s"/>
+        <circle cx="1048" cy="18" r="0.8" opacity="0.7"/>
+        <circle class="aurora-star" cx="1106" cy="54" r="1.0" style="animation-delay:-3.6s"/>
+        <circle cx="1160" cy="24" r="0.7" opacity="0.55"/>
+        <circle class="aurora-star" cx="86" cy="92" r="0.9" style="animation-delay:-1.9s"/>
+        <circle cx="198" cy="78" r="0.6" opacity="0.5"/>
+        <circle class="aurora-star" cx="354" cy="96" r="1.1" style="animation-delay:-2.8s"/>
+        <circle cx="486" cy="84" r="0.7" opacity="0.6"/>
+        <circle class="aurora-star" cx="620" cy="102" r="0.9" style="animation-delay:-0.3s"/>
+        <circle cx="754" cy="88" r="0.6" opacity="0.45"/>
+        <circle class="aurora-star" cx="888" cy="108" r="1.2" style="animation-delay:-4.4s"/>
+        <circle cx="1020" cy="80" r="0.7" opacity="0.55"/>
+        <circle class="aurora-star" cx="1144" cy="96" r="0.9" style="animation-delay:-1.1s"/>
+      </g>
+      <g class="aurora-ribbon slow" filter="url(#aurora-softer)">
+        <path fill="url(#aurora-band-c)" d="M-80 20 C 200 -20, 400 90, 700 30 S 1000 -10, 1280 50 L 1280 160 C 980 90, 720 180, 400 90 S 120 140, -80 100 Z"/>
+      </g>
+      <g class="aurora-ribbon" filter="url(#aurora-soft)">
+        <path fill="url(#aurora-band-a)" d="M-60 70 C 180 10, 340 140, 540 70 S 860 10, 1260 90 L 1260 210 C 900 140, 700 250, 480 160 S 160 220, -60 190 Z"/>
+      </g>
+      <g class="aurora-ribbon fast" filter="url(#aurora-soft)">
+        <path fill="url(#aurora-band-b)" d="M-40 120 C 200 80, 380 200, 620 110 S 940 60, 1260 140 L 1260 230 C 940 160, 760 260, 520 180 S 200 250, -40 200 Z"/>
+      </g>
+    </svg>
+    <div class="aurora-shimmer"></div>
+  </div>
   <div id="settings-modal" class="shop-modal" hidden>
     <div class="shop-backdrop" id="settings-backdrop"></div>
     <div class="shop-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
@@ -5641,8 +5764,11 @@ PAGE = r"""<!DOCTYPE html>
     function syncAuroraVeil(data) {
       const veil = $("aurora-veil");
       if (!veil) return;
-      const w = (data && data.state && data.state.weather) || "";
-      veil.hidden = w !== "aurora";
+      const show = !!(data && data.aurora_visible);
+      veil.hidden = !show;
+      const night = !!(data && data.time && data.time.night);
+      veil.classList.toggle("aurora-night", show && night);
+      veil.classList.toggle("aurora-day", show && !night);
     }
 
     function onKey(ev) {
@@ -6572,6 +6698,7 @@ def api_payload(
         "base_energy": player_base_cap(state, viewer, rules) if viewer else max_energy(rules),
         "your_turn": viewer == current,
         "forecast": weather_forecast(state, crops, rules),
+        "aurora_visible": aurora_visible(state, viewer),
         "moon": __import__("moon").moon_info(state.get("day") or 1),
         "ring_call": __import__("rings").call_status(state, viewer, rules),
         "ring_reminder": __import__("rings").reminder_line(state, viewer, rules) or "",

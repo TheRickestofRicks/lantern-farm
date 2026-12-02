@@ -59,6 +59,7 @@ WEATHER_WORDS = {
     "rain": "rain (every plot is watered this morning)",
     "storm": "a storm (every plot is watered this morning)",
     "snow": "snow",
+    "aurora": "an aurora night (clear)",
 }
 
 FORECAST_WORDS = {
@@ -67,6 +68,7 @@ FORECAST_WORDS = {
     "rain": "rain",
     "storm": "storm",
     "snow": "snow",
+    "aurora": "aurora night",
 }
 
 INVENTORY_ORDER = [
@@ -548,6 +550,9 @@ def turn_header_lines(state: dict, crops: dict | None = None, viewer: str | None
         places.append(f"{display_name(name)} is {describe_area_where(player_area(state, name), prow, pcol, state=state)}")
     if places:
         lines.append(", ".join(places) + ".")
+    from engine import aurora_visible
+    if aurora_visible(state, viewer):
+        lines.append("Green and teal ribbons of light drift across the open sky.")
     lines.extend(ready_status_lines(state))
     from autopass import away_note_of
     for name in known_players():
@@ -767,7 +772,7 @@ def describe_state(
         "Till, plant, and water cost energy (see rules.json); crafting at the kitchen costs 5. Harvest, buy, sell, take, drop, and eat are free. "
         "The day advances when both players are ready to end the turn. "
         "A player who is ready can still take the turn back if the other player passes. "
-        "In the web UI, Settings (top right) can take a break from farming for you: after a timeout the farm ends that idle turn and passes it on, up to a maximum, and any action of yours counts as being back."
+        "On an aurora night the web view paints green and teal ribbons over the open sky, with a soft drifting shimmer; the lights stay outdoors (the farm, the hills, and the market town) and never show in the mine or inside the cabin. In the web UI, Settings (top right) can take a break from farming for you: after a timeout the farm ends that idle turn and passes it on, up to a maximum, and any action of yours counts as being back."
     )
     return "\n".join(lines) + "\n"
 

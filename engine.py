@@ -1609,6 +1609,24 @@ WET_WEATHER = frozenset({"rain", "storm", "snow"})
 DRY_WEATHER = frozenset({"sun", "cloud"})
 
 
+AURORA_OUTDOOR_AREAS = frozenset({"farm", "hills", "town"})
+
+
+def aurora_visible(state: dict, player: str | None = None) -> bool:
+    """True when today's weather is an aurora and the viewer is outdoors.
+
+    The lights show over the farm, the hills, and the market town. They do
+    not show in the mine, or inside the cabin.
+    """
+    if str(state.get("weather") or "") != "aurora":
+        return False
+    from hills import player_area
+
+    if not player:
+        return True
+    return player_area(state, player) in AURORA_OUTDOOR_AREAS
+
+
 def weather_rules(rules: dict | None = None) -> dict:
     rules = rules or load_rules()
     raw = rules.get("weather") or {}

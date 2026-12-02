@@ -16078,3 +16078,104 @@ class TimeMechanics(unittest.TestCase):
         if water_line:
             self.assertIn(f"{water_e} energy, {water_e * 4} min", water_line)
 
+
+
+class AuroraSkyWeb(unittest.TestCase):
+    """Outdoor aurora art in the web view: farm, hills, and town, never the mine or cabin."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        self.state["current_player"] = P1
+        stand(self.state, P1, 2, 2)
+
+    def test_aurora_visible_is_true_outdoors_and_false_in_the_mine_or_cabin(self):
+        from engine import aurora_visible
+        from hills import set_player_place, AREA_HILLS, AREA_MINE
+        from mine import ensure_mine
+        import web
+
+        self.assertFalse(aurora_visible(self.state, P1))
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        self.assertFalse(payload["aurora_visible"])
+
+        self.state["weather"] = "aurora"
+        self.assertTrue(aurora_visible(self.state, P1))
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        self.assertTrue(payload["aurora_visible"])
+        self.assertEqual(payload["view_area"], "farm")
+
+        set_player_place(self.state, P1, AREA_HILLS, 3, 3)
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        self.assertTrue(payload["aurora_visible"])
+        self.assertEqual(payload["view_area"], "hills")
+
+        at_town(self.state, P1, "entrance")
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        self.assertTrue(payload["aurora_visible"])
+        self.assertEqual(payload["view_area"], "town")
+        at_town(self.state, P1, "store")
+        self.assertTrue(web.api_payload(self.state, self.crops, player=P1)["aurora_visible"])
+
+        inside(self.state, P1, "floor")
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        self.assertFalse(payload["aurora_visible"])
+        self.assertEqual(payload["view_area"], "cabin")
+
+        ensure_mine(self.state, self.rules)
+        set_player_place(self.state, P1, AREA_MINE, 2, 2, floor=1)
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        self.assertFalse(payload["aurora_visible"])
+        self.assertEqual(payload["view_area"], "mine")
+        set_player_place(self.state, P1, AREA_MINE, 1, 1, floor=4)
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        self.assertFalse(payload["aurora_visible"])
+        self.assertEqual(payload["view_floor"], 4)
+
+    def test_look_describes_the_aurora_outdoors_only(self):
+        from describe import describe_state, WEATHER_WORDS, FORECAST_WORDS
+        from hills import set_player_place, AREA_MINE
+        from mine import ensure_mine
+
+        sky = "Green and teal ribbons of light drift across the open sky."
+        self.state["weather"] = "aurora"
+        text = describe_state(self.state, self.crops, viewer=P1)
+        self.assertIn(sky, text)
+        self.assertIn(WEATHER_WORDS["aurora"], text)
+        self.assertIn("an aurora night (clear)", text.split("Notes:")[0])
+        self.assertEqual(FORECAST_WORDS["aurora"], "aurora night")
+
+        ensure_mine(self.state, self.rules)
+        set_player_place(self.state, P1, AREA_MINE, 2, 2, floor=1)
+        mine_text = describe_state(self.state, self.crops, viewer=P1)
+        self.assertNotIn(sky, mine_text)
+        self.assertIn(WEATHER_WORDS["aurora"], mine_text)
+
+        inside(self.state, P1, "bed")
+        cabin_text = describe_state(self.state, self.crops, viewer=P1)
+        self.assertNotIn(sky, cabin_text)
+
+    def test_look_notes_mention_the_outdoor_aurora_effect(self):
+        from describe import describe_state
+        notes = describe_state(self.state, self.crops, viewer=P1)
+        notes = notes[notes.rfind("Notes:"):]
+        self.assertIn("On an aurora night the web view paints green and teal ribbons", notes)
+        self.assertIn("never show in the mine or inside the cabin", notes)
+        self.assertIn("the farm, the hills, and the market town", notes)
+
+    def test_web_page_has_aurora_svg_art_and_reduced_motion(self):
+        import web
+        page = web.render_page(viewer=P1)
+        self.assertIn('id="aurora-veil"', page)
+        self.assertIn('class="aurora-art"', page)
+        self.assertIn("aurora-shimmer", page)
+        self.assertIn("prefers-reduced-motion", page)
+        self.assertIn("data.aurora_visible", page)
+        self.assertIn("aurora-night", page)
+        self.assertIn("aurora-day", page)
+        self.assertIn('function syncAuroraVeil', page)
+        self.assertNotIn("veil.hidden = w !== \"aurora\"", page)
+        # Hand-drawn ribbons, not an empty colour wash.
+        self.assertIn('id="aurora-band-a"', page)
+        self.assertIn("feGaussianBlur", page)
