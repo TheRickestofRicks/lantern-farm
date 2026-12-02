@@ -76,7 +76,7 @@ Comfort bonuses only apply to a night spent in the cabin, and they stack:
 | Fire | +10 | Fuel the fireplace (stand at it, 5 energy, 1 wood in the backpack) |
 | Fed | +10 | Eat at least 10 energy worth of food that day (two small snacks, or one heartier one) |
 | Tea | +10 | Drink one herbal tea that day (`drink herbal tea`). One cup per player per day. |
-| Sleeping close | +5 | Both of you end the night in the cabin, and anyone who was not carried home still has more than 10 energy. A player who was carried home still qualifies. |
+| Sleeping close | +5 | Both of you wear a Promise Ring from the same forging (see Rings below), end the night in the cabin, and anyone who was not carried home still has more than 10 energy. A player who was carried home still qualifies. Without the rings there is no bonus. |
 
 The morning cap can reach 135 (100 + 10 + 10 + 10 + 5). The fireplace and the stove both go out at dawn. Wood is spent when you fuel them, not at dawn. The stove is for cooking, not for the fire bonus.
 
@@ -205,7 +205,7 @@ Tomato seeds are not sold in autumn: a frost-tender tomato planted then would be
 | Sugar | 5G | 2G | — |
 | Herbal tea | 15G | 7G | drink for the +10 morning bonus |
 
-**Materials the stall will buy:** wood 4G (chestnut, oak and maple wood too, 4G each), stone 1G, copper ore 8G, iron ore 12G, gold ore 20G, quartz 6G, runestone ore 15G, a finished runestone 20G, slime goo 8G. Unused seeds sell back for half their shop price, rounded down.
+**Materials the stall will buy:** wood 4G (chestnut, oak and maple wood too, 4G each), stone 1G, copper ore 8G, iron ore 12G, gold ore 20G, quartz 6G, runestone ore 15G, pure runestone ore 150G, a finished runestone 20G, slime goo 8G. Unused seeds sell back for half their shop price, rounded down.
 
 You may eat up to two snacks a turn, from the backpack. Eating spends the item instead of selling it.
 
@@ -315,6 +315,23 @@ Enchanting happens only on an aurora night, at the table:
 | Superior Yield | Pickaxe | Mining level 10 | 10 runestones, 100 energy | 50% chance of +1 ore; +10 quartz chance. Replaces Improved Yield. |
 | Nimble | Boots you are wearing | Overall level 10 (out of 50) | 10 runestones, 100 energy | Paid steps cost 1 less. Cabin walking stays free. |
 
+Carving rings (also at the table, see Rings and the moon below) needs Pure Runestone Ore.
+
+---
+
+## Rings and the moon
+
+**The moon.** Every day has a moon phase, five days to a cycle: new moon, waxing moon, full moon, waning moon, dark crescent. Day 1 is a new moon, so a 15-day season holds three cycles. It is worked out from the day number, so it needs no saving. `look` shows it ("Moon: full moon (night 3 of 5)."), and so do the forecast and the web status bar.
+
+**Pure Runestone Ore.** A runestone rock gives 1 to 3 runestone ore. On a 1 in 10 roll it gives 1 Pure Runestone Ore instead (a perfectly smooth stone with no markings; the stall pays 150G, but rings are what it is for). The pickaxe yield enchant adds to ordinary ore only. The rates are in `rules.json` under `mine.runestone_drop`.
+
+**Promise Ring pair.** `carve promise ring` at the Creation Table, on an aurora night, with both players standing on the table tile. It costs 1 Pure Runestone Ore and 40 energy (the carver pays). Each player gets one Promise Ring in their backpack and wears it in the ring slot. The rings remember the day they were forged, shown when you hover over them. They give no stat bonus. Neither player may already own a Promise Ring, and neither may be wearing the ring of self-reliance. There are no vows in the game; those stay between you.
+
+- Sleeping close: the +5 comfort bonus only applies when both players wear Promise Rings from the same forging.
+- Ringbearer's Call: `call ringbearer` is free and takes you to the other ringbearer, wherever they are (the mine and hills too). Both of you must be wearing your rings. The first charge is ready the day the pair is forged, and each anniversary of that day (every 60 game days) gives each of you a fresh charge. Unused charges do not stack. In the week before the anniversary, `look` mentions it and the forecast marks the day.
+
+**Ring of self-reliance.** `carve ring of self-reliance`, alone at the Creation Table on a new moon night, for 1 Pure Runestone Ore and 40 energy. Wearing it adds a flat 20 to your energy cap (you wake with up to 120, and food and lantern rest fill to 120). It cannot be worn together with a Promise Ring: both rings use the single ring slot, you cannot carve it while wearing a Promise Ring, and a pair cannot be carved while either player wears it. Take it off whenever you like.
+
 ---
 
 ## Cooking
@@ -393,6 +410,5 @@ There are five skills, each capped at level 10. Overall level is the sum of the 
 These are not in the game yet. Details live in [ROADMAP.md](ROADMAP.md).
 
 - Chest and tool upgrades may all cost 8 ore per tier, so one full backpack stack pays for one upgrade. Today chests cost 8 copper, then 10 iron, then 12 gold, and tools cost 5 ore.
-- A runestone drop-rate raise (to 1–2 or 1–3, after a depth tally) is planned, because the magic system will spend runes on every spellcast.
 - More cabin flooring (tile, stone, bought from rotating honour-store stock) is planned as part of decorating the cabin. Chestnut, oak and maple floors are already in.
 - See the Bugs section of [ROADMAP.md](ROADMAP.md#bugs) for open bugs that change how a rule feels, including carry blocked by a sleeping bag.

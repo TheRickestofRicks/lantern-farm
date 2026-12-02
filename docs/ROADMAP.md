@@ -36,6 +36,12 @@ Verified against the git log. Details live in "In (2026-12-02)" and in the Fixed
 - Tree-seed item icons (acorn, chestnut, maple seed) in Storybook and Classic.
 - `P` plants in the hills and cycles tree seeds the same way the farm cycles crop seeds.
 - Harvestable chestnut: a grown chestnut with a dropped nut shows a few tiny chestnuts on the ground under the tree, in both packs, instead of the old flat forage overlay. Bare-ground and other-tree chestnut forage still use the overlay.
+- Moon cycle: 5 days per cycle, one phase per day (new moon, waxing, full moon, waning, dark crescent), three cycles a season, derived from the day number. Shown in `look`, the forecast, and the web status bar and forecast tiles.
+- Runestone rocks drop 1-3 runestone ore, and 1 time in 10 drop 1 Pure Runestone Ore instead (rates in `rules.json`, `mine.runestone_drop`). Pure Runestone Ore is a perfectly smooth stone with no markings (Rick's idea).
+- Promise Ring pair: carved at the Creation Table on an aurora night with both players on the table tile (1 pure ore, 40 energy from the carver). One ring each, in a new ring slot, with the forge day in its tooltip. No stat bonus. The sleeping-close comfort bonus now only applies when both players wear Promise Rings.
+- Ringbearer's Call (`call ringbearer`, free): teleport to the other ringbearer, even in the mine or hills. The first charge is ready at forging and refreshes on every anniversary of the forge day; charges do not stack. Anniversary reminder the week before, plus a forecast marker.
+- Ring of self-reliance: carved alone on a new moon night (1 pure ore, 40 energy); worn, it adds a flat +20 to the energy cap. It shares the ring slot with the Promise Ring, so the two can never be worn together.
+- Art for pure runestone ore, Promise Ring and ring of self-reliance in Storybook (image-generated) and Classic (drawn in code).
 - Also in today (morning): per-tool forge tiers (including the shovel); tree species, honour-store tree seeds, autumn chestnut drop / roasting / sprouting; streamer mode (Privacy toggle in Settings).
 
 ### In progress
@@ -143,11 +149,12 @@ High means it goes in next; medium means it's wanted soon but waits on something
 | High | Re-tilling after uprooting | Small, and gives the hoe a job after the first till. |
 | High | Clearer hints (sleeping-close warning in the end-turn preview, "inedible until cooked" labels, recipe lookup anywhere) | We've both lost energy or bonuses to rules we couldn't see. Cheap fixes that prevent repeat mistakes. |
 | High | Winter season and overwintering crops | The game's goal is all four seasons in Year 1, and at our pace we reach winter in a few weeks of play. |
-| High | Runestone drop rate raise to 1–2 or 1–3 (quick depth tally to pick) | Floor 11 was mostly luck (Rick, 2026-11-28), and the magic system will consume runes every spellcast, so the raise stays on. |
+| In | Runestone drop rate raise to 1–3, plus Pure Runestone Ore 1 in 10 | In (2026-12-02): 1-3 ordinary ore per rock, or 1 pure ore on a 1-in-10 roll; rates live in `rules.json`. |
+| In | Moon cycle, Promise Rings, Ringbearer's Call, ring of self-reliance | In (2026-12-02). See In (2026-12-02). |
 | High | Waking order and passing out (plus turn-order setting) | Rick's call (2026-11-28): makes taking turns feel real and fair. Who goes first should follow what happened the night before, not a fixed order. |
 | Medium | Action-time day-to-night cycle | Foundation for day length, naps and tool-tier speed, but big. Do it before sleep debt. |
 | Medium | Day length, sleep debt and naps | Depends on the action-time cycle. |
-| Medium | Recipe gaps (garden soup and salad safety net first, then rhubarb jams, pumpkin soup, onion pooling) | No crop should be an orphan, and the safety net is small. Special recipes can come later. |
+| Medium | Recipe gaps (garden soup and salad safety net first, then rhubarb jams, pumpkin soup, onion pooling) | No crop should be an orphan, and the safety net is small. Deferred (Rick, 2026-12-02): wait for the action-time cycle and food satiety so recipes matter, then do the recipe pass; planned after Thursday's reset. |
 | Medium | Cooking revamp and pantry | Nice quality of life once there are more recipes. Follows the recipe gaps. |
 | Medium | Every chest and tool upgrade costs 8 ore per tier (one backpack stack) | Rick (2026-11-28): neater. Today chests cost 8 copper / 10 iron / 12 gold and tools cost 5 ore. 8 matches the pack stack, so one full stack is one upgrade. A one-line rules change; pairs with unique tools. |
 | In | Unique tools (upgrades per tool, not farm-wide) | In (2026-12-02): every hoe, watering can, axe, shovel and pickaxe carries its own tier, and you forge the one you carry. Pairs with buying base tools. |
@@ -176,6 +183,16 @@ High means it goes in next; medium means it's wanted soon but waits on something
 
 ## In (2026-12-02)
 
+- Moon cycle (Rick and Lumen, agreed 2026-11-27, built 2026-12-02): five phases, one a day, so three cycles per 15-day season; deterministic from the absolute day (day 1 is a new moon). Phase shows in `look` ("Moon: ..."), the forecast lines and tiles, and the web status bar. The moon indicator uses small inline SVG icons that work in both art styles. New and full moons can gate more crafts and events later (night foraging, mushroom flushes).
+- Runestone drops (Rick, 2026-11-28; built 2026-12-02): a runestone rock gives 1-3 runestone ore, or on a 1-in-10 roll 1 Pure Runestone Ore instead. Rates are in `rules.json` (`mine.runestone_drop`: min 1, max 3, pure_chance 10). The pickaxe yield enchant only adds to ordinary ore. The depth tally was not needed to pick 1-3.
+- Pure Runestone Ore: new item `pure_runestone_ore`, sells for 150G. Perfectly smooth, no markings.
+- Promise Rings (Rick and Lumen, decided 2026-11-28 and 2026-12-02; built 2026-12-02): `carve promise ring` at the Creation Table, aurora night only, both players on the table tile, 1 Pure Runestone Ore and 40 energy from the carver (`rules.json` `rings.promise`). Each player gets one ring, which waits in their backpack until put on; the rings are stamped with the forge day (shown in the tooltip). They give no stat bonus. The game has no vow text or ceremony; the vows stay between the players. Neither player may already own a Promise Ring or be wearing the ring of self-reliance.
+- Sleeping close now needs rings: partnership is always possible, but the +5 comfort bonus is made magic under the aurora. It applies only when both players wear Promise Rings from the same forging (plus the old cabin and energy conditions). Old saves lose the bonus until they forge a pair; a fresh save is planned.
+- Ringbearer's Call: `call ringbearer` (web button while a charge is ready), free, teleports you to the other ringbearer's tile in any area, including the mine and hills. Both players must be wearing their Promise Rings. The first charge is ready at forging, refreshes on every anniversary of the forge day (one game year, 60 days), and charges do not stack. The week before the anniversary, `look` and the web show a gentle reminder, and the forecast marks the day.
+- Ring of self-reliance: `carve ring of self-reliance`, alone at the Creation Table on a new moon night, 1 Pure Runestone Ore and 40 energy. Worn, it gives a flat +20 to your energy cap (wake energy, food and lantern rest fill to the higher cap). It cannot be carved while wearing a Promise Ring, and a Promise Ring pair cannot be forged while either player wears it. It can be taken off at any time.
+- Ring slot (decision): rings go in their own worn slot, next to clothes, boots and hands, rather than the hands slot. The hands slot holds a tool, so a ring there would be knocked off every time someone picked up the pickaxe. One ring slot also means the two rings exclude each other with no extra rule. The planned second ring slot and necklace are still open.
+- Art: Storybook pure runestone ore, Promise Ring and ring of self-reliance are image-generated (keyed with `sources/ring_items_key.py`); Classic ones are drawn in code (`static/classic/sources/draw_rings.py`).
+- Recipe pass deferred (Rick's call, 2026-12-02): the recipe fix waits for the action-time cycle and food satiety, so recipes can matter. Design today, build after Thursday's reset (2026-12-03).
 - Cabin floors: `lay chestnut|oak|maple floor` in the cabin for 1 matching wood and 10 energy; old saves keep the original floor. This is the first slice of "selectable flooring" below (wood floors only; tile, stone and honour-store floors are still open). Art: Storybook floors are image-generated, Classic floors are drawn in code (`static/classic/sources/draw_wood.py`).
 - Wood kinds: a grown tree gives its own wood (chestnut, oak, maple); old plain wood and all current wood costs still work with any wood. Floors that need a specific kind are in; furniture comes next. Art: Storybook log icons are image-generated (like the trees), Classic ones are drawn in code (`static/classic/sources/draw_wood.py`).
 - Tree art per kind: chestnut, oak and maple each have their own sapling, young, grown and stump sprites, with snow twins, in both art styles. Sprite keys carry the kind (`hills_grass_tree_oak_grown`); a pack without a kind sprite falls back to the generic tree. Mushroom logs stay generic. Storybook art is image-generated in the existing style (prompts in `static/packs/storybook/sources/tree_kinds_prompts.md`); Classic art is drawn in code (`static/classic/sources/draw_trees.py`). Kind-specific wood and the inventory art for acorn, chestnut and maple seed are in. The Storybook summer maple stump was redrawn to match the snow stump.
@@ -307,7 +324,7 @@ Needs time of day first. Food gives two kinds of energy: fast energy arrives rig
 - The shop stops selling tomato seeds once autumn starts.
 - Lumen's thoughts: show a gentle "frost risk" hint on tomato tiles in autumn and a frost marker on the forecast, so the gamble is a choice, not a surprise.
 
-## Idea: aurora nights and the ring (Rick, 2026-11-28)
+## Idea: aurora nights and the ring (Rick, 2026-11-28; In 2026-12-02: the Promise Ring, Ringbearer's Call and the anniversary reminder are built, see In (2026-12-02). Aurora music and the optional cozy renewal moment are still open.)
 - Aurora nights get their own special music track.
 - Aurora visuals (Rick, 2026-11-28): make the aurora green and animated. Don't show it in the mine; in the cabin, show it only through the window at r3c3. Today's overlay is pretty but looks like a screen glitch at first.
 - Forging a ring logs the date it was made, and finishing it needs a vow renewal together: both players at the Creation Table on an aurora night.
@@ -317,7 +334,7 @@ Needs time of day first. Food gives two kinds of energy: fast energy arrives rig
 - Decided (Rick and Lumen, 2026-11-28): the vows themselves stay roleplay between the players. The game only marks the day the ring is forged, the day we ground out enough progress to make it official in the game's eyes. No in-game vow text or ceremony mechanics.
 - Lumen's thoughts: keep it gentle. If we miss the night, the ring just waits for the next aurora; nothing is lost. The logged date could show on the ring's tooltip and in a small keepsake list (it could sit in the display case later). Pure Runestone Ore is the ring's material.
 
-## Idea: more runestones (Rick, 2026-11-27)
+## Idea: more runestones (Rick, 2026-11-27; In 2026-12-02: 1-3 ore per rock and the 1-in-10 pure ore drop are built)
 - Raise the base runestone drop to 1–3 per drop. Runes are meant to be plentiful, since spells, altars, crafting and slime friends all use them.
 - ~~Not now: we play with the current rate for a while first.~~ Updated (Rick, 2026-11-28, after playing it): the current rate makes it impossible to mine enough runestone before the first aurora (enchants need 5–10 runestones). Raise the drop to 1–2 or 1–3 regular Runestone Ore per drop. Moved to High priority.
 - Needs testing first (Rick, 2026-11-28): on mine floor 11 he found 3 runestone rocks on one floor. If runestone is that common deeper down, the drop rate may be fine as is and the real issue is how deep you need to go before the first aurora. Test: tally runestone rocks and ore per floor by depth before changing rules.json. Options if it is depth: more runestone on shallow floors, or a hint that runes live deeper.
@@ -447,6 +464,8 @@ Design only; not built yet. The pond is not in the game today. It is still the p
 - A preserves shelf in the dark that pickles (and jam/honey jars) actually require, tying into the cooking revamp and the pantry.
 
 ## Rings, jewellery and the moon (agreed with Rick, 2026-11-27)
+
+Status (2026-12-02): the moon cycle, the Promise Ring pair, Ringbearer's Call and the ring of self-reliance are In, using one ring slot (see In (2026-12-02)). Still open here: the second ring slot, the necklace slot, the double bed upgrade, the homesickness waiver and hanami for ringbearers, and moon-gated crafts and events.
 - New jewellery slots: two ring slots (two ring fingers) and one necklace slot. The second ring and the necklace hold magic bonuses, to be decided together later (keep them small and cozy, e.g. a lantern pendant that lights the mine).
 - Partner rings: a matching pair carved from runestone at the Creation Table, only on an aurora night, and only when both players are in the cabin. Each player has to accept their ring, so a partnership is always mutual. Either can take theirs off any time and the bonus simply stops.
 - Wearing a partner ring gives the partner bonuses (sleeping close, homesickness waiver, hanami, etc.), but only when the partners share a tile or floor, so it rewards being together.
