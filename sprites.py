@@ -15,8 +15,10 @@ TREE_KIND_STAGES = ("sapling", "young", "grown", "stump")
 CLASSIC_TREES = Path(__file__).resolve().parent / "static" / "classic" / "trees"
 CLASSIC_WOOD = Path(__file__).resolve().parent / "static" / "classic" / "wood"
 CLASSIC_SEEDS = Path(__file__).resolve().parent / "static" / "classic" / "seeds"
+CLASSIC_RINGS = Path(__file__).resolve().parent / "static" / "classic" / "rings"
 WOOD_KINDS = TREE_KINDS
 TREE_SEED_ITEMS = ("chestnut", "acorn", "maple_seed")
+RING_ITEMS = ("pure_runestone_ore", "promise_ring", "ring_of_self_reliance")
 
 
 VINE_STAGES = frozenset({"seed", "sprouting", "seedling"})
@@ -1502,6 +1504,11 @@ def _classic_seed_png(name: str) -> str | None:
     return _classic_item_png(CLASSIC_SEEDS, name)
 
 
+def _classic_ring_png(name: str) -> str | None:
+    """A classic pure-runestone or ring PNG as a base64 data URI."""
+    return _classic_item_png(CLASSIC_RINGS, name)
+
+
 def _harvestable_chestnut(info: dict | None) -> bool:
     """True when this tile is a grown chestnut with a dropped chestnut under it."""
     info = info or {}
@@ -2165,6 +2172,13 @@ def svg_for_item(item: str) -> str:
         return drawn(fill)
     if item.endswith("_wood") and item[: -len("_wood")] in WOOD_KINDS:
         uri = _classic_wood_png(item)
+        if uri:
+            return _item_tile(
+                item, "#e6d6b0",
+                f'<image href="{uri}" x="4" y="6" width="72" height="72"/>',
+            )
+    if item in RING_ITEMS:
+        uri = _classic_ring_png(item)
         if uri:
             return _item_tile(
                 item, "#e6d6b0",
