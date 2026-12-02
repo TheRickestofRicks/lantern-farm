@@ -4,7 +4,10 @@ The backpack stays four general slots. Each player also has clothes, boots,
 and hands. Leather boots are equipped on migrate so walking still costs 5.
 Hiking boots (honour store, 50G) cost 4 per step in the hills and the mine.
 A Nimble enchant (Creation Table, aurora night, overall level 10 out of 50) subtracts
-1 from a paid step; cabin walking stays free.
+1 from a paid step; cabin walking stays free. A Travel enchant (overall level 20)
+keeps that energy discount and makes walking take no time (0 minutes a tile),
+while steps still cost energy. Travel replaces Nimble. Worn boots with Travel
+are shown as Travel Boots.
 """
 
 from __future__ import annotations
@@ -85,6 +88,7 @@ RINGS = {
 }
 
 ENCHANT_NIMBLE = "nimble"
+ENCHANT_TRAVEL = "travel"
 
 
 def is_ring(item: str | None) -> bool:
@@ -363,9 +367,53 @@ def move_step_cost(
             hiking_areas = {str(a).strip().lower() for a in extra}
     if gear_item(state, player, SLOT_BOOTS) == HIKING_BOOTS and area in hiking_areas:
         cost = hiking_cost
-    if boots_enchant(state, player) == ENCHANT_NIMBLE:
-        cost = max(0, cost - 1)
+    cost = max(0, cost - boots_move_discount(state, player, rules))
     return cost
+
+
+def _creation_enchant_block(kind: str | None, rules: dict | None) -> dict:
+    """Read one creation.enchants entry from rules without importing creation."""
+    if not kind:
+        return {}
+    if not isinstance(rules, dict):
+        try:
+            from engine import load_rules
+            rules = load_rules()
+        except Exception:
+            return {}
+    block = (rules.get("creation") or {}).get("enchants") or {}
+    info = block.get(kind) if isinstance(block, dict) else None
+    return info if isinstance(info, dict) else {}
+
+
+def boots_move_discount(state: dict | None, player: str | None, rules: dict | None = None) -> int:
+    """Energy subtracted from a paid step by the worn boots enchant (Nimble, Travel)."""
+    kind = boots_enchant(state, player)
+    info = _creation_enchant_block(kind, rules)
+    try:
+        return max(0, int(info.get("move_discount") or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def boots_move_minutes_factor(state: dict | None, player: str | None, rules: dict | None = None) -> float:
+    """Minutes multiplier for walking from the worn boots enchant. Default 1.0; Travel is 0."""
+    kind = boots_enchant(state, player)
+    info = _creation_enchant_block(kind, rules)
+    if "move_minutes_factor" not in info:
+        return 1.0
+    try:
+        return max(0.0, float(info.get("move_minutes_factor")))
+    except (TypeError, ValueError):
+        return 1.0
+
+
+def boots_enchant_worn_name(state: dict | None, player: str | None, rules: dict | None = None) -> str | None:
+    """Display name for worn enchanted boots, e.g. Travel Boots, or None."""
+    kind = boots_enchant(state, player)
+    info = _creation_enchant_block(kind, rules)
+    name = str(info.get("worn_name") or "").strip()
+    return name or None
 
 
 def _pack_index(raw) -> tuple[int | None, str | None]:

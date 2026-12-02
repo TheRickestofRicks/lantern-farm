@@ -16,8 +16,10 @@ RUNESTONE_ORE = "runestone_ore"
 ENCHANT_IMPROVED = "improved_yield"
 ENCHANT_SUPERIOR = "superior_yield"
 ENCHANT_NIMBLE = "nimble"
+ENCHANT_TRAVEL = "travel"
 
 PICKAXE_ENCHANTS = (ENCHANT_IMPROVED, ENCHANT_SUPERIOR)
+BOOTS_ENCHANTS = (ENCHANT_NIMBLE, ENCHANT_TRAVEL)
 
 
 def _rules(rules: dict | None = None) -> dict:
@@ -202,6 +204,9 @@ def normalize_enchant(raw: str | None) -> str | None:
         "superior_yield": ENCHANT_SUPERIOR,
         "superior": ENCHANT_SUPERIOR,
         "nimble": ENCHANT_NIMBLE,
+        "travel": ENCHANT_TRAVEL,
+        "travel boots": ENCHANT_TRAVEL,
+        "boots travel": ENCHANT_TRAVEL,
     }
     return aliases.get(text) or aliases.get(text.replace(" ", "_"))
 
@@ -443,44 +448,59 @@ def enchant_boots(
     player: str,
     rules: dict | None = None,
     crops=None,
+    kind: str | None = None,
 ) -> tuple[bool, str]:
-    """Apply Nimble to the boots the player is wearing."""
+    """Apply Nimble or Travel to the boots the player is wearing."""
     del crops
     from engine import log_append, display_name
     from inventory import item_label, stack_enchant, sync_inventory_view
-    from gear import gear_of, SLOT_BOOTS, ENCHANT_NIMBLE as NIMBLE
+    from gear import gear_of, SLOT_BOOTS, set_gear
     from xp import overall_level, overall_cap
 
     rules = _rules(rules)
+    kind = normalize_enchant(kind) or ENCHANT_NIMBLE
+    if kind not in BOOTS_ENCHANTS:
+        return False, "Enchant the boots with Nimble or Travel."
     blocked = _check_table(state, player, rules)
     if blocked:
         return False, blocked
-    info = enchant_info(ENCHANT_NIMBLE, rules) or {}
-    need_level = int(info.get("overall_level") or 10)
+    info = enchant_info(kind, rules) or {}
+    name = str(info.get("name") or kind.replace("_", " ")).strip() or kind
+    need_level = int(info.get("overall_level") or 0)
     have = overall_level(state, player, rules)
     cap = overall_cap(rules)
     if have < need_level:
         return False, (
-            f"Nimble needs overall level {need_level} out of {cap} (you are overall level {have} out of {cap})."
+            f"{name} needs overall level {need_level} out of {cap} "
+            f"(you are overall level {have} out of {cap})."
         )
     boots = gear_of(state, player, SLOT_BOOTS)
     if not boots:
         return False, "Put on a pair of boots first, then enchant them at the table."
-    if stack_enchant(boots) == NIMBLE:
-        return False, "These boots already have Nimble."
+    current = stack_enchant(boots)
+    if current == kind:
+        return False, f"These boots already have {name}."
+    if kind == ENCHANT_NIMBLE and current == ENCHANT_TRAVEL:
+        return False, "These boots already have Travel, which is stronger."
     need = int(info.get("runestones") or 0)
     err = _pay_runestones(state, player, need, rules)
     if err:
         return False, err
-    boots["enchant"] = NIMBLE
-    from gear import set_gear
-
+    boots["enchant"] = kind
     set_gear(state, player, SLOT_BOOTS, boots)
     sync_inventory_view(state, rules)
-    label = item_label(boots.get("item"), state=state)
+    worn = str(info.get("worn_name") or "").strip()
+    label = worn or item_label(boots.get("item"), state=state)
+    if kind == ENCHANT_TRAVEL:
+        effect = (
+            "Paid steps still cost 1 less energy; walking takes no time, "
+            "but still costs energy. Cabin walking stays free."
+        )
+    else:
+        effect = "Paid steps cost 1 less energy; walking inside the cabin stays free."
     msg = (
-        f"{display_name(player)} works Nimble into the {label} at the Creation Table. "
-        "Paid steps cost 1 less energy; walking inside the cabin stays free."
+        f"{display_name(player)} works {name} into the {label} at the Creation Table. "
+        f"{effect}"
     )
     log_append(state, msg, player)
     return True, msg
@@ -498,22 +518,52 @@ def enchant(
     if not text:
         return False, (
             "Usage: enchant pickaxe improved yield, enchant pickaxe superior yield, "
-            "or enchant boots nimble."
+            "enchant boots nimble, or enchant boots travel."
         )
     kind = normalize_enchant(text)
     if kind is None:
-        # "pickaxe improved yield" / "boots nimble"
+        # "pickaxe improved yield" / "boots nimble" / "boots travel"
         for prefix in ("pickaxe ", "the pickaxe ", "axe ", "boots ", "the boots "):
             if text.startswith(prefix):
                 kind = normalize_enchant(text[len(prefix):])
                 break
     if kind in PICKAXE_ENCHANTS:
         return enchant_pickaxe(state, player, kind, rules, crops)
-    if kind == ENCHANT_NIMBLE or text in {"boots", "boots nimble", "nimble boots"}:
-        return enchant_boots(state, player, rules, crops)
+    if kind in BOOTS_ENCHANTS or text in {
+        "boots", "boots nimble", "nimble boots", "boots travel", "travel boots",
+    }:
+        if kind not in BOOTS_ENCHANTS:
+            kind = ENCHANT_TRAVEL if "travel" in text else ENCHANT_NIMBLE
+        return enchant_boots(state, player, rules, crops, kind=kind)
     return False, (
         "Usage: enchant pickaxe improved yield, enchant pickaxe superior yield, "
-        "or enchant boots nimble."
+        "enchant boots nimble, or enchant boots travel."
+    )
+
+
+def table_site_help(state: dict | None, rules: dict | None = None) -> str:
+    """Context-aware help for the cabin table tile and the table window.
+
+    Before anything is built, this explains how to build a Crafting Table
+    (5 wood). After the Crafting Table is built, it only mentions the
+    upgrade (2 runestone ore). Once it is the Creation Table, build and
+    upgrade text is omitted.
+    """
+    del rules
+    if table_is_upgraded(state):
+        return (
+            "Craft runestones any day at the Creation Table. Enchants only work "
+            "on an aurora night, with the pickaxe in your hands or backpack and "
+            "boots on your feet."
+        )
+    if table_is_built(state):
+        return (
+            "The Crafting Table. Upgrade it with 2 runestone ore to make the "
+            "Creation Table."
+        )
+    return (
+        "A clear space in the middle of the cabin. Build a Crafting Table here "
+        "for 5 wood."
     )
 
 
@@ -578,15 +628,22 @@ def legal_table_actions(state: dict, player: str, rules: dict | None = None) -> 
         else:
             out.append("enchant pickaxe superior yield")
     boots = gear_of(state, player, SLOT_BOOTS)
-    info = enchant_info(ENCHANT_NIMBLE, rules) or {}
-    if (
-        boots
-        and stack_enchant(boots) != ENCHANT_NIMBLE
-        and overall_level(state, player, rules) >= int(info.get("overall_level") or 10)
-        and pack_has(state, player, RUNESTONE, int(info.get("runestones") or 0), rules)
-        and energy >= int(info.get("energy") or 0)
-    ):
-        out.append("enchant boots nimble")
+    current_boots = stack_enchant(boots) if boots else None
+    for kind in BOOTS_ENCHANTS:
+        info = enchant_info(kind, rules) or {}
+        if not boots:
+            continue
+        if current_boots == kind:
+            continue
+        if kind == ENCHANT_NIMBLE and current_boots == ENCHANT_TRAVEL:
+            continue
+        if overall_level(state, player, rules) < int(info.get("overall_level") or 0):
+            continue
+        if not pack_has(state, player, RUNESTONE, int(info.get("runestones") or 0), rules):
+            continue
+        if energy < int(info.get("energy") or 0):
+            continue
+        out.append(f"enchant boots {kind.replace('_', ' ')}")
     return out
 
 
@@ -605,23 +662,43 @@ def table_view(state: dict, player: str | None, rules: dict | None = None) -> di
         return minutes_for_action(state, player, verb, energy, rules)
 
     rec["minutes"] = _mins("craft", int(rec.get("energy") or 0))
+    from engine import energy_cost
+
+    build_energy = energy_cost("build_table", rules)
+    upgrade_energy = energy_cost("upgrade_table", rules)
     enchants = {}
-    for kind in (ENCHANT_IMPROVED, ENCHANT_SUPERIOR, ENCHANT_NIMBLE):
+    configured = creation_rules(rules).get("enchants") or {}
+    kinds = []
+    for kind in (ENCHANT_IMPROVED, ENCHANT_SUPERIOR, ENCHANT_NIMBLE, ENCHANT_TRAVEL):
+        if kind not in kinds:
+            kinds.append(kind)
+    if isinstance(configured, dict):
+        for kind in configured:
+            if kind not in kinds:
+                kinds.append(kind)
+    for kind in kinds:
         info = enchant_info(kind, rules) or {}
         energy = int(info.get("energy") or 0)
         enchants[kind] = {
             "id": kind,
             "name": info.get("name") or kind,
+            "worn_name": info.get("worn_name") or "",
             "runestones": int(info.get("runestones") or 0),
             "energy": energy,
             "minutes": _mins("enchant", energy),
             "skill": info.get("skill"),
             "skill_level": info.get("skill_level"),
             "overall_level": info.get("overall_level"),
+            "target": info.get("target"),
         }
     promise = promise_energy(rules)
     reliance = self_reliance_energy(rules)
     return {
+        "help": table_site_help(state, rules),
+        "build_energy": build_energy,
+        "build_minutes": _mins("build", build_energy),
+        "upgrade_energy": upgrade_energy,
+        "upgrade_minutes": _mins("upgrade", upgrade_energy),
         "built": table_is_built(state),
         "upgraded": table_is_upgraded(state),
         "stage": table_stage(state),

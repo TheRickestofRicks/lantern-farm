@@ -237,7 +237,7 @@ def step_energy_for(
 ) -> int:
     """Energy for one step in this area, including hiking boots and Nimble.
 
-    Walking inside the cabin is always free. Nimble does not change that.
+    Walking inside the cabin is always free. Nimble and Travel do not change that.
     """
     from hills import AREA_CABIN, normalize_area
     from gear import move_step_cost
@@ -6907,8 +6907,7 @@ def action_cost_phrase(
     if n <= 0:
         return "free"
     minutes = minutes_for_action(state, player, verb, n, rules, area)
-    if minutes <= 0:
-        return _energy_word(n)
+    # Always show minutes, including 0 min (Travel boots make walking take no time).
     return f"{_energy_word(n)}, {minutes} min"
 
 
@@ -7309,7 +7308,7 @@ def action_descriptor(
         cost = call_energy(rules)
         return "free, once a year, to your partner's side" if not cost else f"{cost_word(cost)}, once a year"
     if verb == "enchant":
-        from creation import normalize_enchant, enchant_info, enchant_energy, ENCHANT_NIMBLE, PICKAXE_ENCHANTS
+        from creation import normalize_enchant, enchant_info, enchant_energy, ENCHANT_NIMBLE, ENCHANT_TRAVEL, PICKAXE_ENCHANTS
         text = " ".join(args).lower()
         kind = normalize_enchant(text)
         if kind is None:
@@ -7317,6 +7316,8 @@ def action_descriptor(
                 if text.startswith(prefix):
                     kind = normalize_enchant(text[len(prefix):])
                     break
+        if kind is None and ("travel" in text):
+            kind = ENCHANT_TRAVEL
         if kind is None and ("nimble" in text or text.strip() in {"boots"}):
             kind = ENCHANT_NIMBLE
         info = enchant_info(kind, rules) or {}
@@ -7380,6 +7381,26 @@ def action_descriptor(
             f"{cost_word(energy_cost('forge', rules))}, becomes {nxt}, "
             f"{tool_tier_energy(nxt, rules)} energy to use"
         )
+    if verb == "enter" and args and args[0].lower() == "mine":
+        return cost_word(energy_cost("enter_mine", rules))
+    if verb == "leave" and args and args[0].lower() == "mine":
+        return cost_word(energy_cost("climb_up", rules))
+    if verb == "climb":
+        which = (args[0].lower() if args else "down")
+        key = "climb_up" if which == "up" else "climb_down"
+        return cost_word(energy_cost(key, rules))
+    if verb == "strike":
+        return cost_word(energy_cost("strike", rules))
+    if verb == "rest":
+        from mine import rest_energy_amount
+        return f"+{rest_energy_amount(rules)} energy"
+    if verb == "upgrade" and args and args[0].lower() == "chest":
+        from chest import upgrade_cost
+        from inventory import item_name as inv_item_name
+        parts = " and ".join(
+            inv_item_name(k, v, crops, rules, state=state) for k, v in upgrade_cost(state, rules).items()
+        ) or "materials"
+        return f"{parts}, {cost_word(energy_cost('upgrade_chest', rules))}"
     if verb == "end" and args and args[0].lower() == "turn":
         faint = pass_out_energy(rules)
         if actor and is_player_in_cabin(state, actor):
@@ -7654,7 +7675,7 @@ def _do_action_core(
                 player_slot(state, actor)["energy"] = energy - cost
             return ok, msg
     if verb == "enchant":
-        from creation import enchant as do_enchant, normalize_enchant, enchant_energy, ENCHANT_NIMBLE
+        from creation import enchant as do_enchant, normalize_enchant, enchant_energy, ENCHANT_NIMBLE, ENCHANT_TRAVEL
         text = " ".join(args).lower()
         kind = normalize_enchant(text)
         if kind is None:
@@ -7662,6 +7683,8 @@ def _do_action_core(
                 if text.startswith(prefix):
                     kind = normalize_enchant(text[len(prefix):])
                     break
+        if kind is None and ("travel" in text):
+            kind = ENCHANT_TRAVEL
         if kind is None and ("nimble" in text or text.strip() in {"boots"}):
             kind = ENCHANT_NIMBLE
         cost = enchant_energy(kind, rules) if kind else 0

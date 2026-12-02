@@ -6895,7 +6895,7 @@ class ShopChestWebUi(unittest.TestCase):
         self.assertIn("chest", (data.get("chestTitle") or data.get("openChestLabel") or "").lower())
         self.assertIn('id="chest-modal"', html)
         self.assertIn('id="open-chest"', html)
-        self.assertIn("Build chest (5 wood)", html)
+        self.assertIn("Build chest (5 wood,", html)
 
     def test_chest_button_is_only_visible_on_the_chest_tile(self):
         import web
@@ -12227,7 +12227,7 @@ class Round2SnowPickaxeHomesickAndCombat(unittest.TestCase):
         self.assertIn("Taking a break from farming", html)
         self.assertIn("syncAutopassOptionsEnabled", html)
         self.assertIn("chest-modal", html)
-        self.assertIn("Build chest (5 wood)", html)
+        self.assertIn("Build chest (5 wood,", html)
         self.assertIn("display: none !important", html)
         self.assertIn("Maximum turns autopassed", html)
         self.assertIn("Time until autopass", html)
@@ -16614,3 +16614,360 @@ class EventLogAndExport(unittest.TestCase):
         self.assertIn("event log", notes)
         self.assertIn("log export", notes)
         self.assertIn("Game log", notes)
+
+
+class TravelEnchantAndCostLabels20261202(unittest.TestCase):
+    """Travel boots, legal-action cost labels, and the three table-tile states."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = no_weed_rules()
+        self.state = fresh_state(self.crops, rules=self.rules)
+        self.state["current_player"] = P1
+        self.state["players"][P1]["energy"] = 200
+        inside(self.state, P1, "table")
+
+    def _grant_overall(self, level: int) -> None:
+        from xp import grant_xp, SKILLS, overall_level
+        # Five skills start at 1. Push mining (and woodcutting if needed) to reach `level`.
+        grant_xp(self.state, P1, "mining", 2000, self.rules)
+        if overall_level(self.state, P1, self.rules) < level:
+            grant_xp(self.state, P1, "woodcutting", 2000, self.rules)
+        if overall_level(self.state, P1, self.rules) < level:
+            grant_xp(self.state, P1, "farming", 2000, self.rules)
+        self.assertGreaterEqual(overall_level(self.state, P1, self.rules), level)
+
+    def _creation_table_ready(self) -> None:
+        from creation import install_creation_table, table_is_upgraded
+        install_creation_table(self.state)
+        self.assertTrue(table_is_upgraded(self.state))
+        self.state["weather"] = "aurora"
+
+    def test_enchant_and_carve_labels_show_costs(self):
+        from inventory import add_to_pack, TOOL_PICKAXE
+        from creation import install_creation_table
+        from engine import format_legal_action, strip_action_descriptor
+
+        install_creation_table(self.state)
+        self.state["weather"] = "aurora"
+        add_to_pack(self.state, P1, TOOL_PICKAXE, 1)
+        add_to_pack(self.state, P1, "runestone", 15, self.rules)
+        add_to_pack(self.state, P1, "pure_runestone_ore", 1, self.rules)
+        self._grant_overall(20)
+        self.state["players"][P1]["energy"] = 200
+        # Partner also at the table so a Promise Ring can be carved.
+        inside(self.state, P2, "table")
+
+        improved = format_legal_action(
+            "enchant pickaxe improved yield", self.state, self.crops, P1, self.rules
+        )
+        self.assertTrue(improved.lower().startswith("enchant pickaxe improved yield"))
+        self.assertIn("5 runestone", improved.lower())
+        self.assertIn("50 energy", improved)
+        self.assertRegex(improved, r"\d+ min")
+        self.assertNotEqual(improved, "enchant pickaxe improved yield")
+
+        superior = format_legal_action(
+            "enchant pickaxe superior yield", self.state, self.crops, P1, self.rules
+        )
+        self.assertIn("10 runestone", superior.lower())
+        self.assertIn("100 energy", superior)
+        self.assertRegex(superior, r"\d+ min")
+
+        nimble = format_legal_action(
+            "enchant boots nimble", self.state, self.crops, P1, self.rules
+        )
+        self.assertIn("10 runestone", nimble.lower())
+        self.assertIn("100 energy", nimble)
+        self.assertRegex(nimble, r"\d+ min")
+
+        travel = format_legal_action(
+            "enchant boots travel", self.state, self.crops, P1, self.rules
+        )
+        self.assertIn("15 runestone", travel.lower())
+        self.assertIn("150 energy", travel)
+        self.assertRegex(travel, r"\d+ min")
+
+        carve = format_legal_action(
+            "carve promise ring", self.state, self.crops, P1, self.rules
+        )
+        self.assertIn("pure runestone ore", carve.lower())
+        self.assertIn("40 energy", carve)
+        self.assertRegex(carve, r"\d+ min")
+
+        runestone = format_legal_action(
+            "craft runestone", self.state, self.crops, P1, self.rules
+        )
+        self.assertIn("runestone ore", runestone.lower())
+        self.assertIn("5 energy", runestone)
+        self.assertRegex(runestone, r"\d+ min")
+
+        build = format_legal_action(
+            "build table", self.state, self.crops, P1, self.rules
+        )
+        # The table is already built; the descriptor should still name the cost.
+        self.assertIn("wood", build.lower())
+        self.assertIn("25 energy", build)
+        self.assertRegex(build, r"\d+ min")
+        del strip_action_descriptor
+
+    def test_travel_replaces_nimble_and_makes_walking_free_in_time(self):
+        from inventory import add_to_pack
+        from gear import (
+            gear_of, SLOT_BOOTS, boots_enchant_worn_name, boots_move_minutes_factor,
+            move_step_cost,
+        )
+        from hills import set_player_place, AREA_FARM, AREA_CABIN
+        from engine import format_legal_action, step_energy_for
+        from creation import install_creation_table
+        import daytime
+
+        install_creation_table(self.state)
+        self.state["weather"] = "aurora"
+        add_to_pack(self.state, P1, "runestone", 25, self.rules)
+        self._grant_overall(20)
+        self.state["players"][P1]["energy"] = 200
+
+        legal = legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertIn("enchant boots travel", legal)
+        self.assertIn("enchant boots nimble", legal)
+
+        # Too early: overall 20 is required, already granted. Try energy first.
+        self.state["players"][P1]["energy"] = 100
+        ok, msg = do_action(self.state, self.crops, "enchant boots travel", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("150", msg)
+
+        self.state["players"][P1]["energy"] = 200
+        ok, msg = do_action(self.state, self.crops, "enchant boots travel", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        # 150 energy at 2 minutes each is 300 minutes, past the 24-hour awake
+        # window, so the work can also pass the carver out. The enchant still lands.
+        self.assertEqual(gear_of(self.state, P1, SLOT_BOOTS).get("enchant"), "travel")
+        self.assertEqual(boots_enchant_worn_name(self.state, P1, self.rules), "Travel Boots")
+        self.assertIn("Travel Boots", msg)
+        self.state["current_player"] = P1
+        self.state["players"][P1]["ended_turn"] = False
+        self.state["players"][P1]["energy"] = 200
+        self.assertEqual(boots_move_minutes_factor(self.state, P1, self.rules), 0.0)
+        self.assertEqual(step_energy_for(self.state, P1, AREA_FARM, self.rules), 4)
+        self.assertEqual(step_energy_for(self.state, P1, AREA_CABIN, self.rules), 0)
+        self.assertEqual(move_step_cost(self.state, P1, AREA_FARM, self.rules), 4)
+
+        legal = legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertNotIn("enchant boots nimble", legal)
+        self.assertNotIn("enchant boots travel", legal)
+        ok, msg = do_action(self.state, self.crops, "enchant boots nimble", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("Travel", msg)
+
+        # Walking still costs energy, but 0 minutes, and the clock stays put.
+        set_player_place(self.state, P1, AREA_FARM, 2, 2)
+        self.state["players"][P1]["minute"] = 120
+        self.state["players"][P1]["energy"] = 40
+        label = format_legal_action("move down", self.state, self.crops, P1, self.rules)
+        self.assertIn("0 min", label)
+        self.assertIn("energy", label.lower())
+        before_energy = int(self.state["players"][P1]["energy"])
+        before_clock = int(self.state["players"][P1]["minute"])
+        ok, msg = do_action(self.state, self.crops, "move down", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(int(self.state["players"][P1]["energy"]), before_energy - 4)
+        self.assertEqual(int(self.state["players"][P1]["minute"]), before_clock)
+        spent = 4
+        self.assertEqual(
+            daytime.action_minutes(self.state, P1, "move", spent, 120, AREA_FARM, self.rules),
+            0,
+        )
+        # Night does not turn a 0-minute walk into a doubled walk.
+        self.assertEqual(
+            daytime.action_minutes(self.state, P1, "move", spent, 200, AREA_FARM, self.rules),
+            0,
+        )
+
+    def test_nimble_walking_still_takes_minutes(self):
+        from inventory import add_to_pack
+        from gear import gear_of, SLOT_BOOTS, set_gear
+        from hills import set_player_place, AREA_FARM
+        from engine import format_legal_action
+        import daytime
+
+        boots = gear_of(self.state, P1, SLOT_BOOTS)
+        boots["enchant"] = "nimble"
+        set_gear(self.state, P1, SLOT_BOOTS, boots)
+        set_player_place(self.state, P1, AREA_FARM, 2, 2)
+        self.state["players"][P1]["minute"] = 120
+        label = format_legal_action("move down", self.state, self.crops, P1, self.rules)
+        self.assertNotIn("0 min", label)
+        self.assertRegex(label, r"[1-9]\d* min")
+        # Nimble cuts energy, not time; a 4-energy step is still computed as 5 minutes
+        # from the default walk rate (tiles * default step * rate).
+        minutes = daytime.action_minutes(self.state, P1, "move", 4, 120, AREA_FARM, self.rules)
+        self.assertGreater(minutes, 0)
+
+    def test_table_tile_help_has_three_states(self):
+        from cabin import describe_cabin_tile
+        from creation import (
+            table_site_help, install_crafting_table, install_creation_table,
+        )
+        import web
+
+        empty = describe_cabin_tile(self.state, 2, 2)
+        help_empty = table_site_help(self.state, self.rules)
+        for text in (empty, help_empty):
+            self.assertIn("5 wood", text.lower())
+            self.assertNotIn("2 runestone ore", text.lower())
+            self.assertNotIn("upgrade", text.lower())
+
+        install_crafting_table(self.state)
+        crafting = describe_cabin_tile(self.state, 2, 2)
+        help_crafting = table_site_help(self.state, self.rules)
+        for text in (crafting, help_crafting):
+            self.assertIn("2 runestone ore", text.lower())
+            self.assertIn("upgrade", text.lower())
+            self.assertNotIn("5 wood", text.lower())
+            self.assertIn("Crafting Table", text)
+
+        install_creation_table(self.state)
+        creation = describe_cabin_tile(self.state, 2, 2)
+        help_creation = table_site_help(self.state, self.rules)
+        for text in (creation, help_creation):
+            self.assertIn("Creation Table", text)
+            self.assertNotIn("5 wood", text.lower())
+            self.assertNotIn("2 runestone ore", text.lower())
+            self.assertNotIn("upgrade", text.lower())
+
+        page = web.PAGE
+        self.assertIn('id="table-help"', page)
+        self.assertNotIn(
+            "A Crafting Table is built here for 5 wood, then upgraded to the Creation Table",
+            page,
+        )
+        self.assertIn("Travel Boots", page)
+        self.assertIn('minutes == null || minutes === ""', page)
+        notes = __import__("describe").describe_state(self.state, self.crops, viewer=P1)
+        notes = notes[notes.rfind("Notes:"):]
+        self.assertIn("Travel", notes)
+        self.assertIn("0 min", notes)
+        self.assertIn("5 wood", notes)
+        self.assertIn("2 runestone ore", notes)
+
+    def test_legal_action_labels_state_costs_in_representative_states(self):
+        from engine import described_legal_actions, strip_action_descriptor
+        from inventory import add_to_pack, TOOL_HOE, TOOL_CAN, TOOL_AXE, TOOL_PICKAXE, TOOL_SHOVEL
+        from hills import set_player_place, AREA_FARM, AREA_HILLS
+        from creation import install_creation_table
+
+        cost_verbs = {
+            "move", "go", "walk", "till", "water", "plant", "pluck", "unearth",
+            "fertilize", "chop", "forage", "mine", "break", "climb", "strike",
+            "forge", "fuel", "load", "build", "upgrade", "craft", "enchant",
+            "carve", "lay", "sell", "buy", "enter", "carry",
+        }
+        free_ok = {
+            "end", "pass", "take", "drop", "pick", "pickup", "leave", "eat",
+            "drink", "harvest", "rest", "equip", "unequip",
+        }
+
+        def assert_costs(labels, where):
+            for label in labels:
+                cmd = strip_action_descriptor(label)
+                parts = cmd.split()
+                if not parts:
+                    continue
+                verb = parts[0].lower()
+                # Entering or leaving the cabin is free; entering the mine is not.
+                if verb == "enter" and "cabin" in cmd.lower():
+                    self.assertIn("free", label.lower(), f"{where}: {label}")
+                    continue
+                if verb == "leave" and "cabin" in cmd.lower():
+                    self.assertIn("free", label.lower(), f"{where}: {label}")
+                    continue
+                if verb in free_ok:
+                    if verb in {"eat", "rest"}:
+                        self.assertIn("energy", label.lower(), f"{where}: {label}")
+                    continue
+                if verb not in cost_verbs:
+                    continue
+                low = label.lower()
+                has = any(
+                    tok in low
+                    for tok in (
+                        "energy", " min", "wood", "ore", "runestone",
+                        "level", "free",
+                    )
+                ) or bool(__import__("re").search(r"\d+\s*g\b", low))
+                self.assertTrue(has, f"missing cost in {where}: {label}")
+                self.assertIn("(", label, f"cost should be parenthesized in {where}: {label}")
+
+        # 1. Empty table site: build table.
+        add_to_pack(self.state, P1, "wood", 20, self.rules)
+        labels = described_legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertTrue(any("build table" in strip_action_descriptor(x) for x in labels))
+        assert_costs(labels, "empty table")
+
+        # 2. Crafting Table: upgrade only.
+        from creation import install_crafting_table
+        install_crafting_table(self.state)
+        add_to_pack(self.state, P1, "runestone_ore", 2, self.rules)
+        labels = described_legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertTrue(any(strip_action_descriptor(x) == "upgrade table" for x in labels))
+        assert_costs(labels, "crafting table")
+
+        # 3. Creation Table on an aurora night, with enchants and carving ready.
+        # The pack is only four slots; drop leftover build materials first.
+        from inventory import take_available
+        take_available(self.state, "wood", 20, P1, pack_only=True, rules=self.rules)
+        take_available(self.state, "runestone_ore", 8, P1, pack_only=True, rules=self.rules)
+        install_creation_table(self.state)
+        self.state["weather"] = "aurora"
+        inside(self.state, P1, "table")
+        add_to_pack(self.state, P1, TOOL_PICKAXE, 1)
+        add_to_pack(self.state, P1, "runestone", 15, self.rules)
+        add_to_pack(self.state, P1, "pure_runestone_ore", 1, self.rules)
+        self._grant_overall(20)
+        self.state["players"][P1]["energy"] = 200
+        self.state["current_player"] = P1
+        inside(self.state, P2, "table")
+        labels = described_legal_actions(self.state, self.crops, P1, self.rules)
+        cmds = [strip_action_descriptor(x) for x in labels]
+        self.assertIn("enchant pickaxe improved yield", cmds)
+        self.assertIn("enchant boots travel", cmds)
+        assert_costs(labels, "creation table aurora")
+
+        # 4. Farm walking with Travel Boots: 0 min must be visible.
+        from gear import gear_of, SLOT_BOOTS, set_gear
+        boots = gear_of(self.state, P1, SLOT_BOOTS)
+        boots["enchant"] = "travel"
+        set_gear(self.state, P1, SLOT_BOOTS, boots)
+        set_player_place(self.state, P1, AREA_FARM, 2, 2)
+        add_to_pack(self.state, P1, TOOL_HOE, 1)
+        add_to_pack(self.state, P1, TOOL_CAN, 1)
+        add_to_pack(self.state, P1, TOOL_SHOVEL, 1)
+        labels = described_legal_actions(self.state, self.crops, P1, self.rules)
+        move_labels = [x for x in labels if strip_action_descriptor(x).startswith("move ")]
+        self.assertTrue(move_labels)
+        self.assertTrue(any("0 min" in x for x in move_labels), move_labels[:3])
+        assert_costs(labels, "farm with travel boots")
+
+        # 5. Chest site and kitchen / bed costs, from the starting cabin.
+        inside(self.state, P1, "chest")
+        labels = described_legal_actions(self.state, self.crops, P1, self.rules)
+        assert_costs(labels, "chest site")
+        inside(self.state, P1, "kitchen")
+        stoke_stove(self.state)
+        labels = described_legal_actions(self.state, self.crops, P1, self.rules)
+        assert_costs(labels, "kitchen")
+        inside(self.state, P1, "bed")
+        labels = described_legal_actions(self.state, self.crops, P1, self.rules)
+        assert_costs(labels, "bed")
+
+        # 6. Town forge and shop, if reachable from helpers.
+        at_town(self.state, P1, "forge")
+        add_to_pack(self.state, P1, "copper_ore", 8, self.rules)
+        labels = described_legal_actions(self.state, self.crops, P1, self.rules)
+        assert_costs(labels, "town forge")
+        at_town(self.state, P1, "store")
+        self.state["gold"] = 80
+        labels = described_legal_actions(self.state, self.crops, P1, self.rules)
+        assert_costs(labels, "town store")

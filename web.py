@@ -1515,7 +1515,7 @@ PAGE = r"""<!DOCTYPE html>
       </div>
       <p class="chest-meta" id="table-meta"></p>
       <div id="table-actions"></div>
-      <p class="chest-help">A Crafting Table is built here for 5 wood, then upgraded to the Creation Table with 2 runestone ore. Craft runestones any day at the Creation Table. Enchants only work on an aurora night, with the pickaxe in your hands or backpack and boots on your feet.</p>
+      <p class="chest-help" id="table-help"></p>
     </div>
   </div>
   <div id="aurora-veil" class="aurora-veil" hidden aria-hidden="true">
@@ -2731,8 +2731,8 @@ PAGE = r"""<!DOCTYPE html>
     }
     function energyTimeLabel(energy, minutes) {
       if (energy == null || energy === "") return "";
-      if (minutes) return energy + " energy, " + minutes + " min";
-      return energy + " energy";
+      if (minutes == null || minutes === "") return energy + " energy";
+      return energy + " energy, " + minutes + " min";
     }
 
     function describeTile(tile, r, c, data) {
@@ -2809,6 +2809,10 @@ PAGE = r"""<!DOCTYPE html>
             : "the Creation Table. Craft runestones here; enchant on an aurora night."),
           cabin_floor: "wooden floor."
         };
+        const table = (data && data.table) || {};
+        if (tile.type === "cabin_floor" && Number(table.row) === Number(r) && Number(table.col) === Number(c) && !table.built) {
+          return tileName(r, c) + " — wooden floor, a clear space for a Crafting Table (build it here for 5 wood).";
+        }
         return tileName(r, c) + " — " + (labels[tile.type] || "inside the cabin.");
       }
       const moist = tile.watered ? "watered today" : "dry today";
@@ -4215,7 +4219,7 @@ PAGE = r"""<!DOCTYPE html>
           const b = document.createElement("button");
           b.type = "button";
           b.className = "btn primary";
-          b.textContent = "Build chest (5 wood)";
+          b.textContent = "Build chest (5 wood, " + energyTimeLabel((info.build_energy != null ? info.build_energy : (data.chest_build_energy || 25)), (info.build_minutes != null ? info.build_minutes : data.chest_build_minutes)) + ")";
           b.addEventListener("click", function () { actCmd("build chest"); });
           tools.appendChild(b);
         } else if (info.built && info.next_tier && data.at_chest && data.your_turn) {
@@ -4224,6 +4228,11 @@ PAGE = r"""<!DOCTYPE html>
           b.className = "btn";
           const cost = info.upgrade_cost || {};
           const bits = Object.keys(cost).map(function (k) { return cost[k] + " " + k.replace("_", " "); });
+          const energyBit = energyTimeLabel(
+            info.upgrade_energy != null ? info.upgrade_energy : data.chest_upgrade_energy,
+            info.upgrade_minutes != null ? info.upgrade_minutes : data.chest_upgrade_minutes
+          );
+          if (energyBit) bits.push(energyBit);
           b.textContent = "Upgrade to " + info.next_tier + (bits.length ? " (" + bits.join(", ") + ")" : "");
           b.addEventListener("click", function () { actCmd("upgrade chest"); });
           tools.appendChild(b);
@@ -4768,7 +4777,7 @@ PAGE = r"""<!DOCTYPE html>
           const load = document.createElement("button");
           load.type = "button";
           load.className = "btn";
-          load.textContent = "Load wood";
+          load.textContent = "Load wood (1 wood, " + energyTimeLabel((data.fuel_stove_energy != null) ? data.fuel_stove_energy : 5, data.fuel_stove_minutes) + ")";
           load.addEventListener("click", function () { actCmd("fuel stove"); });
           el.appendChild(load);
         }
@@ -5587,6 +5596,9 @@ PAGE = r"""<!DOCTYPE html>
       if (extra.enchant === "improved_yield") name += " (Improved Yield)";
       if (extra.enchant === "superior_yield") name += " (Superior Yield)";
       if (extra.enchant === "nimble") name += " (Nimble)";
+      if (extra.enchant === "travel") name = extra.worn_name || "Travel Boots";
+      const wornNames = (lastData && lastData.enchant_worn_names) || {};
+      if (extra.enchant && wornNames[extra.enchant]) name = wornNames[extra.enchant];
       return name;
     }
     function renderInvSlot(slot, store, index, label) {
@@ -5832,6 +5844,16 @@ PAGE = r"""<!DOCTYPE html>
             : "The Creation Table. Craft runestones today; enchants and Promise Rings wait for an aurora night, and the ring of self-reliance for a new moon.";
         }
       }
+      const helpEl = $("table-help");
+      if (helpEl) {
+        helpEl.textContent = info.help || (
+          !info.built
+            ? "A clear space in the middle of the cabin. Build a Crafting Table here for 5 wood."
+            : (!info.upgraded
+              ? "The Crafting Table. Upgrade it with 2 runestone ore to make the Creation Table."
+              : "Craft runestones any day at the Creation Table. Enchants only work on an aurora night, with the pickaxe in your hands or backpack and boots on your feet.")
+        );
+      }
       const box = $("table-actions");
       if (!box) return;
       box.innerHTML = "";
@@ -5847,19 +5869,30 @@ PAGE = r"""<!DOCTYPE html>
         box.appendChild(b);
       }
       if (!info.built) {
-        addBtn("build table", "Build Crafting Table (5 wood)");
+        addBtn("build table", "Build Crafting Table (5 wood, " + energyTimeLabel((info.build_energy || 25), info.build_minutes) + ")");
         return;
       }
       if (!info.upgraded) {
-        addBtn("upgrade table", "Upgrade to Creation Table (2 runestone ore)");
+        addBtn("upgrade table", "Upgrade to Creation Table (2 runestone ore, " + energyTimeLabel((info.upgrade_energy || 5), info.upgrade_minutes) + ")");
         return;
       }
       if (legal.indexOf("craft runestone") >= 0) {
         const rec = info.runestone || {};
-        addBtn("craft runestone", "Craft runestone (" + (rec.ore || 1) + " ore, " + energyTimeLabel((rec.energy || 5), rec.minutes) + ")");
+        addBtn("craft runestone", "Craft runestone (" + (rec.ore || 1) + " runestone ore, " + energyTimeLabel((rec.energy || 5), rec.minutes) + ")");
       }
       legal.forEach(function (cmd) {
-        if (cmd.indexOf("enchant") === 0) addBtn(cmd, cmd);
+        if (cmd.indexOf("enchant") === 0) {
+          const encs = info.enchants || {};
+          let kind = "";
+          if (cmd.indexOf("improved") >= 0) kind = "improved_yield";
+          else if (cmd.indexOf("superior") >= 0) kind = "superior_yield";
+          else if (cmd.indexOf("travel") >= 0) kind = "travel";
+          else if (cmd.indexOf("nimble") >= 0) kind = "nimble";
+          const enc = encs[kind] || {};
+          const stones = (enc.runestones != null) ? enc.runestones : "";
+          const cost = (stones !== "" ? (stones + " runestones, ") : "") + energyTimeLabel(enc.energy, enc.minutes);
+          addBtn(cmd, cost ? (cmd + " (" + cost + ")") : cmd);
+        }
         if (cmd === "carve promise ring") {
           const r = info.rings || {};
           addBtn(cmd, "Carve Promise Ring pair (1 pure runestone ore, " + energyTimeLabel((r.promise_energy || 40), r.promise_minutes) + ")");
@@ -6831,6 +6864,15 @@ def api_payload(
         "at_chest": bool(viewer and player_at_cabin_tile(state, viewer, "chest")),
         "at_chest_site": bool(viewer and __import__("chest").player_at_build_tile(state, viewer, rules)),
         "chest_info": __import__("chest").public_chest(state, rules),
+        "chest_build_energy": energy_cost("build_chest", rules),
+        "chest_build_minutes": minutes_for_action(state, viewer, "build", energy_cost("build_chest", rules), rules) if viewer else 0,
+        "chest_upgrade_energy": energy_cost("upgrade_chest", rules),
+        "chest_upgrade_minutes": minutes_for_action(state, viewer, "upgrade", energy_cost("upgrade_chest", rules), rules) if viewer else 0,
+        "enchant_worn_names": {
+            kind: (info or {}).get("worn_name")
+            for kind, info in ((__import__("creation").creation_rules(rules).get("enchants") or {}).items())
+            if isinstance(info, dict) and info.get("worn_name")
+        },
         "at_table": bool(viewer and player_at_cabin_tile(state, viewer, "table")),
         "at_table_site": bool(viewer and __import__("creation").player_at_table_site(state, viewer, rules)),
         "table": __import__("creation").table_view(state, viewer, rules),

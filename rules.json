@@ -590,6 +590,17 @@
         "runestones": 10,
         "energy": 100,
         "move_discount": 1
+      },
+      "travel": {
+        "name": "Travel",
+        "target": "boots",
+        "overall_level": 20,
+        "runestones": 15,
+        "energy": 150,
+        "move_discount": 1,
+        "move_minutes_factor": 0,
+        "replaces": "nimble",
+        "worn_name": "Travel Boots"
       }
     }
   },

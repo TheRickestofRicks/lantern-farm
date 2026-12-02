@@ -40,6 +40,7 @@ Base energy to wake in the cabin is 100. Comfort bonuses can raise that (see Sle
 | Rest at a mine lantern | 0 (restores 25; see The mine) |
 | Enchant (Improved Yield) | 50 |
 | Enchant (Superior Yield or Nimble) | 100 |
+| Enchant (Travel) | 150 |
 | Harvest, buy, sell (overnight stall), take, drop, eat, drink, end turn | 0 |
 | Sell now at the stall | 50 |
 
@@ -58,6 +59,8 @@ Leather boots (your starting pair) cost 5 energy per step everywhere except insi
 Hiking boots (50G at the honour store) cost 4 per step in the hills and the mine, and 5 on the farm and in town. Cabin walking stays free.
 
 A Nimble enchant on the boots you are wearing subtracts 1 from each paid step. It does not change the free cabin walk.
+
+A Travel enchant (overall level 20) replaces Nimble. It keeps that 1-energy discount and makes walking take no time (0 minutes a tile). Walking still costs energy. Worn boots with this enchant are shown as Travel Boots.
 
 `move to <row> <col>` follows the shortest path, including diagonals, and charges each step.
 
@@ -94,7 +97,7 @@ First version (LUM-76). Every number is in `rules.json` under `time`.
 
 **Your clock.** Each player has their own clock. A day is 240 game minutes, shown as a 24-hour clock (one game minute is 6 real minutes, so minute 60 is 06:00 and minute 120 is 12:00). You can stay up past minute 240: those extra minutes are already on the next morning's clock (minute 260 is 02:00), and that stretch of morning is gone. Both of you still end the day together: it turns when you have both ended your turn or passed out. Each of you can wake at a different time the next day.
 
-**Actions cost minutes.** Most actions take 2 game minutes per energy (`time.minutes_per_energy` in `rules.json`). Walking is gentler: 1 minute per energy (`walk_minutes_per_energy`), so one tile costs 5 energy and 5 minutes, and it is not doubled at night (`walk_night_double` is false). Free actions (eating, looking, ending your turn) cost no minutes. Other outdoor actions at night still take double the minutes (4 minutes per energy). 120 energy of ordinary work fills a 240-minute day; summer daylight is about 80 energy of that work and winter about 43, so time is the gentle limit, and a better tool also takes less time (`time.tool_minute_factors`): copper 0.85, iron 0.70, gold 0.50, and 0.40 if a tier above gold (such as runestone) exists. The factor applies to the minutes the action would otherwise take (including from that tool's lower energy cost); walking is not affected. Legal action labels (and the matching web buttons) show the time each action takes next to its energy, including the night-doubled value and any tool-tier cut when they apply.
+**Actions cost minutes.** Most actions take 2 game minutes per energy (`time.minutes_per_energy` in `rules.json`). Walking is gentler: 1 minute per energy (`walk_minutes_per_energy`), so one tile costs 5 energy and 5 minutes, and it is not doubled at night (`walk_night_double` is false). Free actions (eating, looking, ending your turn) cost no minutes. Other outdoor actions at night still take double the minutes (4 minutes per energy). 120 energy of ordinary work fills a 240-minute day; summer daylight is about 80 energy of that work and winter about 43, so time is the gentle limit, and a better tool also takes less time (`time.tool_minute_factors`): copper 0.85, iron 0.70, gold 0.50, and 0.40 if a tier above gold (such as runestone) exists. The factor applies to the minutes the action would otherwise take (including from that tool's lower energy cost); walking is not affected by the tool factor. A Travel enchant sets `move_minutes_factor` to 0, so walking takes 0 minutes (the clock does not move) while the step still costs energy; labels then read `0 min`. Legal action labels (and the matching web buttons) show each action's materials, energy, time, gold, and other costs clearly, including the night-doubled value and any tool-tier cut when they apply, and the same style is used for enchants, ring carving, forging, building, and upgrades.
 
 **Daylight.** Every season is centred on midday (minute 120).
 
@@ -336,7 +339,7 @@ Grey slimes appear from floor 6 on, never on safe floors. A slime has 20 HP and 
 
 ## Runestones and enchanting
 
-A Crafting Table can be built in the middle of the cabin (row 2, column 2) by standing on that tile and using `build table` (5 wood, 25 energy). Upgrade it with `upgrade table` (2 runestone ore, 5 energy) to make the Creation Table. Until it is upgraded, the table has no runestone, enchant or ring-carving work. Craft runestones at the Creation Table any day: 1 runestone ore becomes 1 runestone, for 5 energy. Farms that already have the Creation Table keep it.
+A Crafting Table can be built in the middle of the cabin (row 2, column 2) by standing on that tile and using `build table` (5 wood, 25 energy). Upgrade it with `upgrade table` (2 runestone ore, 5 energy) to make the Creation Table. The tile description and table window follow those stages: before anything is built they explain the 5-wood build; after the Crafting Table is built they mention only the 2-runestone-ore upgrade; once it is the Creation Table, build and upgrade text is omitted. Until it is upgraded, the table has no runestone, enchant or ring-carving work. Craft runestones at the Creation Table any day: 1 runestone ore becomes 1 runestone, for 5 energy. Farms that already have the Creation Table keep it.
 
 Enchanting happens only on an aurora night, at the table:
 
@@ -345,6 +348,7 @@ Enchanting happens only on an aurora night, at the table:
 | Improved Yield | Pickaxe | Mining level 5 | 5 runestones, 50 energy | 25% chance of +1 ore; +5 quartz chance |
 | Superior Yield | Pickaxe | Mining level 10 | 10 runestones, 100 energy | 50% chance of +1 ore; +10 quartz chance. Replaces Improved Yield. |
 | Nimble | Boots you are wearing | Overall level 10 (out of 50) | 10 runestones, 100 energy | Paid steps cost 1 less. Cabin walking stays free. |
+| Travel | Boots you are wearing | Overall level 20 (out of 50) | 15 runestones, 150 energy | Keeps Nimble's energy discount; walking takes 0 minutes (energy is still spent). Replaces Nimble. Shown as Travel Boots. |
 
 Carving rings (also at the table, see Rings and the moon below) needs Pure Runestone Ore.
 

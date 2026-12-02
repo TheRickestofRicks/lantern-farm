@@ -10,7 +10,9 @@ both have ended their turn or passed out.
 - Most actions cost minutes_per_energy (2) minutes per energy spent, doubled
   outdoors at night (4 minutes per energy). Walking uses walk_minutes_per_energy
   (1), so one tile is 5 energy and 5 minutes, and is not doubled at night
-  unless walk_night_double is true. Free actions cost 0. Better tools also
+  unless walk_night_double is true. A boots enchant may set
+  move_minutes_factor (Travel is 0): walking then takes no time, but still
+  costs energy. Free actions cost 0. Better tools also
   take less time (tool_minute_factor from time.tool_minute_factors: copper
   0.85, iron 0.70, gold 0.50, runestone 0.40 if that tier exists) without
   changing the energy the tier already costs. Hook still open:
@@ -408,11 +410,15 @@ def action_minutes(
     Most actions: energy times minutes_per_energy (2), doubled outdoors at night.
     Walking: tiles times step energy times walk_minutes_per_energy (1), so one
     tile is 5 minutes, and not doubled at night unless walk_night_double.
+    A worn boots enchant may multiply walking minutes by move_minutes_factor
+    (Travel is 0, so a move takes 0 minutes and the clock does not advance).
+    Walking still costs energy. 0-minute walks are not raised to 1, and a
+    night double of 0 stays 0.
     """
     spent = max(0, int(energy_spent))
     if spent <= 0:
         return 0
-    walking = verb in MOVE_VERBS
+    walking = str(verb or "").strip().lower() in MOVE_VERBS or str(verb or "").strip().lower() == "carry"
     rate = walk_minutes_per_energy(rules) if walking else minutes_per_energy(rules)
     if walking:
         from engine import step_energy
@@ -423,10 +429,17 @@ def action_minutes(
     else:
         base = spent * rate
     factor = tool_minute_factor(state, player, verb, rules)
-    minutes = max(1, int(round(base * factor)))
+    if walking:
+        from gear import boots_move_minutes_factor
+
+        walk_factor = boots_move_minutes_factor(state, player, rules)
+        minutes = int(round(base * walk_factor))
+    else:
+        minutes = max(1, int(round(base * factor)))
     doubles = walk_night_double(rules) if walking else True
     if (
-        doubles
+        minutes
+        and doubles
         and is_outdoor_area(area)
         and is_night_minute(state, start_minute, rules)
         and not lantern_removes_night_penalty(state, player)
