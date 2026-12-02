@@ -410,6 +410,8 @@ PAGE = r"""<!DOCTYPE html>
     .forecast-day .fd { font-size: 0.72rem; opacity: 0.85; }
     .forecast-day .fm { display: block; margin-top: 0.1rem; line-height: 1; }
     .forecast-day .fm svg { width: 16px; height: 16px; display: inline-block; margin: 0; vertical-align: middle; }
+    .stat.time.night { color: #b9c4ff; }
+    .stat.time .debt { color: #e0a060; }
     .stat.moon svg { width: 18px; height: 18px; vertical-align: -3px; }
     .forecast-day svg { display: block; width: 28px; height: 28px; margin: 0 auto 0.15rem; }
     @media (max-width: 800px) {
@@ -2787,6 +2789,7 @@ PAGE = r"""<!DOCTYPE html>
           forecastIcon(s.weather) + " " + sky + "</span>" +
         (moonLabel ? ("<span class='stat moon' title='" + moonTip + "' aria-label='" + moonTip + "'>" +
           moonIcon(moon.phase, moon.crescent_side) + " " + moonLabel + "</span>") : "") +
+        timeStatMarkup(data) +
         "<span class='gold'><b>" + s.gold + "G</b></span>" +
         "<span class='turn'>Turn: <b>" + displayName(current) + "</b>" + autopassCountdownMarkup(data) + "</span>" +
         energyBits +
@@ -2835,7 +2838,9 @@ PAGE = r"""<!DOCTYPE html>
       }
       const outlookEl = $("sleep-outlook");
       if (outlookEl) {
-        outlookEl.textContent = data.your_turn ? (data.sleep_outlook || "") : "";
+        outlookEl.textContent = data.your_turn
+          ? [data.sleep_outlook || "", sleepPreviewText(data)].filter(Boolean).join(" \u00b7 ")
+          : "";
       }
       const noteBox = $("end-note");
       if (noteBox) {
@@ -3163,6 +3168,26 @@ PAGE = r"""<!DOCTYPE html>
       box.appendChild(row);
     }
 
+    function timeStatMarkup(data) {
+      const t = data && data.time;
+      if (!t) return "";
+      const icon = t.night ? "\u263E" : "\u2600";
+      const tip = (t.night ? "Night" : "Daytime") + " - sunrise " + t.sunrise_clock + ", sunset " + t.sunset_clock +
+        (t.night ? ". Outdoor actions take double time after dark." : "") +
+        (t.debt ? " Sleep debt " + t.debt + " (max energy -" + t.debt + ")." : "");
+      const mine = t.players && t.players[PLAYER];
+      const left = t.day_minutes - t.minute;
+      return "<span class='stat time" + (t.night ? " night" : "") + "' title='" + tip + "' aria-label='" + tip + "'>" +
+        icon + " <b>" + t.clock + "</b> <small>(" + left + " min left)</small>" +
+        (t.debt ? " <span class='debt'>sleep debt " + t.debt + "</span>" : "") + "</span>";
+    }
+
+    function sleepPreviewText(data) {
+      const t = data && data.time;
+      if (!t || !t.sleep) return "";
+      return "Tonight: " + t.sleep.text + "." + (t.debt ? " Sleep debt " + t.debt + "." : "");
+    }
+
     function renderEndConfirm(data) {
       const el = $("end-confirm");
       if (!el) return;
@@ -3170,7 +3195,7 @@ PAGE = r"""<!DOCTYPE html>
       el.hidden = !show;
       if (show) {
         const outlook = data.sleep_outlook || "End your turn?";
-        el.textContent = outlook + ". Press E or Enter to confirm, Esc to cancel. A note in the box will be sent too.";
+        el.textContent = outlook + ". " + (sleepPreviewText(data) ? sleepPreviewText(data) + " " : "") + "Press E or Enter to confirm, Esc to cancel. A note in the box will be sent too.";
       }
     }
 
@@ -6515,6 +6540,7 @@ def api_payload(
         "ring_call": __import__("rings").call_status(state, viewer, rules),
         "ring_reminder": __import__("rings").reminder_line(state, viewer, rules) or "",
         "sleep_outlook": sleep_outlook(state, viewer, rules) if viewer else "",
+        "time": __import__("daytime").time_view(state, viewer, rules),
         "in_cabin": is_player_in_cabin(state, viewer) if viewer else False,
         "in_cabin_interior": bool(viewer and player_area(state, viewer) == AREA_CABIN),
         "at_kitchen": bool(viewer and player_at_cabin_tile(state, viewer, "kitchen")),

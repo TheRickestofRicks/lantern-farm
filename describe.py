@@ -488,6 +488,13 @@ def format_season_journal(state: dict, season: str | None = None) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _time_lines(state: dict, who: str | None, rules: dict) -> list[str]:
+    """Clock, sunrise/sunset, sleep debt and tonight's sleep preview for `look`."""
+    from daytime import look_lines
+
+    return look_lines(state, who, rules)
+
+
 def turn_header_lines(state: dict, crops: dict | None = None, viewer: str | None = None) -> list[str]:
     """The first lines of `look` — day, weather, gold, whose turn, energy."""
     crops = crops or load_crops()
@@ -528,6 +535,7 @@ def turn_header_lines(state: dict, crops: dict | None = None, viewer: str | None
         f"Day {day}  ·  {season.capitalize()} (day {within} of {total})  ·  "
         f"Year {year_for_day(day, crops)}  ·  {sky}  ·  {gold}G",
         f"Moon: {moon['name']} (night {moon['night']} of {moon['cycle_days']}).",
+        *_time_lines(state, viewer or current, rules),
         f"It's {display_name(current)}'s turn.  " + "  ·  ".join(bits),
     ]
     places = []

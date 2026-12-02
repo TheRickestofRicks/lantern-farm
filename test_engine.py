@@ -15329,3 +15329,28 @@ class TimeMechanics(unittest.TestCase):
         lines = self.dt.look_lines(self.state, P1, self.rules)
         self.assertIn("sunrise 06:00, sunset 18:00", lines[0])
         self.assertIn("Tonight:", lines[1])
+
+    def test_look_shows_time_sunrise_sunset_debt_and_tonight(self):
+        self.slot1["sleep_debt"] = 20
+        self.slot1["minute"] = 230
+        from describe import describe_state
+        text = describe_state(self.state, self.crops, viewer=P1)
+        self.assertIn("Time: ", text)
+        self.assertIn("sunrise 06:00, sunset 18:00", text)
+        self.assertIn("Tonight: 70 of 80 minutes of sleep: -10 max energy (sleep debt 30)", text)
+        self.assertIn("sleep debt 20", text)
+
+    def test_web_payload_carries_the_time_block(self):
+        import web
+        self.slot1["minute"] = 190
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        info = payload["time"]
+        self.assertEqual(info["clock"], "19:00")
+        self.assertTrue(info["night"])
+        self.assertEqual(info["sky"], "moon")
+        self.assertEqual(info["sunset_clock"], "18:00")
+        self.assertEqual(info["sleep"]["minutes"], 110)
+        self.assertIn("minutes of sleep", info["sleep"]["text"])
+        page = web.render_page(viewer=P1)
+        self.assertIn("timeStatMarkup", page)
+        self.assertIn("sleepPreviewText", page)
