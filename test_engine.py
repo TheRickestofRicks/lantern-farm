@@ -236,6 +236,16 @@ def ensure_test_creation_table(state):
     return state
 
 
+def ensure_test_double_bed(state):
+    """Put the double bed on a test farm that expects the sleep-close bonus.
+
+    New farms start with single beds, which never give sleeping close.
+    """
+    from beds import install_double_bed
+    install_double_bed(state)
+    return state
+
+
 def ensure_test_chest(state, rules=None):
     """Build a wooden chest and move starting cabin-floor goods into it.
 
@@ -744,15 +754,17 @@ class TurnsAndEnergy(unittest.TestCase):
         self.assertTrue(ok)
         ok, _ = do_action(self.state, self.crops, "water 1 1", player=P1)
         self.assertTrue(ok)
-        # Sleep in the cabin so the new day starts at full energy.
-        stand(self.state, P1, CABIN_ROW, CABIN_COL)
+        # Sleep in the double bed so the new day starts at full energy plus sleep-close.
+        ensure_test_double_bed(self.state)
+        inside(self.state, P1, "bed")
+        inside(self.state, P2, "bed")
         ok, _ = do_action(self.state, self.crops, "end turn", player=P1)
         self.assertTrue(ok)
         ok, msg = do_action(self.state, self.crops, "end turn", player=P2)
         self.assertTrue(ok, msg)
         self.assertEqual(self.state["day"], 2)
         self.assertEqual(self.state["current_player"], config_starting_player())
-        # Both slept in the cabin, so together rest raises the wake to 105.
+        # Both slept in the double bed with rings, so sleeping close raises the wake to 105.
         self.assertEqual(self.state["players"][P1]["energy"], 105)
         self.assertEqual(self.state["players"][P2]["energy"], 105)
         self.assertFalse(self.state["players"][P1]["ended_turn"])
@@ -1751,9 +1763,11 @@ class AvatarsSleepAndSnacks(unittest.TestCase):
 
     def test_sleep_in_cabin_and_pass_out_in_the_field(self):
         wear_promise_rings(self.state)
+        # Both start on the farm cabin tile: cabin sleep, but not sleep-close
+        # (that needs a double bed and both on it).
         self.assertIn("sleep", sleep_outlook(self.state, P1).lower())
-        self.assertIn("105", sleep_outlook(self.state, P1))
-        self.assertIn("sleeping close tonight", sleep_outlook(self.state, P1))
+        self.assertIn("100", sleep_outlook(self.state, P1))
+        self.assertNotIn("sleeping close tonight", sleep_outlook(self.state, P1))
         stand(self.state, P1, 3, 1)
         self.assertIn("pass out", sleep_outlook(self.state, P1).lower())
         self.assertIn("50", sleep_outlook(self.state, P1))
@@ -1769,7 +1783,7 @@ class AvatarsSleepAndSnacks(unittest.TestCase):
         self.assertTrue(is_player_in_cabin(self.state, P2))
         header = "\n".join(__import__("describe").turn_header_lines(self.state, self.crops, viewer=P1))
         self.assertIn(f"{N1} is at bottom-left, row 3 col 1", header)
-        self.assertIn("double bed", header)
+        self.assertIn("single beds", header)
         self.assertIn("in the cabin", header)
         self.assertIn("You'll pass out in the field", header)
 
@@ -2852,6 +2866,9 @@ class ArtPackAndPage(unittest.TestCase):
         bed = layers_for_key("cabin_interior_bed", man)
         self.assertEqual([layer["role"] for layer in bed], ["ground", "crop"])
         self.assertTrue(bed[1]["file"].endswith("cabin_bed.png"))
+        singles = layers_for_key("cabin_interior_bed_single", man)
+        self.assertEqual([layer["role"] for layer in singles], ["ground", "crop"])
+        self.assertTrue(singles[1]["file"].endswith("cabin_bed_single.png"))
         lit = layers_for_key("cabin_interior_fireplace_lit", man)
         self.assertTrue(lit[1]["file"].endswith("cabin_fireplace_lit.png"))
         stove = layers_for_key("cabin_interior_kitchen_lit", man)
@@ -4417,7 +4434,7 @@ class ActionDescriptorsUnearthAndShovel(unittest.TestCase):
         )
         self.assertEqual(
             format_legal_action("end turn", self.state, self.crops, P1, self.rules),
-            "end turn (ready for bed, 105 energy tomorrow; day turns when both are ready, sleeping close tonight)",
+            "end turn (ready for bed, 100 energy tomorrow; day turns when both are ready)",
         )
         add_to_pack(self.state, P1, "bread", 1, self.rules)
         self.assertEqual(
@@ -4456,7 +4473,7 @@ class ActionDescriptorsUnearthAndShovel(unittest.TestCase):
         look = describe_state(self.state, self.crops, viewer=P1)
         self.assertIn("move down (to r2 c3, 5 energy)", look)
         self.assertIn("enter cabin (steps inside, free)", look)
-        self.assertIn("end turn (ready for bed, 105 energy tomorrow; day turns when both are ready, sleeping close tonight)", look)
+        self.assertIn("end turn (ready for bed, 100 energy tomorrow; day turns when both are ready)", look)
         self.assertNotIn("take June-bearing strawberry seed 1 (leaves 1 on the ground)", look)
         self.assertNotIn("take strawberry_seed", look)
         self.assertNotIn(" 2 seeds", look)
@@ -8126,13 +8143,13 @@ class CabinComfort(unittest.TestCase):
         self.assertIn("The fire crackled all night", log_text)
         self.assertIn("wakes with 110 energy", log_text)
         self.assertFalse(self.state.get("fireplace_fueled"))
-        # Next day the fire has to be laid again. Both woke with 110, so
-        # together rest still applies for tonight.
+        # Next day the fire has to be laid again. P1 is on the farm cabin
+        # tile, not the double bed, so this is cabin sleep without sleep-close.
         self.state["current_player"] = P1
         stand(self.state, P1, CABIN_ROW, CABIN_COL)
         self.assertEqual(
             sleep_outlook(self.state, P1, self.rules),
-            "You'll sleep in the cabin — 105 energy tomorrow, sleeping close tonight",
+            "You'll sleep in the cabin — 100 energy tomorrow",
         )
 
     def test_one_small_snack_is_not_enough_for_a_full_belly(self):
@@ -8549,6 +8566,7 @@ class PassTurnAndWalkHome(unittest.TestCase):
 
     def test_pass_turn_away_then_walk_home_costs_double_and_sleeps_in_the_cabin(self):
         wear_promise_rings(self.state)
+        ensure_test_double_bed(self.state)
         from hills import set_player_place, AREA_HILLS, HILLS_GATE, player_area, AREA_FARM
         from inventory import add_to_chest, sync_inventory_view
         # P1 is in the hills at the gate; P2 stays in the cabin with plenty of energy.
@@ -8955,8 +8973,9 @@ class TogetherRest(unittest.TestCase):
         self.rules = load_rules()
         self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
         self.state["current_player"] = P1
-        stand(self.state, P1, CABIN_ROW, CABIN_COL)
-        stand(self.state, P2, CABIN_ROW, CABIN_COL)
+        ensure_test_double_bed(self.state)
+        inside(self.state, P1, "bed")
+        inside(self.state, P2, "bed")
         self.state["players"][P1]["energy"] = 40
         self.state["players"][P2]["energy"] = 40
 
@@ -9084,6 +9103,8 @@ class TogetherRest(unittest.TestCase):
         add_to_pack(self.state, P1, "carrot", 1, self.rules)
         ok, _ = do_action(self.state, self.crops, "drink herbal tea", player=P1, rules=self.rules)
         ok, _ = do_action(self.state, self.crops, "eat carrot", player=P1, rules=self.rules)
+        inside(self.state, P1, "bed")
+        inside(self.state, P2, "bed")
         self.assertEqual(
             sleep_outlook(self.state, P1, self.rules),
             "You'll sleep in the cabin — 135 energy tomorrow, sleeping close tonight",
@@ -9329,14 +9350,29 @@ class CabinInterior(unittest.TestCase):
         self.assertFalse(ok)
         self.assertNotIn("kitchen", msg.lower())
 
-    def test_sleep_and_together_rest_apply_anywhere_inside_or_on_the_farm_tile(self):
+    def test_cabin_sleep_applies_anywhere_but_sleep_close_needs_the_double_bed(self):
         wear_promise_rings(self.state)
-        inside(self.state, P1, "floor")
-        inside(self.state, P2, "bed")
         self.state["players"][P1]["energy"] = 40
         self.state["players"][P2]["energy"] = 40
+        # New farms have single beds: cabin sleep yes, sleep-close no, even on the bed.
+        inside(self.state, P1, "bed")
+        inside(self.state, P2, "bed")
+        self.assertTrue(is_player_in_cabin(self.state, P1))
+        self.assertNotIn("sleeping close", sleep_outlook(self.state, P1, self.rules))
+        self.assertIn("100 energy tomorrow", sleep_outlook(self.state, P1, self.rules))
+        # Cabin sleep still applies off the bed (kitchen, farm cabin tile).
+        inside(self.state, P1, "kitchen")
+        stand(self.state, P2, CABIN_ROW, CABIN_COL)
         self.assertTrue(is_player_in_cabin(self.state, P1))
         self.assertTrue(is_player_in_cabin(self.state, P2))
+        self.assertIn("You'll sleep in the cabin — 100 energy tomorrow", sleep_outlook(self.state, P1, self.rules))
+        self.assertNotIn("sleeping close", sleep_outlook(self.state, P1, self.rules))
+        # A double bed only gives the bonus when both are on it.
+        ensure_test_double_bed(self.state)
+        inside(self.state, P1, "floor")
+        inside(self.state, P2, "bed")
+        self.assertNotIn("sleeping close", sleep_outlook(self.state, P1, self.rules))
+        inside(self.state, P1, "bed")
         self.assertIn("sleeping close tonight", sleep_outlook(self.state, P1, self.rules))
         ok, _ = do_action(self.state, self.crops, "end turn", player=P1, rules=self.rules)
         self.assertTrue(ok)
@@ -9434,7 +9470,8 @@ class CabinInterior(unittest.TestCase):
         )
         srcs = " ".join(data.get("imgSrcs") or [])
         self.assertIn("cabin_floor.png", srcs)
-        self.assertIn("cabin_bed.png", srcs)
+        self.assertIn("cabin_bed_single.png", srcs)
+        self.assertNotIn("overlays/cabin_bed.png", srcs)
         self.assertIn("cabin_chest.png", srcs)
         self.assertIn("cabin_door.png", srcs)
         self.assertIn("cabin_kitchen.png", srcs)
@@ -14696,6 +14733,7 @@ class SleepCloseNeedsPromiseRings(unittest.TestCase):
         self.rules = load_rules()
         self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
         self.state["current_player"] = P1
+        ensure_test_double_bed(self.state)
         inside(self.state, P1, "bed")
         inside(self.state, P2, "bed")
         self.state["players"][P1]["energy"] = 40
@@ -14756,6 +14794,16 @@ class SleepCloseNeedsPromiseRings(unittest.TestCase):
         self._ring(P2)
         self.state["players"][P2]["energy"] = 10
         self.assertFalse(engine.together_rest_applies(self.state, self.rules))
+
+    def test_single_beds_never_give_sleeping_close(self):
+        from beds import install_single_beds
+        self._ring(P1)
+        self._ring(P2)
+        install_single_beds(self.state)
+        inside(self.state, P1, "bed")
+        inside(self.state, P2, "bed")
+        self.assertFalse(engine.together_rest_applies(self.state, self.rules))
+        self.assertNotIn("sleeping close", sleep_outlook(self.state, P1, self.rules))
 
 
 class RingbearersCall(unittest.TestCase):
@@ -14894,3 +14942,113 @@ class RingbearersCall(unittest.TestCase):
         html = web.render_page(viewer=P1)
         self.assertIn("function renderRingCall", html)
         self.assertIn("call ringbearer", html)
+
+
+class CabinBeds20261202(unittest.TestCase):
+    """New farms start with single beds; a double is a 15-wood upgrade."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        self.state["current_player"] = P1
+        self.state["players"][P1]["energy"] = 100
+        self.state["players"][P2]["energy"] = 100
+
+    def _give(self, item, n=1, player=None):
+        from inventory import add_to_pack, sync_inventory_view
+        add_to_pack(self.state, player or P1, item, n, self.rules)
+        sync_inventory_view(self.state, self.rules)
+
+    def test_new_farms_start_with_single_beds_and_old_saves_keep_a_double(self):
+        from beds import bed_kind, bed_is_single, migrate_bed, BED_KIND_KEY
+        self.assertEqual(bed_kind(self.state), "single")
+        self.assertTrue(bed_is_single(self.state))
+        self.assertEqual(sprite_key(__import__("cabin").get_cabin_tile(self.state, 1, 1)), "cabin_interior_bed_single")
+        # An older save with no bed_kind is a double bed.
+        old = {"day": 10, "players": {}}
+        self.assertTrue(migrate_bed(old))
+        self.assertEqual(old[BED_KIND_KEY], "double")
+        self.assertFalse(migrate_bed(old))
+        # New singles are left alone.
+        self.assertFalse(migrate_bed(self.state))
+        self.assertEqual(bed_kind(self.state), "single")
+
+    def test_upgrade_to_a_double_bed_costs_15_wood_and_25_energy(self):
+        from beds import bed_is_double, bed_is_single
+        from inventory import pack_of, wood_stack_count
+        inside(self.state, P1, "bed")
+        self.assertIn("build double bed", legal_actions(self.state, self.crops, P1, self.rules))
+        self.assertIn("upgrade bed", legal_actions(self.state, self.crops, P1, self.rules))
+        self._give("oak_wood", 10)
+        ok, msg = do_action(self.state, self.crops, "build double bed", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("wood", msg.lower())
+        self.assertTrue(bed_is_single(self.state))
+        self._give("maple_wood", 5)
+        line = format_legal_action("build double bed", self.state, self.crops, P1, self.rules)
+        self.assertIn("15 wood", line)
+        self.assertIn("25 energy", line)
+        ok, msg = do_action(self.state, self.crops, "upgrade bed", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertTrue(bed_is_double(self.state))
+        self.assertIn("double bed", msg.lower())
+        self.assertEqual(wood_stack_count(pack_of(self.state, P1, self.rules)), 0)
+        self.assertEqual(self.state["players"][P1]["energy"], 75)
+        self.assertEqual(sprite_key(__import__("cabin").get_cabin_tile(self.state, 1, 1)), "cabin_interior_bed")
+        ok, msg = do_action(self.state, self.crops, "build double bed", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("already", msg.lower())
+
+    def test_upgrade_must_be_on_the_bed_tile_and_has_no_ring_gate(self):
+        self._give("wood", 15)
+        inside(self.state, P1, "door")
+        ok, msg = do_action(self.state, self.crops, "build double bed", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("single beds", msg.lower())
+        inside(self.state, P1, "bed")
+        ok, msg = do_action(self.state, self.crops, "build double bed", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.state["bed_kind"], "double")
+
+    def test_build_bed_when_there_is_none_takes_any_wood(self):
+        from beds import KIND_NONE, BED_KIND_KEY, bed_is_single
+        from inventory import pack_of, stack_count
+        self.state[BED_KIND_KEY] = KIND_NONE
+        inside(self.state, P1, "bed")
+        self.assertIn("build bed", legal_actions(self.state, self.crops, P1, self.rules))
+        self._give("chestnut_wood", 5)
+        ok, msg = do_action(self.state, self.crops, "build bed", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertTrue(bed_is_single(self.state))
+        self.assertEqual(stack_count(pack_of(self.state, P1, self.rules), "chestnut_wood"), 0)
+        self.assertEqual(self.state["players"][P1]["energy"], 75)
+
+    def test_table_and_beds_accept_any_wood_kind(self):
+        from creation import table_is_built, table_stage
+        from inventory import pack_of, stack_count
+        inside(self.state, P1, "table")
+        self._give("maple_wood", 5)
+        ok, msg = do_action(self.state, self.crops, "build table", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertTrue(table_is_built(self.state))
+        self.assertEqual(table_stage(self.state), "crafting")
+        self.assertEqual(stack_count(pack_of(self.state, P1, self.rules), "maple_wood"), 0)
+        self.assertEqual(self.state["players"][P1]["energy"], 75)
+
+    def test_web_payload_names_the_beds_and_offers_the_upgrade(self):
+        import web
+        from beds import install_double_bed
+        inside(self.state, P1, "bed")
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        self.assertTrue(payload.get("at_bed"))
+        self.assertEqual(payload["bed"]["kind"], "single")
+        self.assertIn("build double bed", payload.get("actions") or [])
+        tile = payload["view_tiles"][0][0]
+        self.assertEqual(tile.get("bed_kind"), "single")
+        self.assertTrue(payload["sprites"][0][0].endswith("bed_single") or "bed_single" in payload["sprites"][0][0])
+        install_double_bed(self.state)
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        self.assertEqual(payload["bed"]["kind"], "double")
+        self.assertNotIn("build double bed", payload.get("actions") or [])
+        self.assertEqual(payload["view_tiles"][0][0].get("bed_kind"), "double")
