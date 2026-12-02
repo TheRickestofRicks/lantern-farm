@@ -25,6 +25,12 @@ CABIN_ROW = 1  # 1-indexed, top-right
 CABIN_COL = 3
 MAX_LOG = 50
 NOTE_MAX = 400  # default length for end-turn notes (a farm setting: state["settings"]["note_max"])
+TURN_ORDER_ALTERNATING = "alternating"
+TURN_ORDER_AI_FIRST = "ai_first"
+TURN_ORDER_HUMAN_FIRST = "human_first"
+TURN_ORDER_DEFAULT = TURN_ORDER_ALTERNATING
+TURN_ORDERS = (TURN_ORDER_ALTERNATING, TURN_ORDER_AI_FIRST, TURN_ORDER_HUMAN_FIRST)
+
 NOTE_MIN = 100
 NOTE_HARD_MAX = 1000
 RECENT_NOTE_COUNT = 15
@@ -1037,6 +1043,59 @@ def set_note_limit(state: dict, raw) -> int:
     settings["note_max"] = value
     return value
 
+
+
+def _parse_turn_order(raw) -> str | None:
+    """Return a known turn-order value, or None if the input is empty or invalid."""
+    key = str(raw or "").strip().lower().replace("-", "_").replace(" ", "_")
+    aliases = {
+        "alternate": TURN_ORDER_ALTERNATING,
+        "default": TURN_ORDER_ALTERNATING,
+        "ai": TURN_ORDER_AI_FIRST,
+        "cli": TURN_ORDER_AI_FIRST,
+        "cli_first": TURN_ORDER_AI_FIRST,
+        "human": TURN_ORDER_HUMAN_FIRST,
+        "web": TURN_ORDER_HUMAN_FIRST,
+        "web_first": TURN_ORDER_HUMAN_FIRST,
+    }
+    key = aliases.get(key, key)
+    return key if key in TURN_ORDERS else None
+
+
+def turn_order(state: dict | None = None) -> str:
+    """Who starts each new day: state["settings"]["turn_order"], else alternating."""
+    raw = None
+    if isinstance(state, dict):
+        settings = state.get("settings")
+        if isinstance(settings, dict):
+            raw = settings.get("turn_order")
+    return _parse_turn_order(raw) or TURN_ORDER_DEFAULT
+
+
+def set_turn_order(state: dict, raw) -> str:
+    """Store the farm's turn order. Invalid values leave the current setting in place."""
+    check = _parse_turn_order(raw)
+    if check is None:
+        return turn_order(state)
+    settings = state.get("settings")
+    if not isinstance(settings, dict):
+        settings = {}
+        state["settings"] = settings
+    settings["turn_order"] = check
+    return check
+
+
+def first_player_for_day(state: dict, rules: dict | None = None) -> str | None:
+    """The player who should take the first turn at the next dawn (does not change mid-day)."""
+    from config import starting_player as config_starting_player, default_web_player, default_cli_player
+    mode = turn_order(state)
+    if mode == TURN_ORDER_AI_FIRST:
+        wanted = default_cli_player()
+    elif mode == TURN_ORDER_HUMAN_FIRST:
+        wanted = default_web_player()
+    else:
+        wanted = config_starting_player()
+    return normalize_player(wanted) or normalize_player((rules or {}).get("starting_player"))
 
 def sanitize_note(note: str | None, limit: int | None = None) -> str:
     """Collapse whitespace, strip controls, and cap the length. Empty means no note.
@@ -2594,11 +2653,10 @@ def reset_state(crops: dict | None = None, path: Path | None = None) -> dict:
 
 def apply_new_day_turns(state: dict, rules: dict | None = None) -> None:
     """Start a day from last night's positions: cabin sleep is full energy, passing out is half."""
-    from config import starting_player as config_starting_player
     rules = rules or load_rules()
     cap = max_energy(rules)
     faint = pass_out_energy(rules)
-    starter = normalize_player(config_starting_player()) or normalize_player(rules.get("starting_player"))
+    starter = first_player_for_day(state, rules)
     names = list(known_players()) or [p for p in (rules.get("players") or [])]
     existing = state.get("players") or {}
     # Score last night's sleep (sleep debt, long pass-outs) before dawn comforts.

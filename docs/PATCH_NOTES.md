@@ -2,6 +2,7 @@
 
 ## 2026-12-02
 
+- Settings can set the turn order for a farm: Alternating (the usual first player starts each new day, the default), AI first (the command-line player), or Human first (the web player). The choice is stored in the save and takes effect at the next dawn.
 - Travel is a new boots enchant at the Creation Table on an aurora night: overall level 20, 15 runestones, and 100 energy (200 minutes, a full day of work that still fits the 24-hour awake window). It replaces Nimble, keeps the 1-energy step discount, and makes walking take 0 minutes a tile (`move_minutes_factor` in `rules.json`; the step still costs energy). Worn boots with this enchant are shown as Travel Boots. Labels for a 0-minute walk read `0 min`, and the clock does not advance.
 - Legal action labels in `look` and on the web now state costs clearly and consistently — materials, energy, minutes, gold, and other requirements — including every enchant (Improved Yield, Superior Yield, Nimble, and Travel) and ring carving. The Creation Table window, chest build/upgrade buttons, and the kitchen "Load wood" button show the same kind of cost. A 0-minute action is written as `0 min`, not hidden.
 - The cabin table tile (and the table window help) is context-aware: before anything is built it explains how to build a Crafting Table for 5 wood; after the Crafting Table is built it only mentions the upgrade (2 runestone ore); once it is the Creation Table, build and upgrade text is omitted.

@@ -312,6 +312,16 @@ PAGE = r"""<!DOCTYPE html>
       border-radius: 8px;
       text-align: center;
     }
+    .settings-row select {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: #140f0c;
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.95rem;
+      padding: 0.3rem 0.5rem;
+      border-radius: 8px;
+    }
     .settings-help, .settings-status { color: var(--muted); margin: 0; }
     .log-export-text {
       width: 100%;
@@ -1665,6 +1675,15 @@ PAGE = r"""<!DOCTYPE html>
           <input type="text" id="settings-away-note" maxlength="280" placeholder="Why you're away, or when you'll be back" autocomplete="off">
         </div>
         <p class="settings-help">This note stays saved, is added to the Autopass log line, and is shown to the other player.</p>
+        <div class="settings-row">
+          <label for="settings-turn-order">Turn order</label>
+          <select id="settings-turn-order" aria-label="Turn order">
+            <option value="alternating">Alternating</option>
+            <option value="ai_first">AI first</option>
+            <option value="human_first">Human first</option>
+          </select>
+        </div>
+        <p class="settings-help">Who takes the first turn each new day. Alternating is the usual first player (the default). AI first is the command-line player; Human first is the web player. A change takes effect at the next dawn, not mid-day.</p>
         <div class="settings-row">
           <label for="settings-note-max">Note length (characters)</label>
           <input type="number" id="settings-note-max" min="100" max="1000" step="10" value="400">
@@ -3608,6 +3627,8 @@ PAGE = r"""<!DOCTYPE html>
       if (noteBox) noteBox.value = data.away_note || "";
       const noteMaxBox = $("settings-note-max");
       if (noteMaxBox) noteMaxBox.value = String(data.note_max || 400);
+      const turnBox = $("settings-turn-order");
+      if (turnBox) turnBox.value = data.turn_order || "alternating";
       syncAutopassOptionsEnabled();
       fillAutopassStatus(data);
     }
@@ -3617,8 +3638,10 @@ PAGE = r"""<!DOCTYPE html>
       const timeBox = $("settings-autopass-timeout");
       const noteBox = $("settings-away-note");
       const noteMaxBox = $("settings-note-max");
+      const turnBox = $("settings-turn-order");
       return {
         note_max: noteMaxBox ? noteMaxBox.value : 400,
+        turn_order: turnBox ? turnBox.value : "alternating",
         autopass: {
           enabled: !!(box && box.checked),
           max_turns: maxBox ? maxBox.value : 3,
@@ -6284,6 +6307,8 @@ PAGE = r"""<!DOCTYPE html>
     if (awayNote) awayNote.addEventListener("change", function () { saveSettings(); });
     const noteMaxBox = $("settings-note-max");
     if (noteMaxBox) noteMaxBox.addEventListener("change", function () { saveSettings(); });
+    const turnOrderBox = $("settings-turn-order");
+    if (turnOrderBox) turnOrderBox.addEventListener("change", function () { saveSettings(); });
     const newSaveBtn = $("saves-new");
     if (newSaveBtn) newSaveBtn.addEventListener("click", function () { startNewFarm(); });
     const newSaveName = $("saves-new-name");
@@ -6757,7 +6782,7 @@ def api_payload(
     player: str | None = None,
 ) -> dict:
     from autopass import public_autopass, format_away_summary, autopass_of, away_note_of
-    from engine import note_limit, player_base_cap, known_players, player_energy_cap, max_energy
+    from engine import note_limit, turn_order, player_base_cap, known_players, player_energy_cap, max_energy
 
     rules = load_rules()
     migrate_state(state, rules)
@@ -6917,6 +6942,7 @@ def api_payload(
         ),
         "away_note": away_note_of(state, viewer) if viewer else "",
         "note_max": note_limit(state),
+        "turn_order": turn_order(state),
         "partner_away_notes": _partner_away_notes(state, viewer, rules),
     }
 
@@ -7145,6 +7171,9 @@ class FarmHandler(BaseHTTPRequestHandler):
                 if "note_max" in data:
                     from engine import set_note_limit
                     set_note_limit(state, data.get("note_max"))
+                if "turn_order" in data:
+                    from engine import set_turn_order
+                    set_turn_order(state, data.get("turn_order"))
                 if "away_note" in data:
                     from autopass import set_away_note
                     set_away_note(state, player, data.get("away_note"))

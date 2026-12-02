@@ -12249,6 +12249,43 @@ class Round2SnowPickaxeHomesickAndCombat(unittest.TestCase):
         set_note_limit(self.state, 700)
         payload = web.api_payload(self.state, self.crops, player=P1)
         self.assertEqual(payload.get("note_max"), 700)
+        self.assertIn('id="settings-turn-order"', html)
+        self.assertIn("Turn order", html)
+        self.assertEqual(payload.get("turn_order"), "alternating")
+        from engine import set_turn_order
+        set_turn_order(self.state, "ai_first")
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        self.assertEqual(payload.get("turn_order"), "ai_first")
+
+
+class TurnOrderSetting(unittest.TestCase):
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = no_weed_rules()
+        self.state = fresh_state(self.crops, rules=self.rules)
+
+    def test_each_mode_picks_the_right_first_player_at_dawn(self):
+        from config import default_cli_player, default_web_player
+        from engine import apply_new_day_turns, first_player_for_day, set_turn_order, turn_order
+
+        self.assertEqual(turn_order(self.state), "alternating")
+        self.assertEqual(first_player_for_day(self.state), config_starting_player())
+        mid = self.state["current_player"]
+        set_turn_order(self.state, "ai_first")
+        self.assertEqual(self.state["current_player"], mid)
+        self.assertEqual(first_player_for_day(self.state), default_cli_player())
+        apply_new_day_turns(self.state, self.rules)
+        self.assertEqual(self.state["current_player"], default_cli_player())
+
+        set_turn_order(self.state, "human_first")
+        self.assertEqual(first_player_for_day(self.state), default_web_player())
+        apply_new_day_turns(self.state, self.rules)
+        self.assertEqual(self.state["current_player"], default_web_player())
+
+        set_turn_order(self.state, "alternating")
+        self.assertEqual(first_player_for_day(self.state), config_starting_player())
+        apply_new_day_turns(self.state, self.rules)
+        self.assertEqual(self.state["current_player"], config_starting_player())
 
 
 class AutopassTurns(unittest.TestCase):
