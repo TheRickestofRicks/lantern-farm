@@ -159,7 +159,9 @@ def ring_energy_bonus(state: dict | None, player: str | None, rules: dict | None
 
 def player_base_cap(state: dict | None, player: str | None, rules: dict | None = None) -> int:
     """The energy cap food and rest fill up to: the base max plus any ring bonus."""
-    return max_energy(rules) + ring_energy_bonus(state, player, rules)
+    from daytime import sleep_debt
+
+    return max(0, max_energy(rules) + ring_energy_bonus(state, player, rules) - sleep_debt(state, player))
 
 
 def energy_action_label(cost_verb: str, verb: str | None = None) -> str:
@@ -443,6 +445,10 @@ def together_rest_applies(state: dict, rules: dict | None = None) -> bool:
     from beds import bed_is_double
     from cabin import player_at_cabin_tile
 
+    from daytime import comforts_blocked
+
+    if any(comforts_blocked(state, n) for n in names):
+        return False
     if not promise_pair_worn(state, rules):
         return False
     if not bed_is_double(state):
@@ -589,8 +595,21 @@ def apply_homesickness_for_wake(state: dict, rules: dict | None = None) -> dict:
 def preview_wake_energy(state: dict, player: str, rules: dict | None = None) -> int:
     """Energy a player would wake with if the day turned right now."""
     rules = rules or load_rules()
+    import daytime
+
+    proj = daytime.project_sleep(state, player, rules)
+    # Tonight's sleep debt (this night's penalty included) lowers the cap.
+    base_cap = max(
+        0,
+        max_energy(rules) + ring_energy_bonus(state, player, rules) - int(proj["debt_after"]),
+    )
+    if proj["passout"] or daytime.comforts_blocked(state, player):
+        # Forced sleep and a long pass-out get no cabin comforts.
+        if is_player_in_cabin(state, player) or proj["passout"] or sleeps_in_sleeping_bag(state, player, rules):
+            return base_cap
+        return min(pass_out_energy(rules), base_cap)
     if is_player_in_cabin(state, player):
-        cap = player_base_cap(state, player, rules)
+        cap = base_cap
         if cabin_fire_will_burn(state, rules):
             cap += comfort_fire_bonus(rules)
         if player_ate_today(state, player, rules):
@@ -601,9 +620,9 @@ def preview_wake_energy(state: dict, player: str, rules: dict | None = None) -> 
             cap += comfort_together_bonus(rules)
         return cap
     if sleeps_in_sleeping_bag(state, player, rules):
-        energy = player_base_cap(state, player, rules)
+        energy = base_cap
     else:
-        energy = pass_out_energy(rules)
+        energy = min(pass_out_energy(rules), base_cap)
     penalty, _stacks, _heart = upcoming_homesickness_penalty(state, player, rules)
     return max(0, energy - penalty)
 
@@ -622,6 +641,11 @@ def player_energy_cap(state: dict, player: str, rules: dict | None = None) -> in
     return base
 
 
+def existing_slot(state: dict, player: str) -> dict:
+    slot = (state.get("players") or {}).get(player)
+    return slot if isinstance(slot, dict) else {}
+
+
 def apply_cabin_comfort(state: dict, rules: dict | None = None) -> dict:
     """Apply last night's fire, fed, and herbal-tea bonuses, then clear the fireplace.
 
@@ -637,25 +661,31 @@ def apply_cabin_comfort(state: dict, rules: dict | None = None) -> dict:
     fed = {}
     tea = {}
     wake = {}
+    import daytime
+
     for name in known_players():
         ate = player_ate_today(state, name, rules)
         drank = player_drank_herbal_tea(state, name)
-        slept = name in sleepers
-        fed[name] = bool(ate and slept)
-        tea[name] = bool(drank and slept)
-        if slept:
+        passed_out = bool((existing_slot(state, name)).get("long_passout"))
+        blocked = daytime.comforts_blocked(state, name)
+        slept = name in sleepers or passed_out
+        debt = daytime.sleep_debt(state, name)
+        fed[name] = bool(ate and slept and not blocked)
+        tea[name] = bool(drank and slept and not blocked)
+        if slept and blocked:
+            wake[name] = max(0, base + ring_energy_bonus(state, name, rules) - debt)
+        elif slept:
             wake[name] = (
-                base
-                + ring_energy_bonus(state, name, rules)
+                max(0, base + ring_energy_bonus(state, name, rules) - debt)
                 + (comfort_fire_bonus(rules) if fire else 0)
                 + (comfort_fed_bonus(rules) if ate else 0)
                 + (comfort_tea_bonus(rules) if drank else 0)
                 + (comfort_together_bonus(rules) if together else 0)
             )
         elif player_has_sleeping_bag(state, name, rules):
-            wake[name] = base + ring_energy_bonus(state, name, rules)
+            wake[name] = max(0, base + ring_energy_bonus(state, name, rules) - debt)
         else:
-            wake[name] = faint
+            wake[name] = min(faint, max(0, base + ring_energy_bonus(state, name, rules) - debt))
     # The fuel was for this night, whether or not anyone slept in the cabin.
     set_cabin_fire(state, False)
     set_stove_fueled(state, False)
@@ -901,7 +931,9 @@ def sleep_outlook(state: dict, player: str, rules: dict | None = None) -> str:
         line = f"You'll sleep in the cabin — {cap} energy tomorrow"
         if together_rest_applies(state, rules):
             line += ", sleeping close tonight"
-        return line
+        import daytime
+
+        return line + daytime.short_outlook_suffix(daytime.project_sleep(state, player, rules), rules)
     from hills import AREA_HILLS, AREA_TOWN, AREA_MINE
     area = str(player_slot(state, player).get("area") or "").strip().lower()
     if area == AREA_HILLS or area == "hills":
@@ -915,9 +947,12 @@ def sleep_outlook(state: dict, player: str, rules: dict | None = None) -> str:
     cap = preview_wake_energy(state, player, rules)
     penalty, _stacks, _heart = upcoming_homesickness_penalty(state, player, rules)
     note = f" (homesick -{penalty})" if penalty > 0 else ""
+    import daytime
+
+    suffix = daytime.short_outlook_suffix(daytime.project_sleep(state, player, rules), rules)
     if sleeps_in_sleeping_bag(state, player, rules):
-        return f"You'll sleep in the sleeping bag {where} — {cap} energy tomorrow{note}"
-    return f"You'll pass out {where} — {cap} energy tomorrow{note}"
+        return f"You'll sleep in the sleeping bag {where} — {cap} energy tomorrow{note}{suffix}"
+    return f"You'll pass out {where} — {cap} energy tomorrow{note}{suffix}"
 
 
 def player_slot(state: dict, player: str) -> dict:
@@ -2502,6 +2537,10 @@ def apply_new_day_turns(state: dict, rules: dict | None = None) -> None:
     starter = normalize_player(config_starting_player()) or normalize_player(rules.get("starting_player"))
     names = list(known_players()) or [p for p in (rules.get("players") or [])]
     existing = state.get("players") or {}
+    # Score last night's sleep (sleep debt, long pass-outs) before dawn comforts.
+    import daytime
+
+    daytime.apply_night_sleep(state, rules)
     comfort = apply_cabin_comfort(state, rules)
     # Homesickness is computed from last night's positions, before anyone is moved.
     homesick = apply_homesickness_for_wake(state, rules)
@@ -2526,6 +2565,10 @@ def apply_new_day_turns(state: dict, rules: dict | None = None) -> None:
             area = AREA_FARM
             spawned = True
         slept = is_cabin_place(area, row, col)
+        passed_out_long = bool(prev.get("long_passout"))
+        if passed_out_long:
+            # A 12-hour pass-out ends at home, in the cabin bed.
+            slept = True
         used_bag = (not slept) and player_has_sleeping_bag(state, key, rules)
         # A brand-new or unplaced player spawns on the farm cabin tile.
         # After a real night in the cabin, they wake at the interior bed.
@@ -2582,13 +2625,20 @@ def apply_new_day_turns(state: dict, rules: dict | None = None) -> None:
             wake = int(comfort["wake"][key])
         else:
             wake = cap if slept else faint
-        wake = max(0, int(wake) - int(homesick["penalty"].get(key) or 0))
+        wake = max(
+            0,
+            int(wake) - (0 if passed_out_long else int(homesick["penalty"].get(key) or 0)),
+        )
         # Start from last night's slot so XP, worn gear, and any later
         # fields survive the dawn rebuild. Only the daily fields are reset.
         slot = dict(prev)
         slot.update({
             "energy": wake,
-            "energy_max": wake if slept else cap + ring_energy_bonus(state, key, rules),
+            "energy_max": wake if slept else max(
+                0, cap + ring_energy_bonus(state, key, rules) - daytime.sleep_debt(state, key)
+            ),
+            "minute": daytime.wake_minute(state, key, rules),
+            "sleep_debt": daytime.sleep_debt(state, key),
             "ended_turn": False,
             "row": row,
             "col": col,
@@ -2599,7 +2649,10 @@ def apply_new_day_turns(state: dict, rules: dict | None = None) -> None:
             "homesickness": int(homesick["stacks"].get(key) or 0),
             "pack": normalize_pack(prev.get("pack")) if prev.get("pack") is not None else empty_pack(),
         })
-        for daily in ("ate_today", "ate_energy_today", "herbal_tea", "carry_home", "carry_reopened"):
+        for daily in (
+            "ate_today", "ate_energy_today", "herbal_tea", "carry_home", "carry_reopened",
+            "forced_sleep", "long_passout",
+        ):
             slot.pop(daily, None)
         from autopass import normalize_autopass, AUTOPASS_KEY
         if prev.get(AUTOPASS_KEY) is not None:
@@ -2627,6 +2680,8 @@ def apply_new_day_turns(state: dict, rules: dict | None = None) -> None:
                 "hp_max": hills_max_hp(rules),
                 "snacks_eaten": 0,
                 "pack": empty_pack(),
+                "minute": daytime.today_daylight(state, rules)[0],
+                "sleep_debt": 0,
             }
     state["players"] = slots
     fallback = next(iter(slots), "player1")
@@ -2836,6 +2891,10 @@ def migrate_state(state: dict, rules: dict | None = None) -> bool:
                 if "snacks_eaten" not in slot:
                     slot["snacks_eaten"] = 0
                     changed = True
+        from daytime import migrate_clock
+
+        if migrate_clock(state, rules):
+            changed = True
         from hills import migrate_hills
         if migrate_hills(state, rules):
             changed = True
@@ -7189,6 +7248,63 @@ def described_legal_actions(
 
 
 def do_action(
+    state: dict,
+    crops: dict,
+    command: str,
+    player: str | None = None,
+    rules: dict | None = None,
+) -> tuple[bool, str]:
+    """Apply one command, then charge the actor's clock for it (see daytime.py).
+
+    An action takes as many game minutes as it costs energy (walking: one per
+    tile), doubled outdoors at night. Reaching the end of the day awake puts
+    the player to sleep where they stand.
+    """
+    rules = rules or load_rules()
+    import daytime
+
+    words = str(command or "").strip().split()
+    verb = words[0].lower() if words else ""
+    actor = normalize_player(player) or normalize_player(state.get("current_player"))
+    slot_before = (state.get("players") or {}).get(actor) if actor else None
+    if (
+        not actor
+        or verb in daytime.FREE_VERBS
+        or not isinstance(slot_before, dict)
+        or slot_before.get("ended_turn")
+    ):
+        return _do_action_core(state, crops, command, player, rules)
+    day_before = state.get("day")
+    start_minute = daytime.player_minute(state, actor, rules)
+    area_before = slot_before.get("area")
+    try:
+        energy_before = int(slot_before.get("energy") or 0)
+    except (TypeError, ValueError):
+        energy_before = 0
+    ok, msg = _do_action_core(state, crops, command, player, rules)
+    slot = (state.get("players") or {}).get(actor)
+    if not ok or state.get("day") != day_before or not isinstance(slot, dict) or slot.get("ended_turn"):
+        return ok, msg
+    try:
+        energy_after = int(slot.get("energy") or 0)
+    except (TypeError, ValueError):
+        energy_after = energy_before
+    spent = max(0, energy_before - energy_after)
+    if spent <= 0:
+        return ok, msg
+    _minutes, day_over = daytime.charge_action(
+        state, actor, verb, spent, start_minute, area_before, rules
+    )
+    if day_over:
+        slot["forced_sleep"] = True
+        note = f"{display_name(actor)} runs out of day and falls asleep where they stand."
+        log_append(state, note, actor)
+        end_ok, end_msg = end_turn(state, crops, actor, rules)
+        return ok, f"{msg} {note} {end_msg}".strip()
+    return ok, msg
+
+
+def _do_action_core(
     state: dict,
     crops: dict,
     command: str,

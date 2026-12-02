@@ -625,5 +625,24 @@
     "upgrade": {
       "wood": 15
     }
+  },
+  "time": {
+    "day_minutes": 240,
+    "real_minutes_per_minute": 6,
+    "daylight": {
+      "spring": [60, 180],
+      "summer": [40, 200],
+      "autumn": [60, 180],
+      "winter": [77, 163]
+    },
+    "night_multiplier": 2,
+    "sleep": {
+      "needed": 80,
+      "hour_minutes": 10,
+      "penalty_per_hour": 10,
+      "pass_out_debt": 100,
+      "pass_out_minutes": 120,
+      "debt_after_pass_out": 50
+    }
   }
 }

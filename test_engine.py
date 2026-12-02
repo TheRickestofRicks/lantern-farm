@@ -15052,3 +15052,280 @@ class CabinBeds20261202(unittest.TestCase):
         self.assertEqual(payload["bed"]["kind"], "double")
         self.assertNotIn("build double bed", payload.get("actions") or [])
         self.assertEqual(payload["view_tiles"][0][0].get("bed_kind"), "double")
+
+
+class TimeMechanics(unittest.TestCase):
+    """LUM-76: per-player clock, daylight, night doubling, sleep debt, pass-out."""
+
+    def setUp(self):
+        import daytime
+        self.dt = daytime
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        self.state["current_player"] = P1
+        self.slot1 = self.state["players"][P1]
+        self.slot2 = self.state["players"][P2]
+
+    def _act(self, command, player=P1):
+        return do_action(self.state, self.crops, command, player=player, rules=self.rules)
+
+    def _till_ready(self):
+        kit_out(self.state, P1)
+        stand(self.state, P1, 3, 3)
+
+    def _end_both(self):
+        first = self.state["current_player"]
+        second = P2 if first == P1 else P1
+        ok, msg = self._act("end turn", first)
+        self.assertTrue(ok, msg)
+        ok, msg = self._act("end turn", second)
+        self.assertTrue(ok, msg)
+
+    def test_clock_text_and_daylight_by_season(self):
+        self.assertEqual(self.dt.format_clock(0, self.rules), "00:00")
+        self.assertEqual(self.dt.format_clock(60, self.rules), "06:00")
+        self.assertEqual(self.dt.format_clock(120, self.rules), "12:00")
+        self.assertEqual(self.dt.format_clock(240, self.rules), "24:00")
+        self.assertEqual(self.dt.daylight("summer", self.rules), (40, 200))
+        self.assertEqual(self.dt.daylight("spring", self.rules), (60, 180))
+        self.assertEqual(self.dt.daylight("autumn", self.rules), (60, 180))
+        self.assertEqual(self.dt.daylight("winter", self.rules), (77, 163))
+        # Every season is centred on midday.
+        for season in ("spring", "summer", "autumn", "winter"):
+            rise, sset = self.dt.daylight(season, self.rules)
+            self.assertEqual(rise + sset, 240)
+
+    def test_a_fresh_day_starts_at_sunrise_with_no_debt(self):
+        for slot in (self.slot1, self.slot2):
+            self.assertEqual(slot["minute"], 60)
+            self.assertEqual(slot["sleep_debt"], 0)
+        self.assertEqual(self.dt.sky_state(self.state, P1, self.rules), "sun")
+
+    def test_actions_cost_minutes_equal_to_their_energy(self):
+        self._till_ready()
+        before = self.slot1["energy"]
+        ok, msg = self._act("till 3 3")
+        self.assertTrue(ok, msg)
+        spent = before - self.slot1["energy"]
+        self.assertGreater(spent, 0)
+        self.assertEqual(self.slot1["minute"], 60 + spent)
+        self.assertEqual(self.slot2["minute"], 60)
+
+    def test_free_actions_cost_no_minutes(self):
+        self._act("look")
+        self.assertEqual(self.slot1["minute"], 60)
+
+    def test_walking_is_one_minute_per_tile(self):
+        stand(self.state, P1, 2, 1)
+        before = self.slot1["energy"]
+        ok, msg = self._act("move right")
+        self.assertTrue(ok, msg)
+        self.assertGreater(before - self.slot1["energy"], 0)
+        self.assertEqual(self.slot1["minute"], 61)
+
+    def test_night_doubles_outdoor_minutes_but_not_energy(self):
+        self._till_ready()
+        self.slot1["minute"] = 190  # spring sunset is 180
+        self.assertTrue(self.dt.is_night(self.state, P1, self.rules))
+        self.assertEqual(self.dt.sky_state(self.state, P1, self.rules), "moon")
+        before = self.slot1["energy"]
+        ok, msg = self._act("till 3 3")
+        self.assertTrue(ok, msg)
+        spent = before - self.slot1["energy"]
+        self.assertEqual(self.slot1["minute"], 190 + 2 * spent)
+
+    def test_early_morning_before_sunrise_is_night_too(self):
+        self.slot1["minute"] = 30
+        self.assertTrue(self.dt.is_night(self.state, P1, self.rules))
+        self.slot1["minute"] = 60
+        self.assertFalse(self.dt.is_night(self.state, P1, self.rules))
+
+    def test_indoors_and_the_mine_never_double(self):
+        night = 200
+        args = (self.state, P1, "till", 10, night)
+        self.assertEqual(self.dt.action_minutes(*args, "farm", self.rules), 20)
+        self.assertEqual(self.dt.action_minutes(*args, "hills", self.rules), 20)
+        self.assertEqual(self.dt.action_minutes(*args, "town", self.rules), 20)
+        self.assertEqual(self.dt.action_minutes(*args, "cabin", self.rules), 10)
+        self.assertEqual(self.dt.action_minutes(*args, "mine", self.rules), 10)
+        self.assertEqual(self.dt.action_minutes(self.state, P1, "till", 10, 100, "farm", self.rules), 10)
+
+    def test_hooks_default_to_no_change(self):
+        self.assertEqual(self.dt.tool_minute_factor(self.state, P1, "till", self.rules), 1.0)
+        self.assertFalse(self.dt.lantern_removes_night_penalty(self.state, P1))
+
+    def test_sleep_projection_and_penalty_maths(self):
+        # Spring: the next sunrise is minute 60, so sleep = minutes left + 60.
+        cases = [
+            (60, 240, True, 0),    # long night
+            (160, 140, True, 0),
+            (180, 120, True, 0),   # needs 80, gets 120
+            (220, 80, True, 0),    # exactly enough
+            (221, 79, False, 0),   # 1 minute short is under an hour: no penalty
+            (230, 70, False, 10),  # 10 short is a full hour
+            (235, 65, False, 10),  # 15 short is still one hour
+            (240, 60, False, 20),  # 20 short is two hours
+        ]
+        for minute, slept, full, penalty in cases:
+            self.slot1["minute"] = minute
+            proj = self.dt.project_sleep(self.state, P1, self.rules)
+            self.assertEqual(proj["minutes"], slept, minute)
+            self.assertEqual(proj["full"], full, minute)
+            self.assertEqual(proj["penalty"], penalty, minute)
+
+    def test_debt_stacks_and_a_full_sleep_clears_it(self):
+        self.slot1["sleep_debt"] = 30
+        self.slot1["minute"] = 240
+        proj = self.dt.project_sleep(self.state, P1, self.rules)
+        self.assertEqual(proj["debt_after"], 50)
+        self.slot1["minute"] = 100
+        proj = self.dt.project_sleep(self.state, P1, self.rules)
+        self.assertEqual(proj["debt_after"], 0)
+        # A sub-hour miss neither adds debt nor clears it.
+        self.slot1["minute"] = 221
+        proj = self.dt.project_sleep(self.state, P1, self.rules)
+        self.assertEqual(proj["debt_after"], 30)
+
+    def test_short_night_lowers_next_day_energy_and_cap(self):
+        inside(self.state, P1, "bed")
+        inside(self.state, P2, "bed")
+        self.slot1["minute"] = 230
+        self.slot2["minute"] = 100
+        self._end_both()
+        s1, s2 = self.state["players"][P1], self.state["players"][P2]
+        self.assertEqual(s1["sleep_debt"], 10)
+        self.assertEqual(s1["energy"], 90)
+        self.assertEqual(s1["energy_max"], 90)
+        self.assertEqual(s2["sleep_debt"], 0)
+        self.assertEqual(s2["energy"], 100)
+        self.assertEqual(s1["minute"], 60)
+        self.assertEqual(s2["minute"], 60)
+        self.assertEqual(engine.player_base_cap(self.state, P1, self.rules), 90)
+        log_text = " ".join(str(e.get("text") or "") for e in (self.state.get("log") or []))
+        self.assertIn("slept only 70 of 80 minutes", log_text)
+
+    def test_debt_carries_across_nights_then_a_full_night_clears_it(self):
+        inside(self.state, P1, "bed")
+        inside(self.state, P2, "bed")
+        self.slot1["minute"] = 240
+        self.slot2["minute"] = 100
+        self._end_both()
+        self.assertEqual(self.state["players"][P1]["sleep_debt"], 20)
+        self.assertEqual(self.state["players"][P1]["energy"], 80)
+        self.state["current_player"] = P1
+        self.state["players"][P1]["minute"] = 240
+        self.state["players"][P2]["minute"] = 100
+        self._end_both()
+        self.assertEqual(self.state["players"][P1]["sleep_debt"], 40)
+        self.assertEqual(self.state["players"][P1]["energy"], 60)
+        self.state["current_player"] = P1
+        self.state["players"][P1]["minute"] = 120
+        self.state["players"][P2]["minute"] = 120
+        self._end_both()
+        self.assertEqual(self.state["players"][P1]["sleep_debt"], 0)
+        self.assertEqual(self.state["players"][P1]["energy"], 100)
+
+    def test_debt_lowers_the_cap_under_cabin_comforts_and_rings(self):
+        inside(self.state, P1, "bed")
+        inside(self.state, P2, "bed")
+        self.slot1["sleep_debt"] = 30
+        self.slot1["minute"] = 100
+        self.slot2["minute"] = 100
+        engine.set_cabin_fire(self.state, True)
+        # The preview and the real morning agree: 100 - 0 debt (full sleep clears it) + fire.
+        self.assertEqual(engine.preview_wake_energy(self.state, P1, self.rules), 100 + 10)
+        self.slot1["minute"] = 240
+        # 30 debt + 20 new = 50 debt: cap 50, fire still adds on top.
+        self.assertEqual(engine.preview_wake_energy(self.state, P1, self.rules), 100 - 50 + 10)
+        self._end_both()
+        self.assertEqual(self.state["players"][P1]["energy"], 100 - 50 + 10)
+
+    def test_outlook_only_gains_words_when_the_night_costs_something(self):
+        inside(self.state, P1, "bed")
+        self.slot1["minute"] = 120
+        self.assertEqual(
+            sleep_outlook(self.state, P1, self.rules), "You'll sleep in the cabin — 100 energy tomorrow"
+        )
+        self.slot1["minute"] = 235
+        text = sleep_outlook(self.state, P1, self.rules)
+        self.assertIn("short sleep (65 of 80 minutes): -10 max energy", text)
+
+    def test_reaching_the_end_of_the_day_forces_sleep_where_you_stand(self):
+        self._till_ready()
+        self.slot1["minute"] = 239
+        ok, msg = self._act("till 3 3")
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.slot1["minute"], 240)
+        self.assertTrue(self.slot1["ended_turn"])
+        self.assertTrue(self.slot1.get("forced_sleep"))
+        self.assertIn("falls asleep where they stand", msg)
+        self.assertEqual(self.state["current_player"], P2)
+
+    def test_forced_sleep_gets_no_cabin_comforts_and_flags_clear_at_dawn(self):
+        inside(self.state, P1, "bed")
+        inside(self.state, P2, "bed")
+        engine.set_cabin_fire(self.state, True)
+        self.slot1["minute"] = 240
+        self.slot1["forced_sleep"] = True
+        self.slot2["minute"] = 100
+        self._end_both()
+        s1, s2 = self.state["players"][P1], self.state["players"][P2]
+        # P1: 20 short = 2 hours = -20, no fire bonus. P2 keeps the fire.
+        self.assertEqual(s1["energy"], 80)
+        self.assertEqual(s2["energy"], 110)
+        self.assertNotIn("forced_sleep", s1)
+
+    def test_debt_of_a_hundred_is_a_twelve_hour_pass_out_at_home(self):
+        self._till_ready()
+        inside(self.state, P2, "bed")
+        engine.set_cabin_fire(self.state, True)
+        self.slot1["sleep_debt"] = 90
+        self.slot1["minute"] = 240
+        self.slot2["minute"] = 100
+        self._end_both()
+        s1 = self.state["players"][P1]
+        self.assertEqual(s1["area"], "cabin")
+        self.assertEqual((s1["row"], s1["col"]), tuple(__import__("cabin").CABIN_BED))
+        self.assertEqual(s1["sleep_debt"], 50)
+        self.assertEqual(s1["minute"], 60 + 120)
+        self.assertEqual(s1["energy"], 50)
+        self.assertEqual(s1["energy_max"], 50)
+        self.assertNotIn("long_passout", s1)
+        self.assertEqual(self.state["players"][P2]["minute"], 60)
+        log_text = " ".join(str(e.get("text") or "") for e in (self.state.get("log") or []))
+        self.assertIn("passed out for 12 hours", log_text)
+
+    def test_outlook_warns_of_the_twelve_hour_pass_out(self):
+        inside(self.state, P1, "bed")
+        self.slot1["sleep_debt"] = 90
+        self.slot1["minute"] = 240
+        self.assertIn("you'd pass out for 12 hours", sleep_outlook(self.state, P1, self.rules))
+
+    def test_old_saves_migrate_to_sunrise_with_no_debt(self):
+        for slot in self.state["players"].values():
+            slot.pop("minute", None)
+            slot.pop("sleep_debt", None)
+        self.assertTrue(engine.migrate_state(self.state, self.rules))
+        for slot in self.state["players"].values():
+            self.assertEqual(slot["minute"], 60)
+            self.assertEqual(slot["sleep_debt"], 0)
+        self.assertFalse(engine.migrate_state(self.state, self.rules))
+
+    def test_each_player_spends_their_own_minutes(self):
+        self._till_ready()
+        self._act("till 3 3")
+        self.assertGreater(self.slot1["minute"], 60)
+        self.assertEqual(self.slot2["minute"], 60)
+
+    def test_time_view_reports_clock_sun_and_sleep_preview(self):
+        view = self.dt.time_view(self.state, P1, self.rules)
+        self.assertEqual(view["clock"], "06:00")
+        self.assertEqual(view["sunrise_clock"], "06:00")
+        self.assertEqual(view["sunset_clock"], "18:00")
+        self.assertEqual(view["sky"], "sun")
+        self.assertEqual(view["sleep"]["minutes"], 240)
+        self.assertEqual(view["players"][P2]["clock"], "06:00")
+        lines = self.dt.look_lines(self.state, P1, self.rules)
+        self.assertIn("sunrise 06:00, sunset 18:00", lines[0])
+        self.assertIn("Tonight:", lines[1])
