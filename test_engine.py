@@ -9773,6 +9773,51 @@ class FrostAndWitheredDisplay(unittest.TestCase):
         self.assertIn("withered", msg.lower())
         self.assertIsNone(get_tile(state, 1, 1)["crop"])
 
+    def test_frost_bitten_whole_plant_harvest_leaves_no_withered_plant(self):
+        """Lettuce and spinach are pulled up whole; frost-bitten harvest clears the plot."""
+        state = fresh_state(self.crops, rules=self.rules)
+        ensure_test_chest(state, self.rules)
+        for col, kind in ((1, "lettuce"), (2, "spinach")):
+            tile = self._plot(state, 1, col, kind, "frost_bitten", growth=100, days_grown=8)
+            self.assertTrue(
+                crop_can_be_harvested(tile["crop"], crop_info(self.crops, kind), state, self.crops)
+            )
+            before = int(state["inventory"].get(kind) or 0)
+            look = describe_tile(state, self.crops, 1, col)
+            self.assertIn("frost-bitten", look)
+            self.assertIn("left clear", look)
+            self.assertNotIn("must be cleared", look)
+            ok, msg = harvest(state, self.crops, 1, col)
+            self.assertTrue(ok, msg)
+            self.assertIn("frost-bitten", msg)
+            self.assertNotIn("cleared", msg.lower())
+            self.assertNotIn("spent", msg.lower())
+            self.assertGreaterEqual(int(state["inventory"].get(kind) or 0), before + 1)
+            cleared = get_tile(state, 1, col)
+            self.assertIsNone(cleared["crop"])
+            self.assertTrue(cleared.get("tilled"))
+            self.assertEqual(int(cleared.get("untilled_in") or 0), 5)
+
+    def test_frost_bitten_regrowing_harvest_still_leaves_a_withered_plant(self):
+        """Regrowing crops are unaffected: one frost-bitten harvest, then a withered plant."""
+        state = fresh_state(self.crops, rules=self.rules)
+        ensure_test_chest(state, self.rules)
+        tile = self._plot(state, 1, 1, "tomato", "frost_bitten", growth=100, days_grown=16)
+        self.assertTrue(
+            crop_can_be_harvested(tile["crop"], crop_info(self.crops, "tomato"), state, self.crops)
+        )
+        look = describe_tile(state, self.crops, 1, 1)
+        self.assertIn("frost-bitten", look)
+        self.assertIn("must be cleared", look)
+        ok, msg = harvest(state, self.crops, 1, 1)
+        self.assertTrue(ok, msg)
+        self.assertIn("frost-bitten", msg)
+        self.assertIn("cleared", msg.lower())
+        crop = get_tile(state, 1, 1)["crop"]
+        self.assertIsNotNone(crop)
+        self.assertEqual(crop["stage"], "withered")
+        self.assertNotEqual(crop["stage"], "regrowing")
+
     def test_withered_and_frost_bitten_look_hides_water_and_revert(self):
         state = fresh_state(self.crops, rules=self.rules)
         self._plot(state, 1, 1, "lettuce", "withered", growth=40, days_grown=4)

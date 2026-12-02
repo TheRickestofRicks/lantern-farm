@@ -3882,12 +3882,21 @@ def harvest(state: dict, crops: dict, row, col, player: str | None = None) -> tu
     grant_xp(state, player, "farming", farming_xp("harvest", load_rules()))
 
     if crop.get("stage") == "frost_bitten":
-        crop["stage"] = "withered"
         noun = crop_name_plural(kind, info, yield_n)
-        msg = _with_overflow(
-            f"{who(player, 'harvest', 'harvests')} {yield_n} frost-bitten {noun} at {here}. "
-            "The plant is spent and will need to be cleared."
-        )
+        # Whole-plant (single-harvest) crops are pulled up, so the plot
+        # clears the same way a normal harvest of that crop does.
+        if regrow_days(info) > 0 or is_perennial(info):
+            crop["stage"] = "withered"
+            msg = _with_overflow(
+                f"{who(player, 'harvest', 'harvests')} {yield_n} frost-bitten {noun} at {here}. "
+                "The plant is spent and will need to be cleared."
+            )
+        else:
+            tile["crop"] = None
+            reset_till_hold(tile)
+            msg = _with_overflow(
+                f"{who(player, 'harvest', 'harvests')} {yield_n} frost-bitten {noun} at {here}."
+            )
         log_append(state, msg, player)
         return True, msg
     if regrow_days(info) > 0 or is_perennial(info):

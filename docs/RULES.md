@@ -146,7 +146,7 @@ The 7-day forecast is made fresh each morning. Tomorrow is right 90% of the time
 
 Aurora nights are always forecast accurately, and they never appear as a mistaken forecast for some other day. An aurora is a clear night, made for work at the Creation Table.
 
-On a snow day, and again on the first dawn of winter, frost hits annuals that are not frost-hardy. A ripe plant becomes frost-bitten (you can harvest the fruit once, then clear the plant). An unripe plant withers. Perennials and frost-hardy crops are safe. Frost-hardy crops are turnip, radish, carrot, beet, and kabocha. Pumpkin is not frost-hardy.
+On a snow day, and again on the first dawn of winter, frost hits annuals that are not frost-hardy. A ripe plant becomes frost-bitten and can be harvested once. A whole-plant (single-harvest) crop leaves the plot clear, the same as a normal harvest; a regrowing or perennial plant is then spent and must be cleared. An unripe plant withers. Perennials and frost-hardy crops are safe. Frost-hardy crops are turnip, radish, carrot, beet, and kabocha. Pumpkin is not frost-hardy.
 
 ---
 

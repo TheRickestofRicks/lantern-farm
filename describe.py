@@ -385,9 +385,13 @@ def describe_tile(state: dict, crops: dict, row: int, col: int) -> str:
             f").{fertilizer_phrase(tile, state, crops)}{ground_bit}{who_bit}{weed_bit} (sprite: {key})"
         )
     if stage == "frost_bitten":
+        if regrow_days(info) > 0 or is_perennial(info):
+            leftover = "The fruit can still be harvested once, then the plant must be cleared."
+        else:
+            leftover = "It can still be harvested once, and the plot will be left clear."
         return (
             f"  {here} — a frost-bitten {kind}. "
-            "The fruit can still be harvested once, then the plant must be cleared."
+            f"{leftover}"
             f" Planted on day {crop.get('planted_day', '?')}."
             f"{fertilizer_phrase(tile, state, crops)}{ground_bit}{who_bit}{weed_bit} (sprite: {key})"
         )
@@ -686,7 +690,7 @@ def describe_state(
         "not print numbers. You can pick a little early, but a healthier, fully grown "
         "plant is more likely to give a fuller harvest (strawberries 1–3, kabocha and "
         "roots 1–2, always at least one). Plants only wither after a long drought if "
-        "they are already struggling, or after several days out of season. "
+        "they are already struggling, or after several days out of season. A frost-bitten whole-plant crop (lettuce, spinach, and other single-harvest kinds) can still be harvested once, and the plot is left clear, the same as a normal harvest of that crop. A frost-bitten regrowing or perennial plant can be harvested once, then the spent plant must be cleared. "
         f"The cabin is always top-right (row {CABIN_ROW} col {CABIN_COL}). "
         "A planted or tilled plot may sprout a gentle weed at day turn; "
         "pluck it with `pluck <row> <col>` (5 energy, key Q) before the next "

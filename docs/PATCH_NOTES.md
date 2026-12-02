@@ -2,6 +2,7 @@
 
 ## 2026-12-02
 
+- Harvesting a frost-bitten whole-plant crop (lettuce, spinach, and other single-harvest kinds) now leaves the plot clear, the same as a normal harvest of that crop, instead of a withered plant. A frost-bitten regrowing or perennial plant can still be harvested once, then the spent plant must be cleared.
 - Better tools now take less time as well as less energy (`time.tool_minute_factors`): copper 0.85, iron 0.70, gold 0.50 (50% less time), and 0.40 if a tier above gold (such as runestone) exists. Walking is not affected. Legal action labels show the shortened time.
 - Legal action labels, and the matching web buttons, now show the time an action takes next to its energy (for example `move down (to r2 c3, 5 energy, 5 min)`). The figure comes from the same function that charges the clock, so walking stays 1 minute per energy and is never doubled, while outdoor work still shows the night-doubled minutes when it applies.
 - The web status bar now uses each player's debt-adjusted energy cap, so sleep debt 15 shows as 3/85 (matching Text View `look`) instead of 3/100.
@@ -171,7 +172,7 @@ Rick and Lumen’s first official-project day on Lantern Farm. A full day of eng
 
 ### Frost and snowy hills
 
-- On a snow day, and on the first morning of winter even if it is sunny, non-hardy annuals are caught by frost. Unripe plants are killed; ripe fruit becomes frost-bitten and can be harvested once, then the spent plant must be cleared. Hardy crops (turnip, radish, carrot, beet, and kabocha) stand the frost and do not wither from winter air alone. Perennials still go dormant for the season. (`this change`)
+- On a snow day, and on the first morning of winter even if it is sunny, non-hardy annuals are caught by frost. Unripe plants are killed; ripe fruit becomes frost-bitten and can be harvested once. A whole-plant crop then leaves the plot clear; a regrowing or perennial plant is spent and must be cleared. Hardy crops (turnip, radish, carrot, beet, and kabocha) stand the frost and do not wither from winter air alone. Perennials still go dormant for the season. (`this change`)
 - Storybook hills on a snow day are mostly snow: a packed-snow path with only sparse edge tufts, a quieter hillside, and bare winter trees, stumps, and mushroom logs with snow on top. Frost-bitten crop sprites were added for the plants frost can bite. (`this change`)
 - Withered and frost-bitten plants no longer show “watered today” or the bare-soil “days left until it reverts” countdown. (`this change`)
 
