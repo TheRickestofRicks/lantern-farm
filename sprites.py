@@ -2,7 +2,17 @@
 
 from __future__ import annotations
 
+import base64
+import functools
+from pathlib import Path
+
 SIZE = 160
+
+# Tree species that have their own sprites (hills.TREE_SPECIES must match; a test checks).
+# Stages that carry a species in the sprite key. Mushroom logs stay generic.
+TREE_KINDS = ("chestnut", "oak", "maple")
+TREE_KIND_STAGES = ("sapling", "young", "grown", "stump")
+CLASSIC_TREES = Path(__file__).resolve().parent / "static" / "classic" / "trees"
 
 
 VINE_STAGES = frozenset({"seed", "sprouting", "seedling"})
@@ -150,7 +160,11 @@ def sprite_key(tile: dict, weather: str | None = None, row: int | None = None, c
             key += "_snow"
         tree = tile.get("tree") if isinstance(tile.get("tree"), dict) else None
         if tree and tree.get("stage"):
-            key += f"_tree_{tree['stage']}"
+            species = str(tree.get("species") or "").strip().lower()
+            if species in TREE_KINDS and tree["stage"] in TREE_KIND_STAGES:
+                key += f"_tree_{species}_{tree['stage']}"
+            else:
+                key += f"_tree_{tree['stage']}"
         forage = tile.get("forage") if isinstance(tile.get("forage"), dict) else None
         if forage and forage.get("kind"):
             key += f"_forage_{forage['kind']}"
@@ -201,6 +215,7 @@ def _parse_hills_sprite_key(key: str) -> dict | None:
     raw = key
     forage = None
     tree = None
+    tree_kind = None
     snow = False
     # forage and tree suffixes, longest first
     for kind in ("oyster_mushroom", "wild_mushroom", "wild_onion", "wild_berry", "chestnut"):
@@ -209,12 +224,23 @@ def _parse_hills_sprite_key(key: str) -> dict | None:
             forage = kind
             raw = raw[: -len(suffix)]
             break
-    for stage in ("mushroom_log", "sapling", "young", "grown", "stump"):
-        suffix = "_tree_" + stage
-        if raw.endswith(suffix):
-            tree = stage
-            raw = raw[: -len(suffix)]
+    for kind_name in TREE_KINDS:
+        for stage in TREE_KIND_STAGES:
+            suffix = f"_tree_{kind_name}_{stage}"
+            if raw.endswith(suffix):
+                tree = stage
+                tree_kind = kind_name
+                raw = raw[: -len(suffix)]
+                break
+        if tree:
             break
+    if not tree:
+        for stage in ("mushroom_log", "sapling", "young", "grown", "stump"):
+            suffix = "_tree_" + stage
+            if raw.endswith(suffix):
+                tree = stage
+                raw = raw[: -len(suffix)]
+                break
     if raw.endswith("_snow"):
         snow = True
         raw = raw[: -len("_snow")]
@@ -233,6 +259,7 @@ def _parse_hills_sprite_key(key: str) -> dict | None:
         "type": typ,
         "closed": raw.endswith("closed"),
         "tree": tree,
+        "tree_kind": tree_kind,
         "forage": forage,
         "snow": snow,
         "hills": True,
@@ -1424,7 +1451,24 @@ def _hills_ground(kind: str, snow: bool = False) -> str:
     return "\n".join(bits)
 
 
-def _tree_overlay(stage: str) -> str:
+@functools.lru_cache(maxsize=64)
+def _classic_tree_image(kind: str, stage: str, snow: bool) -> str | None:
+    """The classic per-kind tree art (PIL-drawn, see static/classic/sources) as an <image>."""
+    if kind not in TREE_KINDS or stage not in TREE_KIND_STAGES:
+        return None
+    path = CLASSIC_TREES / f"tree_{kind}_{stage}{'_snow' if snow else ''}.png"
+    try:
+        data = base64.b64encode(path.read_bytes()).decode("ascii")
+    except OSError:
+        return None
+    return f'<image href="data:image/png;base64,{data}" x="0" y="0" width="{SIZE}" height="{SIZE}"/>'
+
+
+def _tree_overlay(stage: str, kind: str | None = None, snow: bool = False) -> str:
+    if kind:
+        art = _classic_tree_image(kind, stage, bool(snow))
+        if art:
+            return art
     if stage == "stump":
         return (
             '<ellipse cx="80" cy="108" rx="18" ry="8" fill="#5a3a22"/>'
@@ -1530,7 +1574,7 @@ def svg_hills_tile(info: dict) -> str:
     if typ == "mine_entrance":
         layers.append(_mine_entrance_overlay(closed=bool(info.get("closed", True))))
     if info.get("tree"):
-        layers.append(_tree_overlay(info["tree"]))
+        layers.append(_tree_overlay(info["tree"], info.get("tree_kind"), bool(info.get("snow"))))
     if info.get("forage"):
         layers.append(_forage_overlay(info["forage"]))
     return _svg("\n".join(layers))

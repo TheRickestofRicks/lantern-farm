@@ -1,0 +1,4 @@
+GenerateImage, 1:1 (1024), refs = existing overlay_tree_<stage>.jpg (summer); summer + keyed tree_grown_snow.png/tree_stump_snow.png (snow).
+Summer: "[subject]. Top-down game tile overlay, painted in a soft parchment ink-and-watercolour style: warm brown inks, gentle pigment blooms, fine hatching, no thick comic outline. Subject only, centered, filling the cell comfortably, on a flat vivid magenta/rose background, no ground, no soil, no text, no frame, no signature. Match the style, line quality, framing and scale of the reference painting."
+Snow: "A winter version of the [kind stage] in the reference: same size/trunk/shape, bare (dried leaves clinging for sapling/oak), light dusting of white snow on upper sides of branches, snow mound at base. Same style. Subject only, centered, same framing, flat vivid magenta/rose background..."
+Key: key.py (alpha from B-G channel vs bg, unpremultiply, pink despill), resize 512 LANCZOS.

@@ -18,7 +18,6 @@ New bugs get logged in this section first (this used to be docs/BUGS.md, folded 
 Severity: **critical** (blocks play or loses saves), **major** (a feature is broken but there's a workaround), **minor** (cosmetic or inconsistent).
 
 ### Open
-- Tree art per kind (Rick, 2026-12-02): chestnut, oak and maple all draw with the same three sprites (`tree_sapling`, `tree_young`, `tree_grown`, plus stump and mushroom log; each has a snow twin). The sprite key carries only the stage (`hills_grass_tree_sapling`), never the kind. Only the chestnut has its own dropped-nut art (`forage_chestnut`); the acorn and maple seed have item icons but no tree art. Needs hand-drawn sprites per kind (sapling, young, grown, stump, snow twins) and the kind added to the sprite key.
 - Strawberry runners spread onto a neighbouring tile but show the generic seed sprite. Expected: a unique runner sprite (small leaf/runner start). Seen Day 79 at r3c1 next to r3c2. (Rick, 2026-11-29)
 | Found | Bug | Severity | Notes |
 |---|---|---|---|
@@ -118,6 +117,7 @@ High means it goes in next; medium means it's wanted soon but waits on something
 
 ## In (2026-12-02)
 
+- Tree art per kind: chestnut, oak and maple each have their own sapling, young, grown and stump sprites, with snow twins, in both art styles. Sprite keys carry the kind (`hills_grass_tree_oak_grown`); a pack without a kind sprite falls back to the generic tree. Mushroom logs stay generic. Storybook art is image-generated in the existing style (prompts in `static/packs/storybook/sources/tree_kinds_prompts.md`); Classic art is drawn in code (`static/classic/sources/draw_trees.py`). Still to do: kind-specific wood and the dropped-nut style art for acorn and maple seed.
 - Trees do not grow in winter (saplings, young trees, stumps); they resume in spring.
 - End-turn note length is a farm setting (default 400, 100 to 1000) and cuts end with an ellipsis at a word boundary.
 - Minor fixes: end-turn button and outlook show the real energy tomorrow (sleeping bag, homesickness); faint wording; aurora tooltip; farming XP on every harvest; uncountable crop plurals.

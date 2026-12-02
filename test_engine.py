@@ -6003,7 +6003,8 @@ class HillsJsdomUi(unittest.TestCase):
             self.assertIn("hills", (data["aria"] or "").lower())
             srcs = " ".join(data.get("imgSrcs") or [])
             self.assertIn("hills_grass.png", srcs)
-            self.assertIn("tree_grown.png", srcs)
+            # Trees draw with their species sprite (chestnut, oak or maple).
+            self.assertRegex(srcs, r"tree_(chestnut|oak|maple)_grown\.png")
             self.assertIn("mine_entrance_closed.png", srcs)
 
 
@@ -13273,3 +13274,168 @@ class ForagingXp(unittest.TestCase):
         self.assertTrue(ok, msg)
         self.assertEqual(int(player_xp_map(state, P1)["foraging"]), before + 3)
         self.assertEqual(total_xp(state, P1), before_total + 3)
+
+
+class TreeKindSprites20261202(unittest.TestCase):
+    """Chestnut, oak and maple trees have their own sprites, with a generic fallback."""
+
+    KINDS = ("chestnut", "oak", "maple")
+    STAGES = ("sapling", "young", "grown", "stump")
+
+    def _man(self):
+        return json.loads((Path(__file__).parent / "static/packs/storybook/manifest.json").read_text())
+
+    def test_sprite_key_carries_the_species_and_parses_back(self):
+        from sprites import parse_sprite_key
+        for kind in self.KINDS:
+            for stage in self.STAGES:
+                tile = {"type": "grass", "tree": {"stage": stage, "species": kind}}
+                key = sprite_key(tile)
+                self.assertEqual(key, f"hills_grass_tree_{kind}_{stage}")
+                info = parse_sprite_key(key)
+                self.assertEqual((info["tree"], info["tree_kind"], info["snow"]), (stage, kind, False))
+                snow_key = sprite_key(tile, "snow")
+                self.assertEqual(snow_key, f"hills_grass_snow_tree_{kind}_{stage}")
+                info = parse_sprite_key(snow_key)
+                self.assertEqual((info["tree"], info["tree_kind"], info["snow"]), (stage, kind, True))
+        hill = parse_sprite_key("hillside_snow_tree_oak_grown")
+        self.assertEqual((hill["type"], hill["tree"], hill["tree_kind"], hill["snow"]), ("hillside", "grown", "oak", True))
+
+    def test_forage_chestnut_combines_with_every_tree_kind(self):
+        from sprites import parse_sprite_key
+        for kind in self.KINDS:
+            tile = {"type": "grass", "tree": {"stage": "grown", "species": kind},
+                    "forage": {"kind": "chestnut"}}
+            key = sprite_key(tile)
+            self.assertEqual(key, f"hills_grass_tree_{kind}_grown_forage_chestnut")
+            info = parse_sprite_key(key)
+            self.assertEqual((info["tree"], info["tree_kind"], info["forage"]), ("grown", kind, "chestnut"))
+        # A chestnut forage item on a bare tile, and a chestnut tree with no forage, stay distinct.
+        bare = parse_sprite_key("hills_grass_forage_chestnut")
+        self.assertEqual((bare["tree"], bare["tree_kind"], bare["forage"]), (None, None, "chestnut"))
+        lone = parse_sprite_key("hills_grass_tree_chestnut_grown")
+        self.assertEqual((lone["tree_kind"], lone["forage"]), ("chestnut", None))
+
+    def test_old_generic_keys_and_mushroom_logs_are_unchanged(self):
+        from sprites import parse_sprite_key
+        for stage in self.STAGES + ("mushroom_log",):
+            info = parse_sprite_key(f"hills_grass_tree_{stage}")
+            self.assertEqual((info["tree"], info["tree_kind"]), (stage, None))
+        for tree in ({"stage": "grown"}, {"stage": "grown", "species": "pine"}, {"stage": "grown", "species": ""}):
+            self.assertEqual(sprite_key({"type": "grass", "tree": tree}), "hills_grass_tree_grown")
+        log = {"type": "grass", "tree": {"stage": "mushroom_log", "species": "oak"}}
+        self.assertEqual(sprite_key(log), "hills_grass_tree_mushroom_log")
+        self.assertEqual(sprite_key(log, "snow"), "hills_grass_snow_tree_mushroom_log")
+
+    def test_hills_species_list_matches_sprite_kinds(self):
+        import sprites
+        from hills import TREE_SPECIES
+        self.assertEqual(tuple(sprites.TREE_KINDS), tuple(TREE_SPECIES))
+
+    def test_every_species_stage_season_has_storybook_and_classic_art(self):
+        man = self._man()
+        root = Path(__file__).parent
+        for kind in self.KINDS:
+            for stage in self.STAGES:
+                for suffix in ("", "_snow"):
+                    name = f"tree_{kind}_{stage}{suffix}"
+                    rel = man["overlays"].get(name)
+                    self.assertTrue(rel, name)
+                    self.assertTrue((root / "static/packs/storybook" / rel).is_file(), name)
+                    self.assertTrue((root / "static/classic/trees" / f"{name}.png").is_file(), name)
+
+    def test_storybook_layers_use_the_kind_sprite_with_snow_twins(self):
+        from packs import layers_for_key
+        man = self._man()
+        for kind in self.KINDS:
+            for stage in self.STAGES:
+                layers = layers_for_key(f"hills_grass_tree_{kind}_{stage}", man)
+                self.assertEqual([x["role"] for x in layers], ["ground", "crop"])
+                self.assertTrue(layers[1]["file"].endswith(f"tree_{kind}_{stage}.png"), layers)
+                snow = layers_for_key(f"hills_grass_snow_tree_{kind}_{stage}", man)
+                self.assertTrue(snow[0]["file"].endswith("hills_grass_snow.png"))
+                self.assertTrue(snow[1]["file"].endswith(f"tree_{kind}_{stage}_snow.png"), snow)
+        both = layers_for_key("hills_grass_tree_maple_grown_forage_chestnut", man)
+        self.assertEqual(len(both), 3)
+        self.assertTrue(both[1]["file"].endswith("tree_maple_grown.png"))
+        self.assertIn("forage_chestnut", both[2]["file"])
+
+    def test_missing_kind_sprite_falls_back_to_the_generic_tree(self):
+        from packs import layers_for_key
+        man = self._man()
+        man["overlays"] = {k: v for k, v in man["overlays"].items() if k != "tree_oak_grown"}
+        layers = layers_for_key("hills_grass_tree_oak_grown", man)
+        self.assertTrue(layers[1]["file"].endswith("tree_grown.png"), layers)
+        # Chestnut is untouched by an oak gap.
+        self.assertTrue(layers_for_key("hills_grass_tree_chestnut_grown", man)[1]["file"].endswith("tree_chestnut_grown.png"))
+        # Snow twin missing: the generic snow tree, not a summer tree on snow.
+        man["overlays"] = {k: v for k, v in man["overlays"].items() if k != "tree_maple_young_snow"}
+        snow = layers_for_key("hills_grass_snow_tree_maple_young", man)
+        self.assertTrue(snow[1]["file"].endswith("tree_young_snow.png"), snow)
+        # A pack with no per-kind art at all (older pack) still draws every tree.
+        man["overlays"] = {k: v for k, v in man["overlays"].items() if not any(
+            k.startswith(f"tree_{kind}_") for kind in self.KINDS)}
+        for kind in self.KINDS:
+            for stage in self.STAGES:
+                self.assertTrue(layers_for_key(f"hills_grass_tree_{kind}_{stage}", man)[1]["file"].endswith(f"tree_{stage}.png"))
+
+    def test_stump_keeps_its_kind_through_chopping(self):
+        from hills import get_hills_tile, make_tree, tree_species
+        state = fresh_state(load_crops(), weather_seed=1, rules=load_rules())
+        tile = get_hills_tile(state, 2, 2)
+        tile["tree"] = make_tree("stump", species="maple")
+        self.assertEqual(tree_species(tile["tree"]), "maple")
+        self.assertEqual(sprite_key(tile), "hills_grass_tree_maple_stump")
+
+    def test_classic_svg_embeds_the_kind_art_and_falls_back(self):
+        for kind in self.KINDS:
+            svg = svg_for_key(f"hills_grass_tree_{kind}_grown")
+            self.assertIn("data:image/png;base64,", svg)
+            self.assertNotIn('rx="18" ry="8"', svg)
+        self.assertNotEqual(svg_for_key("hills_grass_tree_oak_grown"), svg_for_key("hills_grass_tree_maple_grown"))
+        self.assertNotEqual(svg_for_key("hills_grass_tree_oak_grown"), svg_for_key("hills_grass_snow_tree_oak_grown"))
+        # Generic keys keep the original drawn SVG.
+        self.assertNotIn("data:image", svg_for_key("hills_grass_tree_grown"))
+        self.assertNotIn("data:image", svg_for_key("hills_grass_tree_mushroom_log"))
+
+    def test_web_page_parses_kinded_keys_and_old_keys(self):
+        import shutil
+        import subprocess
+        import web
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is not installed")
+        page = web.render_page(viewer=P1)
+        start = page.index("function parseHillsSpriteKey(key) {")
+        depth, i = 0, page.index("{", start)
+        while True:
+            if page[i] == "{":
+                depth += 1
+            elif page[i] == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            i += 1
+        func = page[start:i + 1]
+        script = func + """
+const keys = %s;
+console.log(JSON.stringify(keys.map(k => { const p = parseHillsSpriteKey(k); return p && [p.tree, p.treeKind, p.forage, p.snow, p.type]; })));
+""" % json.dumps([
+            "hills_grass_tree_chestnut_grown_forage_chestnut",
+            "hills_grass_snow_tree_oak_stump",
+            "hillside_tree_maple_sapling",
+            "hills_grass_tree_grown",
+            "hills_grass_tree_mushroom_log",
+            "hills_grass_forage_chestnut",
+        ])
+        proc = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=30)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        got = json.loads(proc.stdout.strip().splitlines()[-1])
+        self.assertEqual(got, [
+            ["grown", "chestnut", "chestnut", False, "grass"],
+            ["stump", "oak", None, True, "grass"],
+            ["sapling", "maple", None, False, "hillside"],
+            ["grown", None, None, False, "grass"],
+            ["mushroom_log", None, None, False, "grass"],
+            [None, None, "chestnut", False, "grass"],
+        ])

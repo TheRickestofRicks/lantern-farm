@@ -2,6 +2,7 @@
 
 ## 2026-12-02
 
+- Chestnut, oak and maple trees now each look like themselves: their own sapling, young tree, grown tree and stump, with snowy twins in winter, in both the Classic and Storybook art. A pack that does not have a kind's art still draws the generic tree. Mushroom logs look the same as before.
 - Homesickness: the first night away from the cabin is free, so a sleeping bag wakes you at a clean 100. The penalty starts on the second night in a row (−5), then −10, and so on up to −50. A night in the cabin resets the count. The end-turn preview says "First night away is free". Saves already carrying homesickness keep it.
 - The honour store no longer sells tomato seeds in autumn (frost kills a tomato planted then). Tomatoes planted in spring or summer still ripen into early autumn.
 - Fertilizer is no longer wasted on a healthy, fully ripe crop. Yield-boost lifts a perfect crop to its best yield every time, and general fertilizer improves the odds.

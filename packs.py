@@ -277,10 +277,18 @@ def layers_for_key(key: str, manifest: dict | None) -> list[dict] | None:
     if parsed.get("hills"):
         if typ_tree := parsed.get("tree"):
             name = f"tree_{typ_tree}"
+            names = [name]
             if parsed.get("snow"):
-                tfile = _pack_file(manifest, overlays.get(f"{name}_snow") or overlays.get(name) or "")
-            else:
-                tfile = _pack_file(manifest, overlays.get(name) or "")
+                names = [f"{name}_snow", name]
+            if typ_kind := parsed.get("tree_kind"):
+                # A kind sprite when the pack has one; else the generic tree for the stage.
+                kname = f"tree_{typ_kind}_{typ_tree}"
+                names = ([f"{kname}_snow"] if parsed.get("snow") else [kname]) + names
+            tfile = ""
+            for cand in names:
+                tfile = _pack_file(manifest, overlays.get(cand) or "")
+                if tfile:
+                    break
             if not tfile:
                 return None
             layers.append({"role": "crop", "file": tfile})

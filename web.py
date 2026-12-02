@@ -1655,7 +1655,7 @@ PAGE = r"""<!DOCTYPE html>
     }
     function parseHillsSpriteKey(key) {
       key = String(key || "").trim().toLowerCase();
-      let forage = null, tree = null, snow = false;
+      let forage = null, tree = null, treeKind = null, snow = false;
       const forageKinds = ["oyster_mushroom", "wild_onion", "wild_berry", "wild_mushroom", "chestnut"];
       for (let i = 0; i < forageKinds.length; i++) {
         const suffix = "_forage_" + forageKinds[i];
@@ -1665,8 +1665,21 @@ PAGE = r"""<!DOCTYPE html>
           break;
         }
       }
+      const treeKinds = ["chestnut", "oak", "maple"];
+      const kindStages = ["sapling", "young", "grown", "stump"];
+      for (let k = 0; k < treeKinds.length && !tree; k++) {
+        for (let i = 0; i < kindStages.length; i++) {
+          const suffix = "_tree_" + treeKinds[k] + "_" + kindStages[i];
+          if (key.length >= suffix.length && key.slice(-suffix.length) === suffix) {
+            tree = kindStages[i];
+            treeKind = treeKinds[k];
+            key = key.slice(0, -suffix.length);
+            break;
+          }
+        }
+      }
       const treeStages = ["mushroom_log", "sapling", "young", "grown", "stump"];
-      for (let i = 0; i < treeStages.length; i++) {
+      for (let i = 0; i < treeStages.length && !tree; i++) {
         const suffix = "_tree_" + treeStages[i];
         if (key.length >= suffix.length && key.slice(-suffix.length) === suffix) {
           tree = treeStages[i];
@@ -1690,6 +1703,7 @@ PAGE = r"""<!DOCTYPE html>
         type: grounds[key],
         closed: grounds[key] === "mine_entrance",
         tree: tree,
+        treeKind: treeKind,
         forage: forage,
         snow: snow,
         hills: true
@@ -1936,8 +1950,13 @@ PAGE = r"""<!DOCTYPE html>
       if (parsed.hills) {
         if (parsed.tree) {
           const snowName = parsed.snow ? ("tree_" + parsed.tree + "_snow") : null;
-          const tfile = (snowName && pack.overlays && pack.overlays[snowName])
-            || (pack.overlays && pack.overlays["tree_" + parsed.tree]);
+          const ov = pack.overlays || {};
+          // A kind sprite when the pack has one, else the generic tree for the stage.
+          const kindBase = parsed.treeKind ? ("tree_" + parsed.treeKind + "_" + parsed.tree) : null;
+          const tfile = (kindBase && parsed.snow && ov[kindBase + "_snow"])
+            || (kindBase && !parsed.snow && ov[kindBase])
+            || (snowName && ov[snowName])
+            || ov["tree_" + parsed.tree];
           if (!tfile) return null;
           layers.push("/static/packs/" + pack.id + "/" + tfile);
         }
