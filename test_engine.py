@@ -10074,6 +10074,126 @@ class TreeSeedsAndChestnuts(unittest.TestCase):
         self.assertTrue((_Path(__file__).parent / "static/packs/storybook" / rel).exists())
 
 
+class StreamerMode(unittest.TestCase):
+    """Streamer mode hides player names on screen only (2026-12-02).
+
+    Uses made-up players (Zed and Mara) so no real names are needed.
+    """
+
+    NAMES = ({"id": "zed", "name": "Zed"}, {"id": "mara", "name": "Mara"})
+
+    def setUp(self):
+        import config
+        self._config = config
+        self._old_cache = config._cache
+        data = copy.deepcopy(config.load_config())
+        data["players"] = [dict(p) for p in self.NAMES]
+        config._cache = data
+        self.addCleanup(self._restore)
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+
+    def _restore(self):
+        self._config._cache = self._old_cache
+
+    def _page_run(self, streamer, payload, nicknames=None):
+        import shutil
+        import subprocess
+        import tempfile
+        import web
+
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is not installed")
+        html = web.render_page(viewer="zed")
+        runner = Path(__file__).resolve().parent / "tests" / "streamer-mode.test.js"
+        with tempfile.TemporaryDirectory(prefix="lantern-streamer-jsdom-") as tmp:
+            tmp = Path(tmp)
+            (tmp / "payload.json").write_text(json.dumps(payload), encoding="utf-8")
+            (tmp / "page.html").write_text(html, encoding="utf-8")
+            jsdom_root = Path(tempfile.gettempdir()) / "lantern-farm-jsdom"
+            if not (jsdom_root / "node_modules" / "jsdom").exists():
+                jsdom_root.mkdir(parents=True, exist_ok=True)
+                inst = subprocess.run(
+                    ["npm", "install", "--prefer-offline", "--no-audit", "--no-fund", "jsdom@24"],
+                    cwd=jsdom_root, capture_output=True, text=True,
+                )
+                if inst.returncode != 0:
+                    self.skipTest("jsdom install failed: " + (inst.stderr or inst.stdout)[-400:])
+            env = dict(os.environ)
+            env["NODE_PATH"] = str(jsdom_root / "node_modules")
+            if nicknames is not None:
+                env["STREAMER_NICKS"] = json.dumps(nicknames)
+            proc = subprocess.run(
+                [node, str(runner), str(tmp / "payload.json"), str(tmp / "page.html"), "1" if streamer else "0"],
+                cwd=tmp, capture_output=True, text=True, env=env, timeout=40,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + "\n" + proc.stderr)
+            return json.loads(proc.stdout.strip().splitlines()[-1])
+
+    def _payload(self):
+        import web
+        from engine import _apply_end_note, log_append
+        state = self.state
+        state["current_player"] = "zed"
+        _apply_end_note(state, "mara", "Zed, I watered everything. Love, Mara")
+        log_append(state, "Zed carries Mara home. MARA's turn; zed waves.", "zed")
+        payload = web.api_payload(state, self.crops, player="zed")
+        payload["actions"] = list(payload["actions"]) + ["carry mara to bed"]
+        return payload
+
+    def _hits(self, text):
+        import re
+        return re.findall(r"(?<![A-Za-z0-9_])(?:zed|mara)(?![A-Za-z0-9_])", text, flags=re.I)
+
+    def test_names_show_when_streamer_is_off_and_vanish_when_on(self):
+        payload = self._payload()
+        off = self._page_run(False, payload)
+        self.assertTrue(self._hits(off["texts"]), "control: names should be on screen with the mode off")
+        on = self._page_run(True, payload)
+        self.assertEqual(self._hits(on["texts"]), [])
+        self.assertEqual(self._hits(on["title"]), [])
+        self.assertIn("Player 1", on["texts"])
+        self.assertIn("Player 2", on["texts"])
+        self.assertTrue(on["checked"])
+        # Nothing was posted: the mode never talks to the server.
+        self.assertTrue(all(c.endswith("GET") for c in on["calls"]), on["calls"])
+
+    def test_filter_handles_log_line_legal_action_and_note_text(self):
+        on = self._page_run(True, self._payload())
+        probe = on["probe"]
+        self.assertEqual(probe["log"], "Player 1 plants a carrot. Player 2's turn, Player 2 carries bread to bed.")
+        self.assertEqual(probe["carry"], "carry Player 2 to bed")
+        self.assertEqual(probe["note"], "Note from Player 1 (player text): hi Player 2!")
+        # Clothes and ordinary words stay.
+        self.assertEqual(probe["clothes"], "a blue sweater and a green hoodie")
+        # Names glued to other letters are left alone (word boundary).
+        self.assertEqual(probe["glued"], "Zedlike Maramba zeds")
+
+    def test_nicknames_are_used_and_cannot_contain_real_names(self):
+        on = self._page_run(True, self._payload(), nicknames=["Sun", "Zed Jr"])
+        self.assertEqual(on["probe"]["carry"], "carry Player 2 to bed")  # clash falls back
+        self.assertIn("Sun", on["probe"]["log"])
+        self.assertEqual(self._hits(on["texts"]), [])
+
+    def test_streamer_mode_changes_no_save_data_and_no_server_output(self):
+        import web
+        before = copy.deepcopy(self.state)
+        payload_a = web.api_payload(self.state, self.crops, player="zed")
+        self._page_run(True, payload_a)
+        payload_b = web.api_payload(self.state, self.crops, player="zed")
+        self.assertEqual(self.state, before)
+        self.assertEqual(payload_a, payload_b)
+        # The server never reads a streamer flag: the page source is the same for everyone.
+        self.assertEqual(web.render_page(viewer="zed"), web.render_page(viewer="zed"))
+        # The CLI text the AI player sees still uses real names.
+        from describe import describe_state
+        text = describe_state(self.state, self.crops, viewer="zed")
+        self.assertIn("Zed", text)
+        self.assertNotIn("Player 1", text)
+
+
 if __name__ == "__main__":
     unittest.main()
 

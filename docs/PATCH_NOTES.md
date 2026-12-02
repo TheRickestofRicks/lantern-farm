@@ -2,6 +2,7 @@
 
 ## 2026-12-02
 
+- Streamer mode: Settings has a new Privacy section with a Streamer mode toggle. When it is on, player names and ids are shown as "Player 1" and "Player 2" (or nicknames you set) everywhere on the page: the log, notes and journal, side panel, turn indicators, tile occupants, tooltips, legal action labels, and the tab title. It is saved in this browser only. Saves, the command line, and the AI player's tools still use real names. It does not hide the address bar (the `?player=` in the URL) or text you type yourself.
 - Trees have kinds: chestnut, oak, and maple. Stumps keep the kind and regrow it. Existing trees, stumps, and logs were given a kind on load (a fixed mix seeded by the farm).
 - Tree seeds at the honour store, spring to autumn: chestnut 40G, acorn 30G, maple seed 35G. `plant <seed>` on an empty hills tile (10 energy) starts a sapling.
 - A grown chestnut tree drops one chestnut each autumn, drawn under the tree in both art styles. `forage` it, roast it at the kitchen (roasted chestnuts, 35 energy), or plant it.

@@ -90,7 +90,6 @@ High means it goes in next; medium means it's wanted soon but waits on something
 | Medium | Day length, sleep debt and naps | Depends on the action-time cycle. |
 | Medium | Recipe gaps (garden soup and salad safety net first, then rhubarb jams, pumpkin soup, onion pooling) | No crop should be an orphan, and the safety net is small. Special recipes can come later. |
 | Medium | Cooking revamp and pantry | Nice quality of life once there are more recipes. Follows the recipe gaps. |
-| Medium | Streamer mode (hide player names in the web UI) | Small and self-contained: one Settings toggle and one display-name helper. Makes screenshots and streams safe to share. |
 | Medium | Every chest and tool upgrade costs 8 ore per tier (one backpack stack) | Rick (2026-11-28): neater. Today chests cost 8 copper / 10 iron / 12 gold and tools cost 5 ore. 8 matches the pack stack, so one full stack is one upgrade. A one-line rules change; pairs with unique tools. |
 | In | Unique tools (upgrades per tool, not farm-wide) | In (2026-12-02): every hoe, watering can, axe, shovel and pickaxe carries its own tier, and you forge the one you carry. Pairs with buying base tools. |
 | Medium | Inventory look (counts on icons) | Small visual polish that makes the bag readable at a glance. |
@@ -118,6 +117,7 @@ High means it goes in next; medium means it's wanted soon but waits on something
 
 ## In (2026-12-02)
 
+- Streamer mode (Rick): a Privacy toggle in Settings swaps every player name and id on screen for "Player 1" and "Player 2" (or nicknames you type), in the log, notes, journal, side panel, tooltips, legal action labels and the page title. It is per browser (localStorage) and only changes what the page shows: saves, the command line and the MCP keep real names. Not covered: the address bar (`?player=` in the URL) and text you type yourself.
 - Trees: chestnut, oak, and maple. The honour store sells tree seeds spring to autumn (chestnut 40G, acorn 30G, maple seed 35G) to plant on empty hills grass. Stumps keep their kind. One or two chestnut saplings sprout each autumn on their own.
 - Chestnut harvest: a grown chestnut tree drops one chestnut each autumn. Forage it, roast it at the kitchen (roasted chestnuts), or plant it. A callback to Rick and Lumen's chestnut date.
 - Unique tools: every hoe, watering can, axe, shovel and pickaxe carries its own forge tier on the item. The forge only upgrades a tool you carry (hands or backpack), and it upgrades the copy you would use (hands first, then your best one in the backpack). Ore can still come from the chest. The shovel can now be forged too: unearthing costs 5 / 4 / 3 / 2 energy by tier (a hills stump 20 / 16 / 12 / 8). Old saves move the farm-wide tiers onto the tools they already have.
@@ -166,10 +166,6 @@ Parked items and leftovers from the design docs (`docs/plan-hills-and-mine.md`, 
 - Open questions from granular growth: mixed jam berries, fertilizer prices after a season of play, and the pack stack cap.
 - Winter market stall or special order board that occasionally buys a cooked meal.
 - The rest of the rune system: Shatter (splash mining), waystones (attune a cleared tile and teleport back for a small energy cost, replacing the removed elevator), and a homeward rune at high levels. Runestone crafting and the first pickaxe yield enchants plus Nimble are already in at the Creation Table.
-
-## Idea: streamer mode (Rick, 2026-12-02)
-
-A Settings toggle that hides player names everywhere in the web UI: the log, the side panel, notes, the sidebar, and tooltips. Names are replaced with neutral labels like "Player 1" and "Player 2", or with nicknames each player picks, so screenshots and streams never show real names. It only changes what the page shows; saves and the command line keep the real names.
 
 ## Idea: sprinklers (Rick, 2026-11-29)
 Stardew-style sprinklers that water tiles every morning. The field is 3x3, so: copper waters its own tile (1), iron waters a plus (5), gold waters the whole field (9, 8 effectively since it sits on one). Copper should be reachable around the first mine trip.

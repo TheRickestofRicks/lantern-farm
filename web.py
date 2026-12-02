@@ -1464,6 +1464,25 @@ PAGE = r"""<!DOCTYPE html>
           </div>
           <p class="settings-help">This only changes how the farm looks on this device.</p>
         </fieldset>
+        <fieldset id="streamer-fieldset">
+          <legend>Privacy</legend>
+          <label>
+            <input type="checkbox" id="streamer-mode" name="streamer-mode">
+            Streamer mode
+          </label>
+          <p class="settings-help">Shows "Player 1" and "Player 2" instead of real player names everywhere on this page, so screenshots and streams stay private. It only changes this browser: the save, the log on disk, and the command line keep the real names.</p>
+          <div id="streamer-nicknames" hidden>
+            <div class="settings-row">
+              <label for="streamer-nick-0">Player 1 shows as</label>
+              <input type="text" id="streamer-nick-0" maxlength="24" placeholder="Player 1" autocomplete="off">
+            </div>
+            <div class="settings-row">
+              <label for="streamer-nick-1">Player 2 shows as</label>
+              <input type="text" id="streamer-nick-1" maxlength="24" placeholder="Player 2" autocomplete="off">
+            </div>
+            <p class="settings-help">Optional nicknames. Leave blank for Player 1 and Player 2. The order is the order players are set up in. Text you type yourself (notes, this box) is never changed.</p>
+          </div>
+        </fieldset>
         <label>
           <input type="checkbox" id="settings-autopass" name="autopass">
           Taking a break from farming
@@ -1981,6 +2000,145 @@ PAGE = r"""<!DOCTYPE html>
         wrap.appendChild(img);
       });
       btn.appendChild(wrap);
+    }
+    // ---- Streamer mode (per browser) ----
+    // One place: every text node and tooltip-ish attribute on the page is run through
+    // streamerScrub() when the mode is on. State, commands and saves are never touched.
+    const STREAMER_STORAGE = "lantern-farm-streamer";
+    const STREAMER_NAMES_STORAGE = "lantern-farm-streamer-names";
+    const STREAMER_ATTRS = ["title", "aria-label", "alt", "placeholder"];
+    let streamerOn = false;
+    let streamerNicks = [];
+    let streamerRegex = null;
+    let streamerMap = {};
+    let streamerObserver = null;
+    function streamerEscape(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+    function streamerTerms() {
+      const out = [];
+      PLAYERS.forEach(function (p) {
+        [p.name, p.id].forEach(function (t) {
+          t = String(t || "").trim();
+          if (t) out.push(t);
+        });
+      });
+      return out;
+    }
+    function streamerAlias(index) {
+      const fallback = "Player " + (index + 1);
+      let nick = String((streamerNicks || [])[index] || "").trim().slice(0, 24);
+      if (!nick) return fallback;
+      // A nickname must never contain a real name or id (it would be scrubbed again forever).
+      const lowered = nick.toLowerCase();
+      const clash = streamerTerms().some(function (t) {
+        const w = t.toLowerCase();
+        return w && lowered.indexOf(w) >= 0 && lowered !== fallback.toLowerCase();
+      });
+      return clash ? fallback : nick;
+    }
+    function streamerBuild() {
+      streamerMap = {};
+      const terms = [];
+      PLAYERS.forEach(function (p, i) {
+        const alias = streamerAlias(i);
+        [p.name, p.id].forEach(function (t) {
+          t = String(t || "").trim();
+          if (!t) return;
+          streamerMap[t.toLowerCase()] = alias;
+          terms.push(t);
+        });
+      });
+      terms.sort(function (a, b) { return b.length - a.length; });
+      const uniq = terms.filter(function (t, i) { return terms.indexOf(t) === i; });
+      streamerRegex = uniq.length
+        ? new RegExp("(?<![\\p{L}\\p{N}_])(?:" + uniq.map(streamerEscape).join("|") + ")(?![\\p{L}\\p{N}_])", "giu")
+        : null;
+    }
+    function streamerScrub(text) {
+      if (!streamerOn || !streamerRegex || typeof text !== "string" || !text) return text;
+      return text.replace(streamerRegex, function (m) { return streamerMap[m.toLowerCase()] || m; });
+    }
+    function streamerScrubNode(node) {
+      if (!node) return;
+      if (node.nodeType === 3) {
+        const next = streamerScrub(node.nodeValue);
+        if (next !== node.nodeValue) node.nodeValue = next;
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      const tag = (node.tagName || "").toLowerCase();
+      if (tag === "script" || tag === "style" || tag === "textarea") return;
+      STREAMER_ATTRS.forEach(function (a) {
+        if (node.hasAttribute && node.hasAttribute(a)) {
+          const cur = node.getAttribute(a);
+          const next = streamerScrub(cur);
+          if (next !== cur) node.setAttribute(a, next);
+        }
+      });
+      for (let ch = node.firstChild; ch; ch = ch.nextSibling) streamerScrubNode(ch);
+    }
+    function streamerScrubAll() {
+      streamerScrubNode(document.documentElement);
+      const t = streamerScrub(document.title);
+      if (t !== document.title) document.title = t;
+    }
+    function streamerStart() {
+      streamerBuild();
+      if (!streamerObserver) {
+        streamerObserver = new MutationObserver(function (records) {
+          if (!streamerOn) return;
+          records.forEach(function (rec) {
+            if (rec.type === "characterData") {
+              const p = rec.target.parentNode;
+              if (!p || !/^(script|style|textarea)$/i.test(p.tagName || "")) streamerScrubNode(rec.target);
+            } else if (rec.type === "attributes") {
+              streamerScrubNode(rec.target);
+            } else {
+              rec.addedNodes.forEach(streamerScrubNode);
+            }
+          });
+        });
+        streamerObserver.observe(document.documentElement, {
+          subtree: true, childList: true, characterData: true,
+          attributes: true, attributeFilter: STREAMER_ATTRS,
+        });
+      }
+      streamerScrubAll();
+    }
+    function loadStreamerSettings() {
+      try { streamerOn = localStorage.getItem(STREAMER_STORAGE) === "1"; } catch (err) { streamerOn = false; }
+      try {
+        const raw = JSON.parse(localStorage.getItem(STREAMER_NAMES_STORAGE) || "[]");
+        streamerNicks = Array.isArray(raw) ? raw.map(String) : [];
+      } catch (err) { streamerNicks = []; }
+    }
+    function initStreamerControl() {
+      loadStreamerSettings();
+      const box = $("streamer-mode");
+      const nickWrap = $("streamer-nicknames");
+      const inputs = [$("streamer-nick-0"), $("streamer-nick-1")];
+      if (box) box.checked = streamerOn;
+      if (nickWrap) nickWrap.hidden = !streamerOn;
+      inputs.forEach(function (inp, i) { if (inp) inp.value = streamerNicks[i] || ""; });
+      if (streamerOn) streamerStart();
+      if (box) box.addEventListener("change", function () {
+        streamerOn = box.checked;
+        try { localStorage.setItem(STREAMER_STORAGE, streamerOn ? "1" : "0"); } catch (err) {}
+        if (nickWrap) nickWrap.hidden = !streamerOn;
+        if (streamerOn) {
+          streamerStart();
+        } else {
+          location.reload();  // simplest way to put the real names back everywhere
+        }
+      });
+      inputs.forEach(function (inp, i) {
+        if (!inp) return;
+        inp.addEventListener("change", function () {
+          streamerNicks[i] = inp.value;
+          try { localStorage.setItem(STREAMER_NAMES_STORAGE, JSON.stringify(streamerNicks)); } catch (err) {}
+          // New aliases apply from the next redraw; reload so nothing keeps an old alias.
+          location.reload();
+        });
+      });
     }
     function initArtPackControl() {
       artPackId = loadArtPackId();
@@ -5618,6 +5776,7 @@ PAGE = r"""<!DOCTYPE html>
       if (ev.key === "Enter") { ev.preventDefault(); startNewFarm(); }
     });
     initArtPackControl();
+    initStreamerControl();
     restoreRecentNotesOpen();
     poll();
     pollTimer = setInterval(poll, 1500);
