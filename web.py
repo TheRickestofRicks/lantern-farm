@@ -313,6 +313,23 @@ PAGE = r"""<!DOCTYPE html>
       text-align: center;
     }
     .settings-help, .settings-status { color: var(--muted); margin: 0; }
+    .log-export-text {
+      width: 100%;
+      min-height: 10rem;
+      max-height: 22rem;
+      margin-top: 0.5rem;
+      box-sizing: border-box;
+      border: 1px solid var(--line);
+      background: #140f0c;
+      color: var(--ink);
+      font: 0.8rem/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      padding: 0.45rem 0.55rem;
+      border-radius: 8px;
+      resize: vertical;
+      white-space: pre;
+    }
+    .log-export-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; align-items: center; }
+    .settings-row input[type="text"].log-days { width: 7rem; }
     .away-banner {
       margin: 0 0 0.7rem;
       padding: 0.7rem 0.8rem;
@@ -1615,6 +1632,29 @@ PAGE = r"""<!DOCTYPE html>
             <p class="settings-help">Optional nicknames. Leave blank for Player 1 and Player 2. The order is the order players are set up in. Text you type yourself (notes, this box) is never changed.</p>
           </div>
         </fieldset>
+        <fieldset id="log-export-fieldset">
+          <legend>Game log</legend>
+          <p class="settings-help">Every move, action, item gained or lost, sleep, dawn and collapse is recorded in the save. Build a plain-text export to copy and share.</p>
+          <label>
+            <input type="checkbox" id="log-strip-notes">
+            Strip notes (removes end-turn notes and any other text players wrote)
+          </label>
+          <label>
+            <input type="checkbox" id="log-messages">
+            Include the game's own message for each action
+          </label>
+          <div class="settings-row">
+            <label for="log-days">Days (blank for all, or 5, 5-10, 5-, -10)</label>
+            <input type="text" id="log-days" class="log-days" maxlength="16" placeholder="all" autocomplete="off">
+          </div>
+          <p class="settings-help" id="log-streamer-help">Streamer mode is on: names in the export become the same aliases as on this page, and notes are stripped unless you untick the box.</p>
+          <div class="log-export-actions">
+            <button type="button" class="btn" id="log-build">Build export</button>
+            <button type="button" class="btn" id="log-copy" disabled>Copy to clipboard</button>
+            <span class="settings-status" id="log-status"></span>
+          </div>
+          <textarea id="log-export-text" class="log-export-text" readonly spellcheck="false" aria-label="Game log export" hidden></textarea>
+        </fieldset>
         <label>
           <input type="checkbox" id="settings-autopass" name="autopass">
           Taking a break from farming
@@ -2332,6 +2372,83 @@ PAGE = r"""<!DOCTYPE html>
           location.reload();
         });
       });
+    }
+    // ---- Game log export (settings panel) ----
+    // The server builds the text. Streamer mode lives in this browser, so its state and
+    // nicknames are sent along and the server applies the same redaction.
+    let logStripTouched = false;
+    function logExportOptions() {
+      const strip = $("log-strip-notes");
+      const stripOn = logStripTouched ? !!(strip && strip.checked) : (streamerOn || !!(strip && strip.checked));
+      return {
+        strip_notes: stripOn,
+        days: (($("log-days") || {}).value || "").trim(),
+        verbose: !!(($("log-messages") || {}).checked),
+        streamer: !!streamerOn,
+        nicknames: streamerOn ? [0, 1].map(function (i) { return streamerNicks[i] || ""; }) : []
+      };
+    }
+    async function buildLogExport() {
+      const status = $("log-status");
+      const area = $("log-export-text");
+      const copyBtn = $("log-copy");
+      if (status) status.textContent = "Building...";
+      try {
+        const res = await fetch("/api/log-export", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(logExportOptions())
+        });
+        if (res.status === 401 || res.status === 403) { showAuthNeeded(); return; }
+        const data = await res.json();
+        if (!data.ok) {
+          if (status) status.textContent = data.message || "Could not build the export.";
+          return;
+        }
+        if (area) { area.value = data.text || ""; area.hidden = false; }
+        if (copyBtn) copyBtn.disabled = !(data.text);
+        if (status) status.textContent = data.count + " events" + (data.notes_stripped ? ", notes stripped" : "") + (data.streamer ? ", streamer mode" : "") + ".";
+      } catch (err) {
+        console.error("Could not build the log export:", err);
+        if (status) status.textContent = "Could not build the export.";
+      }
+    }
+    async function copyLogExport() {
+      const area = $("log-export-text");
+      const status = $("log-status");
+      if (!area || !area.value) return;
+      let done = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(area.value);
+          done = true;
+        }
+      } catch (err) { done = false; }
+      if (!done) {
+        area.hidden = false;
+        area.focus();
+        area.select();
+        try { done = document.execCommand("copy"); } catch (err) { done = false; }
+      }
+      if (status) status.textContent = done ? "Copied." : "Select the text and copy it by hand.";
+    }
+    function syncLogStreamerHelp() {
+      const help = $("log-streamer-help");
+      if (help) help.hidden = !streamerOn;
+      const strip = $("log-strip-notes");
+      if (strip && !logStripTouched) strip.checked = streamerOn;
+    }
+    function initLogExport() {
+      const strip = $("log-strip-notes");
+      if (strip) strip.addEventListener("change", function () { logStripTouched = true; });
+      const build = $("log-build");
+      if (build) build.addEventListener("click", function () { buildLogExport(); });
+      const copy = $("log-copy");
+      if (copy) copy.addEventListener("click", function () { copyLogExport(); });
+      const streamerBox = $("streamer-mode");
+      if (streamerBox) streamerBox.addEventListener("change", syncLogStreamerHelp);
+      syncLogStreamerHelp();
     }
     function initArtPackControl() {
       artPackId = loadArtPackId();
@@ -6142,6 +6259,7 @@ PAGE = r"""<!DOCTYPE html>
     });
     initArtPackControl();
     initStreamerControl();
+    initLogExport();
     restoreRecentNotesOpen();
     poll();
     pollTimer = setInterval(poll, 1500);
@@ -6666,7 +6784,8 @@ def api_payload(
         "ok": ok,
         "message": message,
         "banner": viewer_status_banner(state, viewer, crops, rules),
-        "state": state,
+        # The event log can be large and the page never reads it; Settings > Game log fetches an export.
+        "state": {k: v for k, v in state.items() if k != "event_log"},
         "sprites": sprites,
         "view_area": view_area,
         "view_floor": view_floor,
@@ -6937,7 +7056,7 @@ class FarmHandler(BaseHTTPRequestHandler):
         if self._host_forbidden() or self._origin_forbidden():
             return
         path = unquote(urlparse(self.path).path)
-        if path not in {"/api/do", "/api/saves", "/api/settings"}:
+        if path not in {"/api/do", "/api/saves", "/api/settings", "/api/log-export"}:
             self._send(404, "not found\n", "text/plain; charset=utf-8")
             return
         content_type = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
@@ -6965,7 +7084,9 @@ class FarmHandler(BaseHTTPRequestHandler):
             self._send(400, "invalid json\n", "text/plain; charset=utf-8")
             return
         # Player comes from the token, never from the body.
-        if path == "/api/settings":
+        if path == "/api/log-export":
+            payload = build_log_export_payload(data)
+        elif path == "/api/settings":
             from autopass import set_autopass_settings, acknowledge_away_summary
             with session(write=True) as (state, crops):
                 raw_ap = data.get("autopass") if isinstance(data.get("autopass"), dict) else {}
@@ -7023,6 +7144,39 @@ class FarmHandler(BaseHTTPRequestHandler):
             "application/json; charset=utf-8",
             extra_headers=self._auth_headers(),
         )
+
+
+def build_log_export_payload(data: dict) -> dict:
+    """Plain-text game log for the settings panel. Options come from the browser.
+
+    Streamer mode is a per-browser setting, so the page sends it (with nicknames) and the
+    same redactions apply here. While it is on, notes are stripped unless the page says
+    strip_notes is false on purpose.
+    """
+    import eventlog
+
+    streamer = bool(data.get("streamer"))
+    if "strip_notes" in data:
+        strip = bool(data.get("strip_notes"))
+    else:
+        strip = streamer
+    days = str(data.get("days") or "").strip()[:16]
+    raw_nicks = data.get("nicknames")
+    nicks = [str(n)[:24] for n in raw_nicks[:2]] if isinstance(raw_nicks, list) else []
+    try:
+        eventlog.parse_day_range(days)
+    except ValueError as exc:
+        return {"ok": False, "message": str(exc)}
+    with session(write=False) as (state, _crops):
+        text = eventlog.format_export(
+            state, strip_notes=strip, days=days, streamer=streamer,
+            nicknames=nicks, verbose=bool(data.get("verbose")),
+        )
+        count = len(eventlog.select_entries(state, days))
+    return {
+        "ok": True, "text": text, "count": count,
+        "notes_stripped": strip, "streamer": streamer,
+    }
 
 
 class ReusableServer(ThreadingHTTPServer):

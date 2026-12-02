@@ -1552,8 +1552,16 @@ def faint_from_hp(state: dict, player: str, rules: dict | None = None) -> str:
     """Wake at the mine entrance with hp_faint_energy and HP restored up to the away cap. Pack is kept."""
     from engine import player_slot, display_name, log_append, max_energy
 
-    set_player_place(state, player, AREA_HILLS, MINE_ENTRANCE[0], MINE_ENTRANCE[1])
     slot = player_slot(state, player)
+    hp_before = int(slot.get("hp") or 0)
+    energy_before = int(slot.get("energy") or 0)
+    where_before = None
+    try:
+        import eventlog
+        where_before = eventlog.where_of(slot)
+    except Exception:
+        pass
+    set_player_place(state, player, AREA_HILLS, MINE_ENTRANCE[0], MINE_ENTRANCE[1])
     cap = max_hp(rules)
     energy = hp_faint_energy(rules)
     slot["energy"] = energy
@@ -1565,4 +1573,13 @@ def faint_from_hp(state: dict, player: str, rules: dict | None = None) -> str:
         f"mine entrance with {energy} energy and {slot['hp']} HP."
     )
     log_append(state, msg, player)
+    try:
+        eventlog.add(
+            state, "faint_from_wounds", player,
+            {"from": where_before},
+            energy=[energy_before, int(slot["energy"])],
+            hp=[hp_before, int(slot["hp"])], rules=rules,
+        )
+    except Exception:
+        pass
     return msg

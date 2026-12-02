@@ -246,6 +246,13 @@ def runestone_drop_rules(rules: dict | None = None) -> dict:
     return out
 
 
+def runestone_pure_roll(state: dict, floor: int, row: int, col: int) -> int:
+    """The 0-99 roll for this rock; below pure_chance means pure runestone ore."""
+    season, year = _season_key(state)
+    seed = int(state.get("weather_seed") or 0)
+    return mine_hash(seed, season, year, floor, row, col, 6603) % 100
+
+
 def runestone_drop(state: dict, floor: int, row: int, col: int, rules: dict | None = None) -> tuple[str, int]:
     """What breaking a runestone rock gives, before any pickaxe yield enchant.
 
@@ -254,9 +261,9 @@ def runestone_drop(state: dict, floor: int, row: int, col: int, rules: dict | No
     the quartz roll, so it is deterministic.
     """
     cfg = runestone_drop_rules(rules)
+    pure = runestone_pure_roll(state, floor, row, col)
     season, year = _season_key(state)
     seed = int(state.get("weather_seed") or 0)
-    pure = mine_hash(seed, season, year, floor, row, col, 6603) % 100
     if pure < cfg["pure_chance"]:
         return "pure_runestone_ore", 1
     span = cfg["max"] - cfg["min"] + 1
@@ -904,6 +911,16 @@ def mine_rock(state: dict, player: str, rules: dict | None = None) -> tuple[bool
             item = "quartz"
     from inventory import give_or_drop_at_player
     packed, dropped, phrase = give_or_drop_at_player(state, player, item, got, rules)
+    import eventlog
+    drop_details = {
+        "rock": rock, "floor": floor, "got": item, "qty": got,
+        "packed": packed, "left_on_floor": dropped or None,
+    }
+    if rock == "runestone_ore":
+        drop_details["pure_roll"] = runestone_pure_roll(state, floor, row, col)
+        drop_details["pure_chance"] = runestone_drop_rules(rules)["pure_chance"]
+        drop_details["pure"] = True if item == "pure_runestone_ore" else False
+    eventlog.add(state, "mine_drop", player, drop_details, rules=rules)
     tile["rock"] = None
     revealed = tile.get("ladder") == "hidden"
     if revealed:

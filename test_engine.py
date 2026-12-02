@@ -10,6 +10,7 @@ os.environ["LANTERN_FARM_NO_NOTIFY"] = "1"
 
 import copy
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -16273,3 +16274,343 @@ class AuroraSkyWeb(unittest.TestCase):
         # Hand-drawn ribbons, not an empty colour wash.
         self.assertIn('id="aurora-band-a"', page)
         self.assertIn("feGaussianBlur", page)
+
+
+class EventLogAndExport(unittest.TestCase):
+    """The structured event log, its sleep entries, and the copy-paste export."""
+
+    def setUp(self):
+        import eventlog
+        self.el = eventlog
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=3, rules=self.rules)
+        self.state["current_player"] = P1
+
+    def _act(self, command, player=P1):
+        return do_action(self.state, self.crops, command, player=player, rules=self.rules)
+
+    def _entries(self, etype=None):
+        out = list(self.state.get("event_log") or [])
+        return [e for e in out if etype is None or e["type"] == etype]
+
+    def _end_both(self, note1=None, note2=None):
+        first = self.state["current_player"]
+        second = P2 if first == P1 else P1
+        ok, msg = self._act("end turn" + (f": {note1}" if note1 else ""), first)
+        self.assertTrue(ok, msg)
+        ok, msg = self._act("end turn" + (f": {note2}" if note2 else ""), second)
+        self.assertTrue(ok, msg)
+
+    def test_a_new_farm_starts_with_an_empty_log(self):
+        self.assertEqual(self.state["event_log"], [])
+        again = fresh_state(self.crops, weather_seed=9, rules=self.rules)
+        self.assertEqual(again["event_log"], [])
+        # Playing, then starting over, never carries entries across.
+        kit_out(self.state, P1)
+        stand(self.state, P1, 3, 3)
+        self._act("till 3 3")
+        self.assertTrue(self._entries())
+        self.assertEqual(fresh_state(self.crops, rules=self.rules)["event_log"], [])
+
+    def test_an_action_records_context_energy_place_and_clock(self):
+        kit_out(self.state, P1)
+        stand(self.state, P1, 3, 3)
+        before = self.state["players"][P1]["energy"]
+        ok, msg = self._act("till 3 3")
+        self.assertTrue(ok, msg)
+        (entry,) = self._entries("till")
+        self.assertEqual(entry["player"], P1)
+        self.assertEqual((entry["day"], entry["season"], entry["year"]), (1, "spring", 1))
+        self.assertEqual(entry["energy"][0], before)
+        self.assertEqual(entry["energy"][1], self.state["players"][P1]["energy"])
+        self.assertLess(entry["energy"][1], entry["energy"][0])
+        self.assertEqual(entry["loc"], "farm r3c3")
+        self.assertIn("hp", entry)
+        self.assertRegex(entry["clock"], r"^\d\d:\d\d$")
+        self.assertNotEqual(entry["clock"], entry["clock_from"])
+        self.assertEqual(entry["details"]["cmd"], "till 3 3")
+        # Failed attempts leave nothing behind.
+        count = len(self._entries())
+        ok, _msg = self._act("till 3 3")
+        self.assertFalse(ok)
+        self.assertEqual(len(self._entries()), count)
+
+    def test_moves_and_travel_are_logged_with_where_from(self):
+        stand(self.state, P1, 1, 1)
+        self.assertTrue(self._act("move down")[0])
+        (move,) = self._entries("move")
+        self.assertEqual(move["loc"], "farm r2c1")
+        self.assertEqual(move["details"]["from"], "farm r1c1")
+        self.assertEqual(move["energy"][0] - move["energy"][1], step_energy(self.rules))
+        stand(self.state, P1, CABIN_ROW, CABIN_COL)
+        ok, msg = self._act("move right")
+        self.assertTrue(ok, msg)
+        travel = self._entries("travel")
+        self.assertTrue(travel, [e["type"] for e in self._entries()])
+        self.assertTrue(travel[-1]["loc"].startswith("town"))
+        self.assertTrue(travel[-1]["details"]["from"].startswith("farm"))
+
+    def test_items_and_gold_are_logged_with_quantities(self):
+        at_town(self.state, P1, "store")
+        gold = self.state["gold"]
+        ok, msg = self._act("buy turnip_seed 2")
+        self.assertTrue(ok, msg)
+        (entry,) = self._entries("buy")
+        rows = {(r["item"], r["where"]): r["qty"] for r in entry["details"]["items"]}
+        self.assertEqual(rows.get(("turnip_seed", "pack")), 2, rows)
+        self.assertEqual(entry["details"]["gold"][0], gold)
+        self.assertLess(entry["details"]["gold"][1], gold)
+
+    def test_a_pure_runestone_roll_and_a_full_pack_floor_drop_are_logged(self):
+        from hills import set_player_place, AREA_MINE
+        from mine import ensure_mine, get_mine_tile, runestone_drop
+        seed = next(
+            s for s in range(1, 400)
+            if runestone_drop(fresh_state(self.crops, weather_seed=s, rules=self.rules), 2, 2, 2, self.rules)[0]
+            == "pure_runestone_ore"
+        )
+        for full in (False, True):
+            state = fresh_state(self.crops, weather_seed=seed, rules=self.rules)
+            state["current_player"] = P1
+            give_item(state, "pickaxe", 1, player=P1, where="pack")
+            if full:
+                for item in ("stone", "copper_ore", "quartz"):
+                    give_item(state, item, 1, player=P1, where="pack")
+            state["mine_entrance_found"] = True
+            state["mine_entrance_open"] = True
+            set_player_place(state, P1, AREA_MINE, 2, 2, floor=2)
+            state["players"][P1]["energy"] = 100
+            ensure_mine(state, self.rules)
+            get_mine_tile(state, 2, 2, 2, self.rules)["rock"] = "runestone_ore"
+            ok, msg = do_action(state, self.crops, "mine", player=P1, rules=self.rules)
+            self.assertTrue(ok, msg)
+            drops = [e for e in state["event_log"] if e["type"] == "mine_drop"]
+            self.assertEqual(len(drops), 1)
+            d = drops[0]["details"]
+            self.assertEqual(d["got"], "pure_runestone_ore")
+            self.assertTrue(d["pure"])
+            self.assertLess(d["pure_roll"], d["pure_chance"])
+            (mined,) = [e for e in state["event_log"] if e["type"] == "mine"]
+            rows = {(r["item"], r["where"]): r["qty"] for r in mined["details"]["items"]}
+            if full:
+                self.assertEqual(d["left_on_floor"], 1)
+                self.assertEqual(rows.get(("pure_runestone_ore", "ground")), 1, rows)
+                self.assertNotIn(("pure_runestone_ore", "pack"), rows)
+            else:
+                self.assertEqual(rows.get(("pure_runestone_ore", "pack")), 1, rows)
+
+    def test_sleep_entry_has_energy_at_sleep_and_the_comforts(self):
+        inside(self.state, P1, "bed")
+        inside(self.state, P2, "bed")
+        self.state["players"][P1]["energy"] = 37
+        self.state["players"][P2]["energy"] = 64
+        self._end_both()
+        sleeps = {e["player"]: e for e in self._entries("sleep")}
+        self.assertEqual(set(sleeps), {P1, P2})
+        mine = sleeps[P1]["details"]
+        self.assertEqual(mine["energy_at_sleep"], 37)
+        self.assertEqual(sleeps[P2]["details"]["energy_at_sleep"], 64)
+        self.assertEqual(mine["kind"], "cabin")
+        self.assertEqual(mine["wake_energy"], self.state["players"][P1]["energy"])
+        self.assertEqual(sleeps[P1]["energy"], [37, mine["wake_energy"]])
+        self.assertIn("comforts", mine)
+        self.assertIn("debt_after", mine)
+        self.assertEqual(sleeps[P1]["day"], 1)
+        # Dawn comes after the sleep entries and carries weather and moon.
+        order = [e["type"] for e in self._entries()]
+        self.assertLess(order.index("sleep"), order.index("new_day"))
+        dawn = self._entries("new_day")[-1]
+        self.assertEqual(dawn["day"], 2)
+        self.assertIn("moon", dawn["details"])
+        self.assertIn("weather", dawn["details"])
+
+    def test_a_fire_and_a_meal_show_up_as_applied_comforts(self):
+        inside(self.state, P1, "bed")
+        inside(self.state, P2, "bed")
+        self.state["fireplace_fueled"] = True
+        self._end_both()
+        sleeps = {e["player"]: e for e in self._entries("sleep")}
+        self.assertIn("fire", sleeps[P1]["details"]["comforts"])
+
+    def test_end_turn_notes_are_logged_and_pass_turn_too(self):
+        ok, msg = self._act("pass turn: back soon")
+        self.assertTrue(ok, msg)
+        (passed,) = self._entries("pass_turn")
+        self.assertEqual(passed["details"]["note"], "back soon")
+        self._act("end turn: water the kabocha", P2)
+        ends = self._entries("end_turn")
+        self.assertEqual(ends[-1]["details"]["note"], "water the kabocha")
+        self.assertEqual(ends[-1]["player"], P2)
+
+    def test_collapse_after_a_day_awake_is_logged(self):
+        import daytime
+        stand(self.state, P1, 3, 3)
+        slot = self.state["players"][P1]
+        slot["energy"] = 100
+        slot["minute"] = slot["woke_at"] + daytime.awake_passout(self.rules) - 2
+        ok, msg = self._act("move to 3 2")
+        self.assertTrue(ok, msg)
+        (collapse,) = self._entries("collapse")
+        self.assertEqual(collapse["player"], P1)
+        self.assertIn("awake", collapse["details"]["reason"])
+        # The move that tipped it over is recorded before the collapse and the turn end.
+        order = [e["type"] for e in self._entries()]
+        self.assertLess(order.index("move"), order.index("collapse"))
+        self.assertLess(order.index("collapse"), order.index("end_turn"))
+
+    def test_export_strips_notes_and_every_other_player_text(self):
+        self._act("pass turn: Meet me by the river")
+        self._act("end turn: tell me about the mine", P2)
+        full = self.el.format_export(self.state)
+        self.assertIn("Meet me by the river", full)
+        self.assertIn("tell me about the mine", full)
+        bare = self.el.format_export(self.state, strip_notes=True)
+        self.assertNotIn("Meet me by the river", bare)
+        self.assertNotIn("tell me about the mine", bare)
+        self.assertNotIn("note:", bare)
+        self.assertIn("notes stripped", bare)
+        self.assertIn("pass turn", bare)
+        self.assertIn("end turn", bare)
+
+    def test_streamer_mode_hides_names_and_ids_like_the_web_page(self):
+        stand(self.state, P1, 1, 1)
+        self._act("move down")
+        self._act(f"end turn: {N2} {N1} {P1} was here", P1)
+        shown = self.el.format_export(self.state, streamer=True)
+        for term in (N1, N2, P1, P2):
+            self.assertNotRegex(shown, rf"(?i)(?<!\w){re.escape(term)}(?!\w)", term)
+        self.assertIn("Player 1", shown)
+        self.assertIn("streamer mode on", shown)
+        # A nickname replaces the alias, and one that contains a real name is refused.
+        nicked = self.el.format_export(self.state, streamer=True, nicknames=["Sprout", N2 + "x"])
+        self.assertIn("Sprout", nicked)
+        self.assertNotIn(N1, nicked)
+        self.assertNotRegex(nicked, rf"(?i)(?<!\w){re.escape(N2)}(?!\w)")
+        # Streamer off keeps the real names.
+        plain = self.el.format_export(self.state)
+        self.assertIn(N1, plain)
+
+    def test_export_never_prints_tokens_config_values_or_paths(self):
+        import config
+        old = config._cache
+        data = copy.deepcopy(config.load_config())
+        secret = "s3cr3t-token-ABCDEFGH"
+        data["web_tokens"] = {P1: secret, P2: "another-secret-value-123"}
+        config._cache = data
+        try:
+            self._act(f"end turn: key {secret} at /home/someone/lantern-farm/config.local.json and "
+                      "0123456789abcdef0123456789abcdef0123")
+            text = self.el.format_export(self.state)
+        finally:
+            config._cache = old
+        self.assertNotIn(secret, text)
+        self.assertNotIn("/home/someone", text)
+        self.assertNotIn("config.local", text)
+        self.assertNotIn("0123456789abcdef0123456789abcdef", text)
+
+    def test_day_range_filters_entries(self):
+        self._end_both()
+        self._end_both()
+        text_all = self.el.format_export(self.state)
+        self.assertIn("== Day 1", text_all)
+        self.assertIn("== Day 3", text_all)
+        only_two = self.el.format_export(self.state, days="2")
+        self.assertIn("== Day 2", only_two)
+        self.assertNotIn("== Day 1", only_two)
+        self.assertNotIn("== Day 3", only_two)
+        self.assertIn("day 2", only_two.splitlines()[1])
+        upto = self.el.format_export(self.state, days="-1")
+        self.assertIn("== Day 1", upto)
+        self.assertNotIn("== Day 2", upto)
+        self.assertEqual(self.el.parse_day_range("3-"), (3, None))
+        self.assertEqual(self.el.parse_day_range("9-4"), (4, 9))
+        with self.assertRaises(ValueError):
+            self.el.parse_day_range("abc")
+
+    def test_the_log_survives_a_save_and_load_and_stays_compact(self):
+        from engine import save_state, load_state
+        kit_out(self.state, P1)
+        stand(self.state, P1, 3, 3)
+        self._act("till 3 3")
+        path = _TEST_DIR / "eventlog-roundtrip.json"
+        save_state(self.state, path)
+        text = path.read_text(encoding="utf-8")
+        loaded = load_state(self.crops, path)
+        self.assertEqual(loaded["event_log"], self.state["event_log"])
+        entry_lines = [ln for ln in text.splitlines() if ln.startswith('    {"n":')]
+        self.assertEqual(len(entry_lines), len(self.state["event_log"]))
+        # New entries keep counting from the loaded log.
+        do_action(loaded, self.crops, "plant 3 3 turnip", player=P1, rules=self.rules)
+        seqs = [e["n"] for e in loaded["event_log"]]
+        self.assertEqual(seqs, sorted(set(seqs)))
+
+    def test_cli_log_export_prints_the_block_and_honours_the_flags(self):
+        import contextlib
+        import io
+        import cli
+        from engine import save_state
+        self._act(f"end turn: private plans for {N2}", P1)
+        save_state(self.state)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(["log", "export", "--strip-notes", "--days", "1-2"])
+        self.assertEqual(code, 0, err.getvalue())
+        self.assertIn("game log", out.getvalue())
+        self.assertNotIn("private plans", out.getvalue())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(cli.main(["log", "export"]), 0)
+        self.assertIn("private plans", out.getvalue())
+        # Streamer mode strips notes by default and hides the names.
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(cli.main(["log", "export", "--streamer"]), 0)
+        self.assertNotIn("private plans", out.getvalue())
+        self.assertNotIn(N1, out.getvalue())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(cli.main(["log", "export", "--streamer", "--keep-notes"]), 0)
+        self.assertIn("private plans", out.getvalue())
+        self.assertNotRegex(out.getvalue(), rf"(?i)(?<!\w){re.escape(N2)}(?!\w)")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(cli.main(["log", "export", "--days", "x"]), 2)
+            self.assertEqual(cli.main(["log"]), 2)
+
+    def test_web_export_endpoint_payload_and_page_panel(self):
+        import web
+        from engine import save_state
+        self._act("end turn: a private note", P1)
+        save_state(self.state)
+        payload = web.build_log_export_payload({"streamer": True})
+        self.assertTrue(payload["ok"])
+        self.assertTrue(payload["notes_stripped"])
+        self.assertNotIn("a private note", payload["text"])
+        self.assertNotIn(N1, payload["text"])
+        kept = web.build_log_export_payload({"streamer": True, "strip_notes": False})
+        self.assertIn("a private note", kept["text"])
+        plain = web.build_log_export_payload({})
+        self.assertFalse(plain["notes_stripped"])
+        self.assertIn("a private note", plain["text"])
+        bad = web.build_log_export_payload({"days": "nope"})
+        self.assertFalse(bad["ok"])
+        page = web.render_page(viewer=P1)
+        self.assertIn('id="log-build"', page)
+        self.assertIn('id="log-copy"', page)
+        self.assertIn("/api/log-export", page)
+        self.assertIn("navigator.clipboard", page)
+
+    def test_the_state_sent_to_the_browser_has_no_event_log(self):
+        import web
+        self._act("end turn", P1)
+        payload = json.dumps(web.api_payload(self.state, self.crops, player=P1))
+        self.assertNotIn("event_log", payload)
+
+    def test_look_notes_mention_the_log_and_export(self):
+        from describe import describe_state
+        notes = describe_state(self.state, self.crops, viewer=P1)
+        notes = notes[notes.rfind("Notes:"):]
+        self.assertIn("event log", notes)
+        self.assertIn("log export", notes)
+        self.assertIn("Game log", notes)

@@ -27,6 +27,7 @@ def usage() -> str:
   python3 cli.py recipes
   python3 cli.py journal
   python3 cli.py journal summer
+  python3 cli.py log export [--strip-notes] [--days 5-10] [--streamer] [--messages]
   python3 cli.py do "<action>"
 {examples}
   python3 cli.py saves
@@ -36,6 +37,14 @@ def usage() -> str:
 
 The CLI plays as {display_name(cli_p)} ({cli_p}) by default. The web page plays as {display_name(web_p)} ({web_p}).
 Use --player {id_list} to override (before or after the subcommand).
+
+Game log: every move, action, item gained or lost, sleep, dawn and collapse is
+recorded in the save. `log export` prints it as plain text to copy. --strip-notes
+removes end-turn notes and any other text players wrote. --days takes 5, 5-10,
+5- or -10. --streamer applies the same redaction as the web page's streamer
+mode (names become Player 1 and Player 2, or --nick1 and --nick2) and strips
+notes unless you add --keep-notes. --messages adds the game's own message for
+each action. No tokens, config values or file paths are ever included.
 
 Actions:
   move up|down|left|right
@@ -154,6 +163,65 @@ def _run_do(player: str, action: str) -> int:
         return 0 if ok else 1
 
 
+def _run_log(args: list[str]) -> int:
+    """python3 cli.py log export [--strip-notes] [--days A-B] [--streamer] ..."""
+    import eventlog
+
+    usage_text = (
+        "Usage: python3 cli.py log export [--strip-notes] [--keep-notes] [--days 5-10]\n"
+        "                                 [--streamer] [--nick1 NAME] [--nick2 NAME] [--messages]\n"
+    )
+    if not args or args[0].lower() not in {"export", "show", "copy"}:
+        sys.stderr.write(usage_text)
+        return 2
+    strip = keep = streamer = verbose = False
+    days = None
+    nicks = ["", ""]
+    rest = list(args[1:])
+    i = 0
+    while i < len(rest):
+        arg = rest[i]
+        key, eq, value = arg.partition("=")
+        if key == "--strip-notes":
+            strip = True
+        elif key == "--keep-notes":
+            keep = True
+        elif key == "--streamer":
+            streamer = True
+        elif key == "--messages":
+            verbose = True
+        elif key in {"--days", "--nick1", "--nick2"}:
+            if not eq:
+                i += 1
+                if i >= len(rest):
+                    sys.stderr.write(usage_text)
+                    return 2
+                value = rest[i]
+            if key == "--days":
+                days = value
+            else:
+                nicks[0 if key == "--nick1" else 1] = value
+        else:
+            sys.stderr.write(usage_text)
+            return 2
+        i += 1
+    try:
+        eventlog.parse_day_range(days)
+    except ValueError as exc:
+        sys.stderr.write(str(exc) + "\n")
+        return 2
+    # Streamer mode strips notes by default; --keep-notes opts back in.
+    strip = strip or (streamer and not keep)
+    with session(write=False) as (state, _crops):
+        sys.stdout.write(
+            eventlog.format_export(
+                state, strip_notes=strip, days=days, streamer=streamer,
+                nicknames=nicks, verbose=verbose,
+            )
+        )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     raw = list(sys.argv[1:] if argv is None else argv)
     player, args, err = parse_argv(raw)
@@ -171,7 +239,7 @@ def main(argv: list[str] | None = None) -> int:
     cmd = args[0].lower()
     import saves
     # Live farm only: copy state.json into the permanent First Farm slot once.
-    if cmd in {"look", "do", "journal", "recipes", "recipe", "saves", "new", "reset", "load", "rename"}:
+    if cmd in {"look", "do", "journal", "log", "recipes", "recipe", "saves", "new", "reset", "load", "rename"}:
         saves.maybe_migrate_live()
     if cmd in {"saves", "save", "slots"}:
         sys.stdout.write(saves.format_slot_list())
@@ -209,6 +277,8 @@ def main(argv: list[str] | None = None) -> int:
         with session(write=False) as (state, _crops):
             sys.stdout.write(format_season_journal(state, season or None))
         return 0
+    if cmd == "log":
+        return _run_log(args[1:])
     if cmd in {"new", "reset"}:
         name = " ".join(args[1:]).strip()
         if not name:

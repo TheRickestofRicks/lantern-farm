@@ -2396,6 +2396,8 @@ def fresh_state(crops: dict | None = None, weather_seed: int | None = None, rule
     if is_wet_weather(weather):
         dawn_water(state, rules)
         log_append(state, weather_arrive_message(weather))
+    # A new farm always starts with an empty event log (see eventlog.py).
+    state["event_log"] = []
     return state
 
 
@@ -2515,11 +2517,26 @@ def default_state_path() -> Path:
         return STATE_PATH
 
 
+def serialize_state(state: dict) -> str:
+    """Pretty JSON, except the event log: one compact entry per line so a year of play stays small."""
+    log = state.get("event_log")
+    if not isinstance(log, list) or not log:
+        return json.dumps(state, indent=2, ensure_ascii=False) + "\n"
+    rest = {k: v for k, v in state.items() if k != "event_log"}
+    head = json.dumps(rest, indent=2, ensure_ascii=False)
+    lines = ",\n".join(
+        "    " + json.dumps(e, ensure_ascii=False, separators=(",", ":")) for e in log
+    )
+    body = head[:-2] if rest else "{"
+    sep = ",\n" if rest else "\n"
+    return f"{body}{sep}  \"event_log\": [\n{lines}\n  ]\n}}\n"
+
+
 def save_state(state: dict, path: Path | None = None) -> None:
     dest = path or default_state_path()
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(".json.tmp")
-    text = json.dumps(state, indent=2, ensure_ascii=False) + "\n"
+    text = serialize_state(state)
     tmp.write_text(text, encoding="utf-8")
     tmp.replace(dest)
     try:
@@ -2586,7 +2603,10 @@ def apply_new_day_turns(state: dict, rules: dict | None = None) -> None:
     existing = state.get("players") or {}
     # Score last night's sleep (sleep debt, long pass-outs) before dawn comforts.
     import daytime
+    import eventlog
 
+    sleep_pre = eventlog.pre_sleep(state, rules)
+    slept_day = max(1, int(state.get("day") or 1) - 1)
     daytime.apply_night_sleep(state, rules)
     comfort = apply_cabin_comfort(state, rules)
     # Homesickness is computed from last night's positions, before anyone is moved.
@@ -2742,6 +2762,7 @@ def apply_new_day_turns(state: dict, rules: dict | None = None) -> None:
     ensure_mine(state, rules)
     from autopass import mark_turn_started
     mark_turn_started(state)
+    eventlog.post_sleep(state, sleep_pre, comfort, homesick, rules, slept_day=slept_day)
 
 
 def migrate_tile_fields(state: dict) -> bool:
@@ -3161,6 +3182,26 @@ def end_turn(
     here_area = player_area(state, player)
     here_floor = player_floor(state, player) if here_area == AREA_MINE else None
     here = describe_place_where(here_area, *player_where(state, player), floor=here_floor)
+    import eventlog
+    try:
+        projected_wake = preview_wake_energy(state, player, rules)
+    except Exception:
+        projected_wake = None
+    eventlog.add(
+        state, "end_turn", player,
+        {
+            "sleeping": (
+                "cabin" if is_player_in_cabin(state, player)
+                else "sleeping bag" if sleeps_in_sleeping_bag(state, player, rules)
+                else "outdoors (passes out)"
+            ),
+            "projected_wake_energy": projected_wake,
+            "via": via,
+            "ends_the_day": True if everyone_done else None,
+            "note": note_text or None,
+        },
+        rules=rules,
+    )
     if via == "autopass":
         from autopass import autopass_log_line
         ready_line = autopass_log_line(state, player)
@@ -3169,8 +3210,11 @@ def end_turn(
     if everyone_done:
         rest = _collect_rest_outcomes(state, rules, crops)
         night = " ".join(item["note"] for item in rest)
+        prior_season = state.get("season")
+        prior_year = year_for_day(int(state.get("day") or 1), crops)
         _ok, _day_msg = advance_day(state, crops, rules)
         apply_new_day_turns(state, rules)
+        eventlog.dawn(state, prior_season, prior_year, rules=rules)
         # Re-read notes already logged by advance_day: use the compact status instead
         # of repeating the verbose dawn paragraph in the action message.
         notes = []
@@ -3230,7 +3274,7 @@ def pass_turn(
     waiting = not is_player_in_cabin(state, player)
     partner_slot = player_slot(state, partner)
     was_ready = bool(partner_slot.get("ended_turn"))
-    _apply_end_note(state, player, note)
+    note_text = _apply_end_note(state, player, note)
     slot = player_slot(state, player)
     if waiting:
         slot["carry_home"] = True
@@ -3247,6 +3291,12 @@ def pass_turn(
     mark_turn_started(state)
     msg = f"{display_name(player)} passes the turn to {display_name(partner)}."
     log_append(state, msg, player)
+    import eventlog
+    eventlog.add(
+        state, "pass_turn", player,
+        {"waiting_to_be_carried": True if waiting else None, "note": (note_text or None)},
+        rules=rules,
+    )
     return True, msg
 
 
@@ -4977,7 +5027,15 @@ def advance_day(state: dict, crops: dict, rules: dict | None = None) -> tuple[bo
     rules = rules or load_rules()
     from town import ensure_town, settle_stall
     ensure_town(state, rules)
+    gold_before_stall = int(state.get("gold") or 0)
     _gold, stall_msg = settle_stall(state, crops, rules, log=False)
+    if int(state.get("gold") or 0) != gold_before_stall:
+        import eventlog
+        eventlog.add(
+            state, "stall_settle", None,
+            {"gold": [gold_before_stall, int(state.get("gold") or 0)]},
+            rules=rules,
+        )
     notes = []
     if stall_msg:
         notes.append(stall_msg)
@@ -7393,18 +7451,23 @@ def do_action(
     """
     rules = rules or load_rules()
     import daytime
+    import eventlog
 
     words = str(command or "").strip().split()
     verb = words[0].lower() if words else ""
     actor = normalize_player(player) or normalize_player(state.get("current_player"))
     slot_before = (state.get("players") or {}).get(actor) if actor else None
+    # One central hook: snapshot before, record what changed after (see eventlog.py).
+    record = eventlog.begin(state, command, actor, rules)
     if (
         not actor
         or verb in daytime.FREE_VERBS
         or not isinstance(slot_before, dict)
         or slot_before.get("ended_turn")
     ):
-        return _do_action_core(state, crops, command, player, rules)
+        ok, msg = _do_action_core(state, crops, command, player, rules)
+        record.finish(state, ok, msg)
+        return ok, msg
     day_before = state.get("day")
     start_minute = daytime.player_minute(state, actor, rules)
     area_before = slot_before.get("area")
@@ -7415,6 +7478,7 @@ def do_action(
     ok, msg = _do_action_core(state, crops, command, player, rules)
     slot = (state.get("players") or {}).get(actor)
     if not ok or state.get("day") != day_before or not isinstance(slot, dict) or slot.get("ended_turn"):
+        record.finish(state, ok, msg)
         return ok, msg
     try:
         energy_after = int(slot.get("energy") or 0)
@@ -7422,10 +7486,12 @@ def do_action(
         energy_after = energy_before
     spent = max(0, energy_before - energy_after)
     if spent <= 0:
+        record.finish(state, ok, msg)
         return ok, msg
     _minutes, passed_out = daytime.charge_action(
         state, actor, verb, spent, start_minute, area_before, rules
     )
+    record.finish(state, ok, msg)
     if passed_out:
         slot["long_passout"] = True
         slot["passout_at"] = slot["minute"]
@@ -7436,6 +7502,10 @@ def do_action(
             f"where they stand, and will sleep for {rest} hours at the cabin bed."
         )
         log_append(state, note, actor)
+        eventlog.add(
+            state, "collapse", actor,
+            {"reason": f"awake {hours} hours", "sleeps_hours": rest}, rules=rules,
+        )
         end_ok, end_msg = end_turn(state, crops, actor, rules)
         return ok, f"{msg} {note} {end_msg}".strip()
     return ok, msg

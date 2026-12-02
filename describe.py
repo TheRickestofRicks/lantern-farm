@@ -772,7 +772,8 @@ def describe_state(
         "Till, plant, and water cost energy (see rules.json); crafting at the kitchen costs 5. Harvest, buy, sell, take, drop, and eat are free. "
         "The day advances when both players are ready to end the turn. "
         "A player who is ready can still take the turn back if the other player passes. "
-        "On an aurora night the web view paints green and teal ribbons over the open sky, with a soft drifting shimmer; the lights stay outdoors (the farm, the hills, and the market town) and never show in the mine or inside the cabin. In the web UI, Settings (top right) can take a break from farming for you: after a timeout the farm ends that idle turn and passes it on, up to a maximum, and any action of yours counts as being back."
+        "On an aurora night the web view paints green and teal ribbons over the open sky, with a soft drifting shimmer; the lights stay outdoors (the farm, the hills, and the market town) and never show in the mine or inside the cabin. In the web UI, Settings (top right) can take a break from farming for you: after a timeout the farm ends that idle turn and passes it on, up to a maximum, and any action of yours counts as being back. "
+        "The game keeps a full event log in the save: every move and action, each item gained or lost, sleep (with your energy when you went to bed, the comforts that applied, and sleep debt), dawn, weather, collapses and end-of-turn notes. `python3 cli.py log export` prints it as plain text, and Settings > Game log in the web UI builds a copy-paste block with a Copy button. Both can strip notes and limit to a day range, and with streamer mode on, player names become aliases (or your nicknames) and notes are stripped by default. No tokens, config values or file paths are ever included."
     )
     return "\n".join(lines) + "\n"
 
