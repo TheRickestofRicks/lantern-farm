@@ -92,7 +92,7 @@ The morning cap can reach 140 (100 + 10 + 10 + 10 + 10). The fireplace and the s
 
 First version (LUM-76). Every number is in `rules.json` under `time`.
 
-**Your clock.** Each player has their own clock for the day, 0 to 240 game minutes. The page and `look` show it as a 24-hour clock (one game minute is 6 real minutes, so minute 60 is 06:00 and minute 120 is 12:00). Both of you still end the day together: it turns when you have both ended your turn, and you each wake at that day's sunrise.
+**Your clock.** Each player has their own clock. A day is 240 game minutes, shown as a 24-hour clock (one game minute is 6 real minutes, so minute 60 is 06:00 and minute 120 is 12:00). You can stay up past minute 240: those extra minutes are already on the next morning's clock (minute 260 is 02:00), and that stretch of morning is gone. Both of you still end the day together: it turns when you have both ended your turn or passed out. Each of you can wake at a different time the next day.
 
 **Actions cost minutes.** An action takes as many minutes as it costs energy (1 energy = 1 minute). Walking is 1 minute per tile. Free actions (eating, looking, ending your turn) cost no minutes. Better tools will later cut the minutes without changing the energy cost (not built yet).
 
@@ -107,13 +107,15 @@ First version (LUM-76). Every number is in `rules.json` under `time`.
 
 **Night.** Outdoor actions between sunset and sunrise take double the minutes (energy stays the same). Outdoors is the farm, the hills and the town. The cabin and the mine are indoors, so there is no penalty. A carried lantern will later remove it (not built yet).
 
-**Sleep.** You need 80 minutes of sleep and you always wake at sunrise. Your sleep is the minutes you had left in your day plus the next day's minutes up to sunrise, so turning in early gives a long night. Every full hour (10 minutes) short of 80 costs 10 max energy next day. Less than an hour short costs nothing and changes nothing. The penalty is sleep debt: it stacks night after night and only a full sleep (80 or more minutes) clears it. Debt lowers your energy cap, so Promise Rings, the Ring of Self-Reliance and cabin comforts all sit on top of the lowered cap.
+**Sleep.** You need 80 minutes of sleep. Your sleep is the longer of: the minutes from when you go to bed until the next sunrise, and 80 minutes minus any time you have been awake past 16 hours (160 minutes). Turning in early still sleeps through to sunrise. A late wake (for example after a 12-hour pass-out) can sleep in past sunrise to get those 80 minutes, unless 16 hours awake has already cut them. You wake at bedtime plus the sleep you got, rolled onto the new day's clock. Every full hour (10 minutes) short of 80 costs 10 max energy next day. Less than an hour short costs nothing and changes nothing. The penalty is sleep debt: it stacks night after night and only a full sleep (80 or more minutes) clears it. Debt lowers your energy cap, so Promise Rings, the Ring of Self-Reliance and cabin comforts all sit on top of the lowered cap.
 
-**Out of day.** If your clock reaches minute 240 while you are awake, you fall asleep where you stand and your turn ends. You get no cabin comforts for that night, even in the cabin.
+**Sixteen hours awake.** After you have been up for 160 minutes, each further minute awake is subtracted from the 80 minutes of rest you can still get. If you woke at sunrise, that cut is the same size as the shrinking window until the next sunrise, so it is not counted twice. `look` and the page warn you once you are past 16 hours.
 
-**Sleep debt of 100 or more.** You pass out for 12 hours. You wake in the cabin bed at sunrise plus 120 minutes (so half your next day is gone), with 50 energy and your debt reset to 50. No comfort bonuses, and no homesickness from where you fell.
+**Twenty-four hours awake.** If you stay up for 240 minutes since you last woke, you pass out where you stand. Your turn ends. When the day turns, you wake in the cabin bed 12 hours after you dropped (rolled onto the new day's clock; in the rare case that wraps past a second midnight, the extra morning is lost so your clock stays on the new game day). Your sleep debt is reset to 50, you get no comfort bonuses, and there is no homesickness from where you fell.
 
-**Preview.** `look` and the web page show the time, sunrise and sunset, your sleep debt, and how much sleep you would get if you ended your turn now and what it would cost.
+**Sleep debt of 100 or more.** After a night's sleep, if debt reaches 100 you also pass out for 12 hours. You wake in the cabin bed at sunrise plus 120 minutes (so half your next day is gone), with 50 energy and your debt reset to 50. No comfort bonuses, and no homesickness from where you fell.
+
+**Preview.** `look` and the web page show the time (and "past midnight" if you have stayed up), sunrise and sunset, how long you have been awake, your sleep debt, how much sleep you would get if you ended your turn now and what it would cost, and how soon you would pass out if you kept going.
 
 ---
 
