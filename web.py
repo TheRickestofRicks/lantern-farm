@@ -1447,7 +1447,7 @@ PAGE = r"""<!DOCTYPE html>
       </div>
       <p class="chest-meta" id="table-meta"></p>
       <div id="table-actions"></div>
-      <p class="chest-help">Craft runestones from runestone ore any day. Enchants only work on an aurora night, with the pickaxe in your hands or backpack and boots on your feet.</p>
+      <p class="chest-help">A Crafting Table is built here for 5 wood, then upgraded to the Creation Table with 2 runestone ore. Craft runestones any day at the Creation Table. Enchants only work on an aurora night, with the pickaxe in your hands or backpack and boots on your feet.</p>
     </div>
   </div>
   <div id="aurora-veil" class="aurora-veil" hidden></div>
@@ -2529,7 +2529,9 @@ PAGE = r"""<!DOCTYPE html>
           cabin_fireplace: tile.fire ? "the fireplace, already fueled for tonight." : "the fireplace. Fuel it from this tile.",
           cabin_door: "the door back out to the farm. Press E to leave.",
           cabin_kitchen: "the kitchen. Cook from this tile.",
-          cabin_table: "the Creation Table. Craft runestones here; enchant on an aurora night.",
+          cabin_table: (tile.table_stage === "crafting"
+            ? "the Crafting Table. Upgrade it with 2 runestone ore to make the Creation Table."
+            : "the Creation Table. Craft runestones here; enchant on an aurora night."),
           cabin_floor: "wooden floor."
         };
         return tileName(r, c) + " — " + (labels[tile.type] || "inside the cabin.");
@@ -2624,8 +2626,9 @@ PAGE = r"""<!DOCTYPE html>
       b.addEventListener("click", function () { actCmd("call ringbearer"); });
       status.appendChild(b);
     }
-    function moonIcon(phase) {
+    function moonIcon(phase, side) {
       // Small inline SVG for the five phases. Lit part is cream, dark part is a deep blue disc.
+      // Dark crescent alternates: odd cycles lit on the left, even cycles on the right.
       const lit = "#efe6c8", dark = "#2f3a55", edge = "#9aa3b8";
       const disc = '<circle cx="16" cy="16" r="9" fill="' + dark + '" stroke="' + edge + '" stroke-width="1"/>';
       let body = "";
@@ -2639,12 +2642,24 @@ PAGE = r"""<!DOCTYPE html>
       } else if (phase === "dark_crescent") {
         body = disc + '<path d="M16 7 a9 9 0 0 0 0 18 a9 9 0 0 1 0 -18z" fill="' + lit + '" opacity="0.55"/>' +
           '<circle cx="19.5" cy="16" r="8" fill="' + dark + '"/>';
+        if (side === "right") {
+          body = '<g transform="translate(32,0) scale(-1,1)">' + body + '</g>';
+        }
       } else {
         body = disc + '<circle cx="16" cy="16" r="9" fill="none" stroke="' + lit + '" stroke-width="0.8" stroke-dasharray="1.5 2.5" opacity="0.7"/>';
       }
       return '<svg viewBox="0 0 32 32" aria-hidden="true">' + body + '</svg>';
     }
     const moonWord = {new_moon: "new moon", waxing: "waxing moon", full_moon: "full moon", waning: "waning moon", dark_crescent: "dark crescent"};
+    function moonTitle(phase, side, night, cycleDays) {
+      let name = moonWord[phase] || "";
+      if (phase === "dark_crescent" && (side === "left" || side === "right")) {
+        name = "dark crescent (" + side + ")";
+      }
+      if (!name) return "";
+      if (night) return "Moon: " + name + " (night " + night + " of " + (cycleDays || 5) + ")";
+      return name;
+    }
     function renderForecast(data) {
       const box = $("forecast");
       if (!box) return;
@@ -2653,10 +2668,11 @@ PAGE = r"""<!DOCTYPE html>
       box.hidden = false;
       box.innerHTML = days.map(function (item) {
         const word = forecastWord[item.weather] || item.weather;
+        const moonTip = moonTitle(item.moon, item.crescent_side);
         return '<div class="forecast-day">' + forecastIcon(item.weather) +
           '<span class="fd">Day ' + item.day + '</span>' +
           '<span class="fw">' + word + '</span>' +
-          '<span class="fm" title="' + (moonWord[item.moon] || "") + '">' + (item.moon ? moonIcon(item.moon) : "") +
+          '<span class="fm" title="' + moonTip + '">' + (item.moon ? moonIcon(item.moon, item.crescent_side) : "") +
           (item.ring_anniversary ? ' <span title="Promise Ring anniversary">&#128141;</span>' : "") + '</span></div>';
       }).join("");
     }
@@ -2738,13 +2754,16 @@ PAGE = r"""<!DOCTYPE html>
       if (areaHead) areaHead.textContent = (data.area_title ? data.area_title.charAt(0).toUpperCase() + data.area_title.slice(1) : "The farm");
       const gridEl = $("grid");
       if (gridEl) gridEl.setAttribute("aria-label", data.area_title || "Farm plot");
+      const moon = data.moon || {};
+      const moonLabel = moonWord[moon.phase] || moon.name || "";
+      const moonTip = moonTitle(moon.phase, moon.crescent_side, moon.night, moon.cycle_days);
       $("status").innerHTML =
         "<span>Day <b>" + s.day + "</b></span>" +
         "<span><b>" + cap(s.season) + "</b></span>" +
         "<span class='stat weather' title='Weather: " + sky + "' aria-label='Weather: " + sky + "'>" +
           forecastIcon(s.weather) + " " + sky + "</span>" +
-        (data.moon ? ("<span class='stat moon' title='Moon: " + (moonWord[data.moon.phase] || "") + " (night " + data.moon.night + " of " + data.moon.cycle_days + ")'>" +
-          moonIcon(data.moon.phase) + " " + (moonWord[data.moon.phase] || "") + "</span>") : "") +
+        (moonLabel ? ("<span class='stat moon' title='" + moonTip + "' aria-label='" + moonTip + "'>" +
+          moonIcon(moon.phase, moon.crescent_side) + " " + moonLabel + "</span>") : "") +
         "<span class='gold'><b>" + s.gold + "G</b></span>" +
         "<span class='turn'>Turn: <b>" + displayName(current) + "</b>" + autopassCountdownMarkup(data) + "</span>" +
         energyBits +
@@ -3571,6 +3590,9 @@ PAGE = r"""<!DOCTYPE html>
       if (tableBtn) {
         tableBtn.hidden = !canTable;
         tableBtn.disabled = !canTable;
+        tableBtn.textContent = !tableInfo.built
+          ? "Build table"
+          : (tableInfo.upgraded ? "Creation Table" : "Crafting Table");
       }
       if (tableOpen && data && !data.at_table && !data.at_table_site) closeTable();
       const chestBtn = $("open-chest");
@@ -5472,10 +5494,16 @@ PAGE = r"""<!DOCTYPE html>
     function renderTable(data) {
       if (!tableOpen) return;
       const info = (data && data.table) || {};
+      const title = $("table-title");
+      if (title) {
+        title.textContent = !info.built ? "Crafting Table" : (info.name || (info.upgraded ? "Creation Table" : "Crafting Table"));
+      }
       const meta = $("table-meta");
       if (meta) {
         if (!info.built) {
-          meta.textContent = "A clear space in the middle of the cabin. Building the Creation Table is free.";
+          meta.textContent = "A clear space in the middle of the cabin. Building a Crafting Table costs 5 wood and is done on this tile (row 2 col 2).";
+        } else if (!info.upgraded) {
+          meta.textContent = "The Crafting Table. Upgrade it with 2 runestone ore to make the Creation Table, which can craft runestones, work enchants, and carve rings.";
         } else if (info.aurora) {
           meta.textContent = "An aurora night. You can craft runestones, work enchants, and carve a Promise Ring pair here (both of you at the table).";
         } else {
@@ -5499,10 +5527,11 @@ PAGE = r"""<!DOCTYPE html>
         box.appendChild(b);
       }
       if (!info.built) {
-        const p = document.createElement("p");
-        p.className = "chest-help";
-        p.textContent = "The Creation Table sits in the middle of the cabin.";
-        box.appendChild(p);
+        addBtn("build table", "Build Crafting Table (5 wood)");
+        return;
+      }
+      if (!info.upgraded) {
+        addBtn("upgrade table", "Upgrade to Creation Table (2 runestone ore)");
         return;
       }
       if (legal.indexOf("craft runestone") >= 0) {
@@ -6169,7 +6198,7 @@ def _crafting_book_payload(state: dict, crops: dict, rules: dict | None, player:
     Craftable state comes from the engine's legal actions so the panel
     does not reimplement the craft rules.
     """
-    from creation import runestone_recipe, RUNESTONE, RUNESTONE_ORE, table_is_built
+    from creation import runestone_recipe, RUNESTONE, RUNESTONE_ORE, table_is_upgraded
     from engine import (
         pack_item_counts,
         format_ingredient_have_need,
@@ -6191,7 +6220,7 @@ def _crafting_book_payload(state: dict, crops: dict, rules: dict | None, player:
     }]
     action = "craft runestone"
     legal = legal_actions(state, crops, player, rules) if player else []
-    at_table = bool(player and player_at_cabin_tile(state, player, "table") and table_is_built(state))
+    at_table = bool(player and player_at_cabin_tile(state, player, "table") and table_is_upgraded(state))
     return [{
         "id": RUNESTONE,
         "name": item_name(RUNESTONE, 1, crops, rules, state=state).split(" ", 1)[-1],
