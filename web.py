@@ -1632,7 +1632,7 @@ PAGE = r"""<!DOCTYPE html>
     function parseHillsSpriteKey(key) {
       key = String(key || "").trim().toLowerCase();
       let forage = null, tree = null, snow = false;
-      const forageKinds = ["oyster_mushroom", "wild_onion", "wild_berry", "wild_mushroom"];
+      const forageKinds = ["oyster_mushroom", "wild_onion", "wild_berry", "wild_mushroom", "chestnut"];
       for (let i = 0; i < forageKinds.length; i++) {
         const suffix = "_forage_" + forageKinds[i];
         if (key.length >= suffix.length && key.slice(-suffix.length) === suffix) {
@@ -4380,7 +4380,9 @@ PAGE = r"""<!DOCTYPE html>
         });
       }
       const staples = data.staples || {};
-      const stapleSale = Object.keys(staples);
+      const stapleSale = Object.keys(staples).filter(function (item) {
+        return !staples[item] || staples[item].available !== false;
+      });
       if (stapleSale.length) {
         const title = document.createElement("div");
         title.className = "shop-section-title";
@@ -5827,12 +5829,17 @@ def _tool_shop_catalog(state: dict, rules: dict | None = None) -> dict:
 
 
 
-def _staple_catalog(rules: dict | None = None) -> dict:
+def _staple_catalog(rules: dict | None = None, season: str | None = None) -> dict:
+    """Every staple the store ever sells; `available` says whether it is on the shelf this season
+    (tree seeds are not sold in winter, but a chestnut in the pack still needs its name and price)."""
     from inventory import staple_shop_items, staple_info, STAPLES
-    seasons = ["spring", "summer", "autumn", "winter"]
+    all_seasons = ["spring", "summer", "autumn", "winter"]
+    on_shelf = set(staple_shop_items(rules, season)) if season else None
     out = {}
     for item in staple_shop_items(rules):
         info = staple_info(item, rules) or STAPLES[item]
+        own = info.get("seasons")
+        seasons = [str(s) for s in own] if isinstance(own, (list, tuple)) and own else list(all_seasons)
         out[item] = {
             "name": info.get("name") or item.replace("_", " "),
             "name_plural": info.get("name_plural") or "",
@@ -5841,7 +5848,7 @@ def _staple_catalog(rules: dict | None = None) -> dict:
             "seed_price": int(info.get("price") or 0),
             "sell_price": int(info.get("sell_price") or 0),
             "eat_energy": int(info["eat_energy"]) if info.get("eat_energy") is not None else None,
-            "available": True,
+            "available": True if on_shelf is None else item in on_shelf,
             "seasons": list(seasons),
             "shop_seasons": list(seasons),
             "description": info.get("description") or "",
@@ -6193,7 +6200,7 @@ def api_payload(
         "item_names": _item_name_catalog(crops, rules, state),
         "tool_tiers": _tool_tiers_payload(state, viewer),
         "recipes": _recipe_catalog(rules),
-        "staples": _staple_catalog(rules),
+        "staples": _staple_catalog(rules, state.get("season")),
         "tools": _tool_shop_catalog(state, rules),
         "recipe_book": _recipe_book_payload(state, crops, rules, viewer),
         "crafting_book": _crafting_book_payload(state, crops, rules, viewer),

@@ -31,6 +31,17 @@ DEFAULT_TREE_DAYS = {
     "stump": 4,
 }
 DEFAULT_LOG_FORAGE_DAYS = 3
+# Tree species. Each tree on a hills tile keeps its species through
+# sapling -> young -> grown -> stump -> sapling. Trees from before species
+# existed get one picked from the farm seed and their tile (see
+# default_tree_species), so a farm's old trees are a stable mix.
+TREE_SPECIES = ("chestnut", "oak", "maple")
+TREE_SPECIES_SALT = 0x5EED
+DEFAULT_TREE_SEEDS = {"chestnut": "chestnut", "acorn": "oak", "maple_seed": "maple"}
+DEFAULT_TREE_SEED_SEASONS = ("spring", "summer", "autumn")
+DEFAULT_CHESTNUT_DROP = {"season": "autumn", "first_day": 1}
+DEFAULT_AUTUMN_SPROUTS = {"species": "chestnut", "first_day": 1, "daily_chance": 10, "cap": 2}
+CHESTNUT_SPROUT_SALT = 0xC4E5
 STUMP_LOG_SALT = 0x10C
 STUMP_LOG_CHANCE = 3  # 1 in 3 stumps become a mushroom log
 CHOP_WOOD = 2
@@ -71,6 +82,12 @@ FORAGE_INFO = {
         "name": "oyster mushroom",
         "name_plural": "oyster mushrooms",
         "seasons": ("spring", "summer", "autumn"),
+    },
+    # Dropped once a year by a grown chestnut tree (not wild forage).
+    "chestnut": {
+        "name": "chestnut",
+        "name_plural": "chestnuts",
+        "seasons": ("autumn",),
     },
 }
 
@@ -163,6 +180,61 @@ def chop_wood_count(rules: dict | None = None) -> int:
         return max(1, int(cfg.get("chop_wood") or CHOP_WOOD))
     except (TypeError, ValueError):
         return CHOP_WOOD
+
+
+def default_tree_species(state: dict, row: int, col: int) -> str:
+    """Stable species for a tree that has none (new-farm trees, older saves)."""
+    pick = _mix(farm_seed(state), int(row) * 10 + int(col), salt=TREE_SPECIES_SALT)
+    return TREE_SPECIES[pick % len(TREE_SPECIES)]
+
+
+def tree_species(tree: dict | None) -> str | None:
+    if not isinstance(tree, dict):
+        return None
+    raw = str(tree.get("species") or "").strip().lower()
+    return raw if raw in TREE_SPECIES else None
+
+
+def tree_seed_species(rules: dict | None = None) -> dict:
+    """Seed item -> species, from rules.json hills.tree_seeds."""
+    raw = hills_rules(rules).get("tree_seeds")
+    out = {}
+    if isinstance(raw, dict):
+        for item, species in raw.items():
+            sp = str(species or "").strip().lower()
+            if sp in TREE_SPECIES:
+                out[str(item).strip().lower()] = sp
+    return out or dict(DEFAULT_TREE_SEEDS)
+
+
+def tree_seed_seasons(rules: dict | None = None) -> tuple[str, ...]:
+    raw = hills_rules(rules).get("tree_seed_seasons")
+    if isinstance(raw, (list, tuple)) and raw:
+        return tuple(str(s).strip().lower() for s in raw)
+    return DEFAULT_TREE_SEED_SEASONS
+
+
+def _int_cfg(cfg: dict, key: str, default: int) -> int:
+    try:
+        return int(cfg.get(key, default))
+    except (TypeError, ValueError):
+        return int(default)
+
+
+def chestnut_drop_rules(rules: dict | None = None) -> dict:
+    cfg = dict(DEFAULT_CHESTNUT_DROP)
+    raw = hills_rules(rules).get("chestnut_drop")
+    if isinstance(raw, dict):
+        cfg.update(raw)
+    return cfg
+
+
+def autumn_sprout_rules(rules: dict | None = None) -> dict:
+    cfg = dict(DEFAULT_AUTUMN_SPROUTS)
+    raw = hills_rules(rules).get("autumn_sprouts")
+    if isinstance(raw, dict):
+        cfg.update(raw)
+    return cfg
 
 
 def forage_kind_for_season(season: str | None) -> str | None:
@@ -268,6 +340,7 @@ def make_tree(
     planted_day: int = 1,
     days_grown: int = 0,
     log_placed_day: int | None = None,
+    species: str | None = None,
 ) -> dict:
     tree = {
         "stage": stage,
@@ -276,6 +349,8 @@ def make_tree(
     }
     if log_placed_day is not None:
         tree["log_placed_day"] = int(log_placed_day)
+    if species in TREE_SPECIES:
+        tree["species"] = species
     return tree
 
 
@@ -340,7 +415,9 @@ def generate_hills_tiles(state: dict, *, as_of_day: int = 1, rules: dict | None 
     # (or mid-season migrated) farm always has something ready to chop.
     staged = ["grown", "grown", "young", "young", "sapling"]
     for stage, (r, c) in zip(staged, order):
-        tiles[r - 1][c - 1]["tree"] = make_tree(stage, planted_day=1, days_grown=0)
+        tiles[r - 1][c - 1]["tree"] = make_tree(
+            stage, planted_day=1, days_grown=0, species=default_tree_species(state, r, c)
+        )
     state_view = {"hills": {"tiles": tiles}, "weather_seed": seed, "day": 1, "season": "spring"}
     # Grow forward to as_of_day without spawning historical forage piles.
     # Forage is then rolled once for the current day (see migrate / tick).
@@ -372,6 +449,11 @@ def ensure_hills(state: dict, rules: dict | None = None) -> bool:
             tile.setdefault("forage", None)
             if is_mine_entrance_tile(r, c) and "closed" not in tile:
                 tile["closed"] = True
+                changed = True
+            tree = tile.get("tree")
+            if isinstance(tree, dict) and tree.get("stage") in TREE_STAGES and not tree_species(tree):
+                # Older saves: give every tree, stump, and log a stable species.
+                tree["species"] = default_tree_species(state, r, c)
                 changed = True
         if "mine_entrance_found" not in state:
             state["mine_entrance_found"] = False
@@ -512,14 +594,144 @@ def _spawn_forage(state: dict, rules: dict | None = None, *, log: bool = True) -
     return notes
 
 
+def _season_and_day(state: dict) -> tuple[str, int, int, int]:
+    """(season, day, day in season, year) for today."""
+    from engine import season_for_day, day_in_season, year_for_day, load_crops
+
+    crops = load_crops()
+    day = int(state.get("day") or 1)
+    season = state.get("season") or season_for_day(day, crops)
+    return str(season), day, int(day_in_season(day, crops)), int(year_for_day(day, crops))
+
+
+def _drop_chestnuts(state: dict, rules: dict | None = None, *, log: bool = True) -> list[str]:
+    """A grown chestnut tree drops one chestnut each year, in autumn.
+
+    The chestnut lies under the tree as forage until someone forages it.
+    Each tree remembers the year it last dropped (tree["chestnut_year"]).
+    """
+    cfg = chestnut_drop_rules(rules)
+    season, _day, in_season, year = _season_and_day(state)
+    if season != str(cfg.get("season") or "autumn"):
+        return []
+    if in_season < _int_cfg(cfg, "first_day", 1):
+        return []
+    notes = []
+    for r, c, tile in iter_hills_tiles(state):
+        tree = tile.get("tree")
+        if not has_grown_tree(tile) or tree_species(tree) != "chestnut":
+            continue
+        if int(tree.get("chestnut_year") or 0) == year:
+            continue
+        if has_forage(tile):
+            continue
+        tile["forage"] = make_forage("chestnut", int(state.get("day") or 1))
+        tree["chestnut_year"] = year
+        if log:
+            notes.append(f"A chestnut dropped under the tree at hills row {r} col {c}.")
+    return notes
+
+
+def autumn_sprout_candidates(state: dict) -> list[tuple[int, int]]:
+    """Empty grass or hillside: no tree, stump, log, or forage, not the mine mouth."""
+    out = []
+    for r, c, tile in iter_hills_tiles(state):
+        if not tile_is_hills_workable(tile) or is_mine_entrance_tile(r, c):
+            continue
+        if tile.get("tree") or has_forage(tile):
+            continue
+        out.append((r, c))
+    return out
+
+
+def _autumn_sprouts(state: dict, rules: dict | None = None, *, log: bool = True) -> list[str]:
+    """Up to `cap` chestnut saplings sprout each autumn on empty grass.
+
+    On autumn day `first_day` one sprouts for sure (if there is room). After
+    that, each autumn dawn has a `daily_chance` in 100 of one more, until the
+    year's cap is reached. Rolls come from the farm seed and the day.
+    """
+    cfg = autumn_sprout_rules(rules)
+    season, day, in_season, year = _season_and_day(state)
+    if season != "autumn":
+        return []
+    first = _int_cfg(cfg, "first_day", 1)
+    cap = max(0, _int_cfg(cfg, "cap", 2))
+    if in_season < first or cap <= 0:
+        return []
+    hills = hills_of(state)
+    record = hills.get("autumn_sprouts")
+    if not isinstance(record, dict) or int(record.get("year") or 0) != year:
+        record = {"year": year, "count": 0}
+        hills["autumn_sprouts"] = record
+    count = int(record.get("count") or 0)
+    if count >= cap:
+        return []
+    seed = farm_seed(state)
+    if not (in_season == first and count == 0):
+        roll = _mix(seed, day, salt=CHESTNUT_SPROUT_SALT) % 100
+        if roll >= max(0, _int_cfg(cfg, "daily_chance", 10)):
+            return []
+    spots = autumn_sprout_candidates(state)
+    if not spots:
+        return []
+    r, c = sorted(spots, key=lambda rc: _mix(seed, day, salt=CHESTNUT_SPROUT_SALT + rc[0] * 10 + rc[1]))[0]
+    species = str(cfg.get("species") or "chestnut")
+    if species not in TREE_SPECIES:
+        species = "chestnut"
+    get_hills_tile(state, r, c)["tree"] = make_tree("sapling", planted_day=day, days_grown=0, species=species)
+    record["count"] = count + 1
+    if log:
+        return [f"A {species} sapling sprouted at hills row {r} col {c}."]
+    return []
+
+
 def tick_hills(state: dict, rules: dict | None = None) -> list[str]:
     """Day-turn growth and forage in the hills. Call after the new day is set."""
     if not hills_tiles(state):
         return []
     notes = []
     notes.extend(_grow_trees(state, rules, log=True))
+    notes.extend(_drop_chestnuts(state, rules, log=True))
+    notes.extend(_autumn_sprouts(state, rules, log=True))
     notes.extend(_spawn_forage(state, rules, log=True))
     return notes
+
+
+def plant_tree(state: dict, player: str, seed_text: str, rules: dict | None = None) -> tuple[bool, str]:
+    """Plant a chestnut, acorn, or maple seed on empty hills grass as a sapling."""
+    from engine import player_where, log_append, who, display_name
+    from inventory import normalize_item, pack_has, remove_from_pack, sync_inventory_view, item_label
+
+    if player_area(state, player) != AREA_HILLS:
+        return False, "Tree seeds go in the hills, on empty grass."
+    seeds = tree_seed_species(rules)
+    item = normalize_item(seed_text) or str(seed_text or "").strip().lower().replace(" ", "_")
+    species = seeds.get(item)
+    if not species:
+        names = ", ".join(item_label(s) for s in seeds)
+        return False, f"That isn't a tree seed. Tree seeds: {names}."
+    season, day, _in_season, _year = _season_and_day(state)
+    seasons = tree_seed_seasons(rules)
+    if season not in seasons:
+        return False, f"The ground is too cold to plant a tree in {season}. Plant in " + ", ".join(seasons) + "."
+    row, col = player_where(state, player)
+    tile = get_hills_tile(state, row, col)
+    here = describe_place(AREA_HILLS, row, col)
+    if not tile_is_hills_workable(tile) or is_mine_entrance_tile(row, col):
+        return False, f"You can't plant a tree at {here}."
+    if tile.get("tree"):
+        return False, f"There is already {tree_label(tile['tree'].get('stage'), tree_species(tile['tree']))} at {here}."
+    if has_forage(tile):
+        return False, f"Forage the {forage_label(tile['forage']['kind'])} at {here} first."
+    if not pack_has(state, player, item, 1, rules):
+        return False, f"{display_name(player)} needs a {item_label(item)} in their backpack to plant."
+    remove_from_pack(state, player, item, 1, rules)
+    sync_inventory_view(state, rules)
+    tile["tree"] = make_tree("sapling", planted_day=day, days_grown=0, species=species)
+    msg = f"{who(player, 'plant', 'plants')} a {item_label(item)} at {here}. A {species} sapling takes root."
+    log_append(state, msg, player)
+    return True, msg
 
 
 def player_area(state: dict, player: str) -> str:
@@ -845,7 +1057,16 @@ def describe_where(area: str, row: int, col: int, floor: int | None = None) -> s
     return f"at {here}"
 
 
-def tree_label(stage: str | None) -> str:
+def tree_label(stage: str | None, species: str | None = None) -> str:
+    if species in TREE_SPECIES and stage != "mushroom_log":
+        sp = species
+        art = "an" if sp[0] in "aeiou" else "a"
+        return {
+            "sapling": f"{art} {sp} sapling",
+            "young": f"a young {sp}",
+            "grown": f"a grown {sp} tree",
+            "stump": f"{art} {sp} stump",
+        }.get(stage or "", f"{art} {sp} tree")
     return {
         "sapling": "a sapling",
         "young": "a young tree",
@@ -894,11 +1115,15 @@ def describe_hills_tile(state: dict, row: int, col: int, weather: str | None = N
     typ = "hillside" if tile.get("type") == "hillside" else "grassy hillside"
     if has_tree(tile):
         stage = tile["tree"]["stage"]
-        bits.append(tree_label(stage))
+        bits.append(tree_label(stage, tree_species(tile["tree"])))
         if stage == "grown":
             bits.append("ready to chop")
     if has_forage(tile):
-        bits.append(f"a {forage_label(tile['forage']['kind'])} to forage")
+        kind = tile["forage"]["kind"]
+        if kind == "chestnut":
+            bits.append("a chestnut under it to forage")
+        else:
+            bits.append(f"a {forage_label(kind)} to forage")
     if not bits:
         body = f"{typ}. Empty."
     else:
@@ -1087,6 +1312,7 @@ def map_cell_lines(tile: dict) -> tuple[str, str]:
             "wild_berry": "berry",
             "wild_mushroom": "mushroom",
             "oyster_mushroom": "oyster",
+            "chestnut": "chestnut",
         }.get(forage["kind"], "forage")
     if not bot:
         bot = "slope" if typ == "hillside" else "path"
@@ -1110,7 +1336,10 @@ def _gold_axe_splash(state: dict, player: str, row: int, col: int, rules: dict |
         if leftover:
             return ""
         sync_inventory_view(state, rules)
-        tile["tree"] = make_tree("stump", planted_day=int(state.get("day") or 1), days_grown=0)
+        tile["tree"] = make_tree(
+            "stump", planted_day=int(state.get("day") or 1), days_grown=0,
+            species=tree_species(tile.get("tree")),
+        )
         return f", and the gold axe also chops the tree at {describe_place(AREA_HILLS, rr, cc)} for {wood_n} wood."
     return ""
 
@@ -1158,7 +1387,10 @@ def chop(state: dict, player: str, rules: dict | None = None) -> tuple[bool, str
     wood_n = yield_with_upgrade(state, TOOL_AXE, chop_wood_count(rules), rules, player=player)
     from inventory import give_or_drop_at_player
     packed, dropped, phrase = give_or_drop_at_player(state, player, "wood", wood_n, rules)
-    tile["tree"] = make_tree("stump", planted_day=int(state.get("day") or 1), days_grown=0)
+    tile["tree"] = make_tree(
+        "stump", planted_day=int(state.get("day") or 1), days_grown=0,
+        species=tree_species(tile.get("tree")),
+    )
     if dropped and not packed:
         msg = f"{who(player, 'chop', 'chops')} the tree at {describe_place(area, row, col)}. {phrase}"
     else:

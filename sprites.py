@@ -203,7 +203,7 @@ def _parse_hills_sprite_key(key: str) -> dict | None:
     tree = None
     snow = False
     # forage and tree suffixes, longest first
-    for kind in ("oyster_mushroom", "wild_mushroom", "wild_onion", "wild_berry"):
+    for kind in ("oyster_mushroom", "wild_mushroom", "wild_onion", "wild_berry", "chestnut"):
         suffix = "_forage_" + kind
         if raw.endswith(suffix):
             forage = kind
@@ -1464,6 +1464,21 @@ def _tree_overlay(stage: str) -> str:
 
 
 def _forage_overlay(kind: str) -> str:
+    if kind == "chestnut":
+        # A dropped chestnut under the tree: a split spiky husk and the glossy nut beside it.
+        return (
+            '<g transform="translate(-22,6)">'
+            '<ellipse cx="62" cy="128" rx="20" ry="4" fill="#2f3a22" opacity="0.35"/>'
+            '<path d="M44 124 Q 44 112 54 110 L 52 104 L 57 109 L 58 102 L 61 109 L 65 104 L 64 111 '
+            'Q 70 114 68 124 Z" fill="#7a8c3a"/>'
+            '<path d="M48 124 Q 49 116 56 115 Q 63 116 64 124 Z" fill="#e8dcb0"/>'
+            '<path d="M70 129 Q 66 128 66 121 Q 67 113 74 108 Q 76 106 77 104 Q 78 106 80 108 '
+            'Q 87 113 88 121 Q 88 128 84 129 Z" fill="#6b3a1c"/>'
+            '<path d="M67 124 Q 77 121 87 124 Q 88 128 84 129 L 70 129 Q 66 128 67 124 Z" fill="#cdb48a"/>'
+            '<path d="M72 112 Q 70 116 70 120" fill="none" stroke="#a8693a" stroke-width="2" stroke-linecap="round"/>'
+            '<path d="M77 104 L 77 101" stroke="#4a2810" stroke-width="1.5" stroke-linecap="round"/>'
+            '</g>'
+        )
     if kind == "wild_berry":
         return (
             '<circle cx="58" cy="118" r="6" fill="#8b1e2d"/>'
@@ -1800,6 +1815,10 @@ _ITEM_LABELS = {
     "wild_berry": "BERRY",
     "wild_mushroom": "SHROOM",
     "oyster_mushroom": "OYSTER",
+    "chestnut": "NUT",
+    "acorn": "ACORN",
+    "maple_seed": "MAPLE",
+    "roasted_chestnuts": "ROAST",
     "strawberry_jam": "JAM",
     "kabocha_soup": "SOUP",
     "root_stew": "STEW",
@@ -1848,6 +1867,10 @@ _ITEM_COLORS = {
     "runestone_ore": ("#3a4654", "#8aa0b4"),
     "goo": ("#4a4a50", "#8a8a90"),
     "wild_onion": ("#3d6b38", "#d7e8b0"),
+    "chestnut": ("#6b3a1c", "#e8cfa0"),
+    "acorn": ("#7a5a28", "#e8d8a8"),
+    "maple_seed": ("#a0522d", "#f2d7a0"),
+    "roasted_chestnuts": ("#4a2810", "#f0c890"),
     "wild_berry": ("#8b1e2d", "#f2d4a3"),
     "wild_mushroom": ("#5a3a22", "#e2c48a"),
     "oyster_mushroom": ("#cbb89a", "#efe4d0"),

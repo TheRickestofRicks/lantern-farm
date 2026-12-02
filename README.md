@@ -39,7 +39,14 @@ row 3 farmland  farmland  farmland
 Walk **north from the cabin** (row 1 col 3) to reach a second 3×3: the hills.
 You arrive at the **bottom-right** hill (row 3 col 3). Walk south from that
 tile to come home. Trees grow there on their own (sapling, young, grown);
-`chop` a grown tree with an axe in your backpack (10 energy) for wood. Wild
+`chop` a grown tree with an axe in your backpack (10 energy) for wood. Each
+tree is a chestnut, oak, or maple, and a stump regrows as the same kind.
+The honour store sells tree seeds from spring to autumn (chestnut 40G, acorn
+30G, maple seed 35G); `plant` one on an empty hills grass tile (10 energy).
+A grown chestnut tree drops one chestnut each autumn (a nod to Rick and
+Lumen's chestnut date): `forage` it, roast it at the kitchen, or plant it.
+Each autumn one or two chestnut saplings also sprout on their own on empty
+hills grass, so the hills never run out of trees for good. Wild
 plants can be `forage`d (5 energy) in season. Find the boarded mine
 entrance on the north-centre hill (row 1 col 2); the shop then sells a
 pickaxe (40G, up to two on the farm). `enter mine` with the pickaxe in your

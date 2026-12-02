@@ -38,7 +38,6 @@ Severity: **critical** (blocks play or loses saves), **major** (a feature is bro
 | 2026-11-28 | Harvesting a perennial, a regrowing crop, or a frost-bitten plant grants no farming XP | minor | `rules.json` lists 4 XP for a harvest, but `harvest()` only calls `grant_xp` on the one-and-done annual path. Planting still grants 1 XP. Expected: any successful harvest grants farming XP. |
 | 2026-11-28 | Safe-floor mine lantern says only "A lantern you can rest by." and never what resting gives | minor | Show the gain in the tile text and legal action (e.g. "rest (up to +25 energy, once per visit)"), matching rules.json rest_energy; energy still caps at 100. |
 | 2026-11-28 | Plant (P) picker in the web UI lists seeds sitting in the cabin chest as if plantable; picking one says "No radish seeds in the backpack..." | minor | Only offer backpack seeds in the picker, or grey out chest seeds with "in chest, take first". |
-| 2026-11-28 | The hills have run out of trees: none on any tile by Day 73, so no more wood | major | Found by Rick. Lead (Lumen, read-only look): trees only spawn when the hills are first generated (hills.py ~343). A chopped tree becomes a stump, a stump becomes a sapling or a mushroom log, and a log that outlives its lifetime is set to tree = None (~418) with nothing replacing it; unearthing a stump also clears it (~1222). So every log that rots away removes a tree for good. Fix idea: a rotted log leaves a sapling, and/or empty grass occasionally sprouts a sapling at dawn (cap the total), so the hills keep a steady few trees. |
 | 2026-11-29 | `wild_mushroom` still has an `eat_energy` value | minor | Found by Rick. Leftover from before the food change; decide what wild mushrooms should do now (cook-only?). |
 | 2026-11-29 | End-turn button says "pass out, 50 energy" while carrying a sleeping bag | minor | Seen on Day 76 (Lumen, r2c3 with a bag); she woke at 100. Same family as the "N energy tomorrow" row: `action_descriptor` end-turn branch ignores the bag. |
 | 2026-11-29 | Wild berries make Strawberry jam (90G) instead of Wild berry jam (55G) | major | Exploit from the minmax audit (docs on Rick's Desktop copy). Verified: `JAM_BERRY_ITEMS` in inventory.py includes `wild_berry`. Same 3 free berries earn +35G more. Remove wild_berry from that list, or make it a cheaper jam. |
@@ -53,6 +52,7 @@ Severity: **critical** (blocks play or loses saves), **major** (a feature is bro
 ### Fixed
 | Found | Bug | Fixed in |
 |---|---|---|
+| 2026-11-28 | The hills have run out of trees: none on any tile by Day 73, so no more wood | tree seeds + autumn chestnut sprouting, 2026-12-02 |
 | 2026-11-28 | Copper pickaxe: the forge offered "copper" again and iron could not be made | per-tool tiers (2026-12-02) |
 | 2026-11-28 | The forge could upgrade a tool left in the cabin chest | per-tool tiers (2026-12-02) |
 | 2026-11-28 | Forge log line said "at the cabin" instead of "at the forge" | per-tool tiers (2026-12-02) |
@@ -118,6 +118,8 @@ High means it goes in next; medium means it's wanted soon but waits on something
 
 ## In (2026-12-02)
 
+- Trees: chestnut, oak, and maple. The honour store sells tree seeds spring to autumn (chestnut 40G, acorn 30G, maple seed 35G) to plant on empty hills grass. Stumps keep their kind. One or two chestnut saplings sprout each autumn on their own.
+- Chestnut harvest: a grown chestnut tree drops one chestnut each autumn. Forage it, roast it at the kitchen (roasted chestnuts), or plant it. A callback to Rick and Lumen's chestnut date.
 - Unique tools: every hoe, watering can, axe, shovel and pickaxe carries its own forge tier on the item. The forge only upgrades a tool you carry (hands or backpack), and it upgrades the copy you would use (hands first, then your best one in the backpack). Ore can still come from the chest. The shovel can now be forged too: unearthing costs 5 / 4 / 3 / 2 energy by tier (a hills stump 20 / 16 / 12 / 8). Old saves move the farm-wide tiers onto the tools they already have.
 
 ## In (2026-11-27)
@@ -304,6 +306,7 @@ Needs time of day first. Food gives two kinds of energy: fast energy arrives rig
 - Prairie crocuses are a wild bloom in the hills (Lumen's favourite flower), an early spring forage that can be given as a gift.
 
 ## Idea: hill orchard (Rick, 2026-11-27)
+- Started 2026-12-02: chestnut, oak, and maple seeds are sold and planted in the hills, and chestnut trees drop a chestnut each autumn. Maple syrup, fruit trees, and cuttings are still to come.
 - Trees are purchasable, so players can plant an orchard in the hills.
 - Cuttings can be taken from trees and planted; they grow faster than wild trees.
 - Tree kinds: maple (tappable for syrup), apple, cherry, and pear.

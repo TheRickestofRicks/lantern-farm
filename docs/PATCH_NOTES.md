@@ -2,6 +2,11 @@
 
 ## 2026-12-02
 
+- Trees have kinds: chestnut, oak, and maple. Stumps keep the kind and regrow it. Existing trees, stumps, and logs were given a kind on load (a fixed mix seeded by the farm).
+- Tree seeds at the honour store, spring to autumn: chestnut 40G, acorn 30G, maple seed 35G. `plant <seed>` on an empty hills tile (10 energy) starts a sapling.
+- A grown chestnut tree drops one chestnut each autumn, drawn under the tree in both art styles. `forage` it, roast it at the kitchen (roasted chestnuts, 35 energy), or plant it.
+- Each autumn one or two chestnut saplings sprout on their own on empty hills grass, so the hills can't run out of trees for good.
+- Store fix: staple prices set in rules.json now apply when buying, not just in the listing.
 - Unique tools: each hoe, watering can, axe, shovel, and pickaxe carries its own forge tier. There is no farm-wide tier any more. Old saves keep their upgrades: every tool you already own takes the old farm-wide tier once, on load.
 - The forge only upgrades a tool you are carrying (hands or backpack). Ore can still come from the cabin chest. With two of the same tool, you use and forge the one in your hands, or else your best one in the backpack.
 - A copper pickaxe now offers the iron upgrade. The Legal Actions label shows the real next tier.

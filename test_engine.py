@@ -2976,6 +2976,7 @@ class ArtPackAndPage(unittest.TestCase):
             "pickaxe_copper", "pickaxe_iron", "pickaxe_gold",
             "leather_boots", "hiking_boots", "green_hoodie", "blue_sweater",
             "quartz", "runestone_ore", "runestone", "goo", "sleeping_bag",
+            "chestnut", "acorn", "maple_seed", "roasted_chestnuts",
         }
         self.assertEqual(set(items), expected)
         for key, rel in items.items():
@@ -9797,6 +9798,280 @@ class PerToolTiers(unittest.TestCase):
         stacks = [s for s in chest_of(self.state, self.rules) if s and s["item"] == TOOL_HOE]
         self.assertEqual(len(stacks), 2)
         self.assertEqual(self._chest_tiers(TOOL_HOE), ["basic", "copper"])
+
+
+class TreeSeedsAndChestnuts(unittest.TestCase):
+    """Tree kinds, tree seeds, the autumn chestnut, and autumn sprouting (2026-12-02)."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+
+    def _set_day(self, day):
+        from engine import season_for_day
+        self.state["day"] = day
+        self.state["season"] = season_for_day(day, self.crops)
+
+    def _clear_hills(self):
+        from hills import hills_tiles
+        for row in hills_tiles(self.state):
+            for tile in row:
+                if tile.get("type") in ("grass", "hillside"):
+                    tile["tree"] = None
+                    tile["forage"] = None
+
+    def _in_hills(self, r=3, c=2, energy=100):
+        from hills import set_player_place, AREA_HILLS
+        set_player_place(self.state, P1, AREA_HILLS, r, c)
+        self.state["players"][P1]["energy"] = energy
+
+    def test_planting_each_seed_grows_its_species(self):
+        from hills import get_hills_tile
+        from inventory import pack_has
+        self._set_day(5)
+        self._clear_hills()
+        for (r, c), seed, cmd, species in (
+            ((3, 1), "chestnut", "plant chestnut", "chestnut"),
+            ((3, 2), "acorn", "plant acorn", "oak"),
+            ((2, 2), "maple_seed", "plant maple seed", "maple"),
+        ):
+            give_item(self.state, seed, 1, player=P1)
+            self._in_hills(r, c)
+            legal = legal_actions(self.state, self.crops, P1, self.rules)
+            self.assertIn(f"plant {seed}", legal)
+            ok, msg = do_action(self.state, self.crops, cmd, player=P1, rules=self.rules)
+            self.assertTrue(ok, msg)
+            self.assertIn(species, msg)
+            tree = get_hills_tile(self.state, r, c)["tree"]
+            self.assertEqual((tree["stage"], tree["species"]), ("sapling", species))
+            self.assertEqual(self.state["players"][P1]["energy"], 90)
+            self.assertFalse(pack_has(self.state, P1, seed, 1, self.rules))
+
+    def test_planting_refusals(self):
+        from hills import get_hills_tile, make_tree, MINE_ENTRANCE
+        self._clear_hills()
+        give_item(self.state, "acorn", 2, player=P1)
+        # Winter: too cold, and no legal action.
+        self._set_day(50)
+        self.assertEqual(self.state["season"], "winter")
+        self._in_hills(3, 2)
+        self.assertNotIn("plant acorn", legal_actions(self.state, self.crops, P1, self.rules))
+        ok, msg = do_action(self.state, self.crops, "plant acorn", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("winter", msg)
+        self._set_day(5)
+        # Occupied by a tree / stump, or forage waiting.
+        get_hills_tile(self.state, 3, 2)["tree"] = make_tree("stump", planted_day=1, species="oak")
+        ok, msg = do_action(self.state, self.crops, "plant acorn", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        get_hills_tile(self.state, 3, 1)["forage"] = {"kind": "wild_onion", "appeared_day": 5}
+        self._in_hills(3, 1)
+        self.assertNotIn("plant acorn", legal_actions(self.state, self.crops, P1, self.rules))
+        ok, msg = do_action(self.state, self.crops, "plant acorn", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("Forage", msg)
+        # Not a tree seed, and not the mine entrance.
+        self._in_hills(2, 2)
+        give_item(self.state, "bread", 1, player=P1)
+        ok, msg = do_action(self.state, self.crops, "plant bread", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self._in_hills(*MINE_ENTRANCE)
+        ok, msg = do_action(self.state, self.crops, "plant acorn", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        from inventory import pack_has
+        self.assertTrue(pack_has(self.state, P1, "acorn", 2, self.rules))
+        self.assertEqual(self.state["players"][P1]["energy"], 100)
+
+    def test_species_survives_chop_stump_and_regrow(self):
+        from hills import (
+            get_hills_tile, make_tree, tick_hills, tree_days_for, stump_becomes_log,
+        )
+        from inventory import add_to_pack, sync_inventory_view
+        self._set_day(5)
+        self._clear_hills()
+        tile = get_hills_tile(self.state, 3, 2)
+        tile["tree"] = make_tree("grown", planted_day=1, species="maple")
+        add_to_pack(self.state, P1, "axe", 1, self.rules)
+        sync_inventory_view(self.state, self.rules)
+        self._in_hills(3, 2)
+        ok, msg = do_action(self.state, self.crops, "chop", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        tree = get_hills_tile(self.state, 3, 2)["tree"]
+        self.assertEqual((tree["stage"], tree["species"]), ("stump", "maple"))
+        seed = 1
+        while stump_becomes_log(self.state, 3, 2):
+            seed += 1
+            self.state["weather_seed"] = seed
+        for _ in range(tree_days_for("stump", self.rules)):
+            tick_hills(self.state, self.rules)
+        tree = get_hills_tile(self.state, 3, 2)["tree"]
+        self.assertEqual((tree["stage"], tree["species"]), ("sapling", "maple"))
+        # A stump that turns into a mushroom log keeps its kind too.
+        tile = get_hills_tile(self.state, 2, 2)
+        tile["tree"] = make_tree("stump", planted_day=1, days_grown=0, species="oak")
+        while not stump_becomes_log(self.state, 2, 2):
+            seed += 1
+            self.state["weather_seed"] = seed
+        for _ in range(tree_days_for("stump", self.rules)):
+            tick_hills(self.state, self.rules)
+        tree = get_hills_tile(self.state, 2, 2)["tree"]
+        self.assertEqual((tree["stage"], tree["species"]), ("mushroom_log", "oak"))
+
+    def test_chestnut_drops_once_a_year_in_autumn_and_forages(self):
+        from hills import get_hills_tile, make_tree, tick_hills
+        from inventory import pack_has, item_count
+        self._clear_hills()
+        get_hills_tile(self.state, 3, 2)["tree"] = make_tree("grown", planted_day=1, species="chestnut")
+        get_hills_tile(self.state, 3, 1)["tree"] = make_tree("grown", planted_day=1, species="oak")
+        get_hills_tile(self.state, 2, 1)["tree"] = make_tree("young", planted_day=1, species="chestnut")
+        for day in (5, 20, 30):  # spring and summer: nothing
+            self._set_day(day)
+            tick_hills(self.state, self.rules)
+            self.assertIsNone(get_hills_tile(self.state, 3, 2).get("forage"))
+        self._set_day(31)
+        self.assertEqual(self.state["season"], "autumn")
+        tick_hills(self.state, self.rules)
+        self.assertEqual((get_hills_tile(self.state, 3, 2).get("forage") or {}).get("kind"), "chestnut")
+        self.assertNotEqual((get_hills_tile(self.state, 3, 1).get("forage") or {}).get("kind"), "chestnut")
+        # Harvest it.
+        self._in_hills(3, 2)
+        self.assertIn("forage", legal_actions(self.state, self.crops, P1, self.rules))
+        ok, msg = do_action(self.state, self.crops, "forage", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("chestnut", msg)
+        self.assertTrue(pack_has(self.state, P1, "chestnut", 1, self.rules))
+        self.assertIsNone(get_hills_tile(self.state, 3, 2).get("forage"))
+        # The rest of this autumn: no second chestnut from the same tree.
+        for day in range(32, 46):
+            self._set_day(day)
+            tick_hills(self.state, self.rules)
+            self.assertNotEqual((get_hills_tile(self.state, 3, 2).get("forage") or {}).get("kind"), "chestnut", day)
+        # Next autumn it drops again.
+        self._set_day(91)
+        tick_hills(self.state, self.rules)
+        self.assertEqual((get_hills_tile(self.state, 3, 2).get("forage") or {}).get("kind"), "chestnut")
+        self.assertEqual(get_hills_tile(self.state, 3, 2)["tree"]["chestnut_year"], 2)
+
+    def test_roasted_chestnuts_recipe(self):
+        from inventory import pack_has, recipes
+        rec = recipes(self.rules)["roasted_chestnuts"]
+        self.assertEqual(rec["ingredients"], {"chestnut": 1})
+        self.assertEqual(int(rec["eat_energy"]), 35)
+        give_item(self.state, "chestnut", 1, player=P1)
+        inside(self.state, P1, "kitchen")
+        stoke_stove(self.state)
+        ok, msg = do_action(self.state, self.crops, "craft roasted chestnuts", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertTrue(pack_has(self.state, P1, "roasted_chestnuts", 1, self.rules))
+        self.assertFalse(pack_has(self.state, P1, "chestnut", 1, self.rules))
+
+    def test_autumn_sprouts_capped_at_two_and_only_on_empty_grass(self):
+        import copy as _copy
+        from hills import get_hills_tile, hills_tiles, tick_hills, _autumn_sprouts, autumn_sprout_candidates
+        self._clear_hills()
+        # Summer: nothing sprouts.
+        self._set_day(20)
+        _autumn_sprouts(self.state, self.rules)
+        self.assertEqual(self._saplings(), [])
+        # Leave one empty tile; every other workable tile has forage.
+        empty = (2, 3)
+        for (r, c) in autumn_sprout_candidates(self.state):
+            if (r, c) != empty:
+                get_hills_tile(self.state, r, c)["forage"] = {"kind": "wild_onion", "appeared_day": 20}
+        self._set_day(31)
+        _autumn_sprouts(self.state, self.rules)
+        self.assertEqual(self._saplings(), [empty])
+        self.assertEqual(get_hills_tile(self.state, *empty)["tree"]["species"], "chestnut")
+        for r, row in enumerate(hills_tiles(self.state), start=1):
+            for c, tile in enumerate(row, start=1):
+                if tile.get("forage"):
+                    self.assertIsNone(tile.get("tree"), (r, c))
+        # Fresh hills: a whole autumn never sprouts more than two, and is deterministic.
+        for seed in range(1, 12):
+            state = fresh_state(self.crops, weather_seed=seed, rules=self.rules)
+            self.state = state
+            self._clear_hills()
+            twin = _copy.deepcopy(state)
+            for day in range(31, 46):
+                self._set_day(day)
+                tick_hills(state, self.rules)
+                twin["day"], twin["season"] = state["day"], state["season"]
+                tick_hills(twin, self.rules)
+            n = len(self._saplings(any_stage=True))  # a sprout can grow up within autumn
+            self.assertGreaterEqual(n, 1, seed)
+            self.assertLessEqual(n, 2, seed)
+            self.assertEqual(state["hills"], twin["hills"], seed)
+
+    def _saplings(self, any_stage=False):
+        from hills import hills_tiles
+        out = []
+        for r, row in enumerate(hills_tiles(self.state), start=1):
+            for c, tile in enumerate(row, start=1):
+                tree = tile.get("tree") or {}
+                if tree and (any_stage or tree.get("stage") == "sapling"):
+                    out.append((r, c))
+        return out
+
+    def test_old_save_trees_get_a_species(self):
+        from hills import hills_tiles, ensure_hills, TREE_SPECIES, make_tree, get_hills_tile
+        state = fresh_state(self.crops, weather_seed=3, rules=self.rules)
+        self.state = state
+        get_hills_tile(state, 3, 1)["tree"] = make_tree("stump", planted_day=1)
+        get_hills_tile(state, 3, 2)["tree"] = make_tree("mushroom_log", planted_day=1)
+        for row in hills_tiles(state):
+            for tile in row:
+                if tile.get("tree"):
+                    tile["tree"].pop("species", None)
+        twin = copy.deepcopy(state)
+        self.assertTrue(migrate_state(state, self.rules))
+        migrate_state(twin, self.rules)
+        seen = 0
+        for row in hills_tiles(state):
+            for tile in row:
+                if tile.get("tree"):
+                    self.assertIn(tile["tree"]["species"], TREE_SPECIES)
+                    seen += 1
+        self.assertGreaterEqual(seen, 2)
+        self.assertEqual(state["hills"], twin["hills"])
+        self.assertFalse(ensure_hills(state, self.rules))
+
+    def test_store_sells_tree_seeds_spring_to_autumn(self):
+        from inventory import pack_has, staple_shop_items
+        self._set_day(5)
+        self.state["gold"] = 500
+        at_town(self.state, P1, "store")
+        legal = legal_actions(self.state, self.crops, P1, self.rules)
+        for seed in ("chestnut", "acorn", "maple_seed"):
+            self.assertIn(f"buy {seed} 1", legal)
+        for cmd, item, price in (("buy chestnut", "chestnut", 40), ("buy acorn", "acorn", 30), ("buy maple seed", "maple_seed", 35)):
+            gold = int(self.state["gold"])
+            ok, msg = do_action(self.state, self.crops, cmd, player=P1, rules=self.rules)
+            self.assertTrue(ok, msg)
+            self.assertEqual(int(self.state["gold"]), gold - price, cmd)
+            self.assertTrue(pack_has(self.state, P1, item, 1, self.rules))
+        self._set_day(50)
+        self.assertNotIn("acorn", staple_shop_items(self.rules, "winter"))
+        self.assertIn("bread", staple_shop_items(self.rules, "winter"))
+        legal = legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertNotIn("buy acorn 1", legal)
+        gold = int(self.state["gold"])
+        ok, msg = do_action(self.state, self.crops, "buy acorn", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertEqual(int(self.state["gold"]), gold)
+
+    def test_chestnut_art_and_labels(self):
+        from sprites import svg_for_key, parse_sprite_key
+        from hills import tree_label, describe_hills_tile, get_hills_tile, make_tree
+        self.assertEqual(parse_sprite_key("hills_grass_tree_grown_forage_chestnut").get("forage"), "chestnut")
+        self.assertIn("translate(-22,6)", svg_for_key("hills_grass_tree_grown_forage_chestnut"))
+        self.assertEqual(tree_label("sapling", "chestnut"), "a chestnut sapling")
+        self.assertEqual(tree_label("stump", "oak"), "an oak stump")
+        import json as _json
+        from pathlib import Path as _Path
+        man = _json.loads((_Path(__file__).parent / "static/packs/storybook/manifest.json").read_text())
+        rel = man["overlays"]["forage_chestnut"]
+        self.assertTrue((_Path(__file__).parent / "static/packs/storybook" / rel).exists())
 
 
 if __name__ == "__main__":

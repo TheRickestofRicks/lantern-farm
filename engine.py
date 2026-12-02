@@ -1952,7 +1952,7 @@ def shop_listing(
         if not season:
             season = state.get("season")
     from inventory import equipment_shop_items, SLEEPING_BAG
-    items = shop_kinds(crops, season, day=day) + staple_shop_items(rules) + fertilizer_shop_items(season, rules)
+    items = shop_kinds(crops, season, day=day) + staple_shop_items(rules, season) + fertilizer_shop_items(season, rules)
     for item in equipment_shop_items(rules):
         if item not in items:
             items.append(item)
@@ -3922,14 +3922,14 @@ def buy(state: dict, crops: dict, kind, n, player: str | None = None) -> tuple[b
     staple = _norm_item(str(kind)) if not fert_item else None
     if staple and is_staple(staple):
         from inventory import staple_is_sold, item_label as _staple_label
-        if not staple_is_sold(staple):
+        if not staple_is_sold(staple, load_rules(), state.get("season")):
             known = ", ".join(shop_listing(crops, state.get("season"), state=state)) or "nothing right now"
             label = _staple_label(staple, crops) if staple else str(kind)
             return False, f"The shop isn't selling {label}. It sells: {known}."
         count, err = _parse_count(n)
         if err:
             return False, err
-        info = staple_info(staple) or STAPLES[staple]
+        info = staple_info(staple, load_rules()) or STAPLES[staple]
         price = int(info["price"]) * count
         gold = int(state["gold"])
         label = inv_item_name(staple, count, crops)
@@ -6072,6 +6072,13 @@ def legal_actions(
             kind = (tile.get("forage") or {}).get("kind") or "wild_onion"
             if not actor or pack_space_for(state, actor, kind, 1, rules):
                 actions.append("forage")
+        if actor and energy >= energy_cost("plant", rules):
+            from hills import tree_seed_species, tree_seed_seasons, autumn_sprout_candidates
+            if (state.get("season") or "") in tree_seed_seasons(rules) and (r, c) in autumn_sprout_candidates(state):
+                from inventory import pack_has
+                for seed_item in tree_seed_species(rules):
+                    if pack_has(state, actor, seed_item, 1, rules):
+                        actions.append(f"plant {seed_item}")
         if is_mine_entrance_tile(r, c) and energy >= energy_cost("enter_mine", rules):
             from inventory import pack_has, TOOL_PICKAXE
             if is_entrance_open(state) or (actor and pack_has(state, actor, TOOL_PICKAXE, 1, rules)):
@@ -6195,7 +6202,7 @@ def legal_actions(
             if info and int(state["gold"]) >= int(info["price"]):
                 actions.append(f"buy {item} 1")
         from inventory import staple_shop_items, staple_info
-        for item in staple_shop_items(rules):
+        for item in staple_shop_items(rules, state.get("season")):
             info = staple_info(item, rules)
             if info and int(state["gold"]) >= int(info["price"]):
                 actions.append(f"buy {item} 1")
@@ -6440,6 +6447,9 @@ def humanize_action_command(command: str, crops: dict | None = None, rules: dict
         info = crop_info(crops, kind) if kind else None
         if kind and info:
             return f"{prefix}{stock_label(kind, info, 1)}".strip()
+        from hills import tree_seed_species
+        if kind and kind in tree_seed_species(rules):
+            return f"{prefix}{item_label(kind)}".strip()
         return f"{prefix}{kind}".strip()
     display_verb = verb
     if verb == "pick" and args and args[0].lower() == "up":
@@ -6643,6 +6653,11 @@ def action_descriptor(
             return f"removes {name}, untills, {_energy_word(cost)}"
         if verb == "plant":
             kind = args[-1] if args else ""
+            from hills import tree_seed_species
+            species = tree_seed_species(rules).get(kind)
+            if species:
+                from inventory import item_label as _seed_label
+                return f"{_energy_word(cost)}, uses 1 {_seed_label(kind)}, grows a {species} tree"
             info = crop_info(crops, kind) or {}
             used = stock_label(kind, info, 1) if kind else "seed"
             return f"{_energy_word(cost)}, uses 1 {used}"
@@ -7238,13 +7253,23 @@ def do_action(
     if cost > energy:
         return False, energy_short_message(cost_verb, cost, energy, verb=verb)
 
-    if verb in FARM_PLOT_VERBS:
+    from hills import player_area as _plant_area, AREA_HILLS as _PLANT_HILLS
+    hills_plant = False
+    if verb == "plant" and actor and _plant_area(state, actor) == _PLANT_HILLS:
+        # Tree seeds plant in the hills; crop seeds get the usual "farm only" refusal.
+        from hills import tree_seed_species as _tree_seeds
+        from inventory import normalize_item as _norm_seed
+        hills_plant = (_norm_seed(kind) or str(kind or "").strip().lower().replace(" ", "_")) in _tree_seeds(rules)
+    if verb in FARM_PLOT_VERBS and not hills_plant:
         refused = farm_action_refused(state, actor, verb)
         if refused:
             return False, refused
 
     if verb == "till":
         ok, msg = till(state, crops, r, c, actor)
+    elif hills_plant:
+        from hills import plant_tree
+        ok, msg = plant_tree(state, actor, kind, rules)
     elif verb == "plant":
         ok, msg = plant(state, crops, r, c, kind, actor)
     elif verb == "water":

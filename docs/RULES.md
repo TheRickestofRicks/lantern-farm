@@ -246,6 +246,22 @@ Walk north from the cabin to a second 3×3: the hills. You arrive at the bottom-
 
 Trees grow on their own: sapling (3 days) to young (4 days) to grown. `chop` a grown tree for 2 wood. The stump sits for 4 days; one in three stumps becomes a mushroom log, and the rest send up a new sapling. Unearth a stump (20 energy, shovel) for 1 wood, leaving plain grass that will not resprout. A mushroom log gives no wood when unearthed.
 
+Every tree is a chestnut, an oak, or a maple. A chopped tree's stump keeps its kind, and a stump that resprouts grows a sapling of the same kind. Trees from before kinds existed were given one (a fixed mix per farm).
+
+**Tree seeds.** The honour store sells tree seeds in spring, summer, and autumn (not winter):
+
+| Seed | Price | Grows |
+|---|---|---|
+| Chestnut | 40G | chestnut tree |
+| Acorn | 30G | oak |
+| Maple seed | 35G | maple |
+
+`plant <seed>` on an empty hills grass or hillside tile (no tree, stump, log, or forage; not the mine entrance) for 10 energy, in spring, summer, or autumn. It becomes a sapling and grows like any other tree.
+
+**Chestnuts.** On the first dawn of autumn, every grown chestnut tree drops one chestnut under it (once a year per tree). `forage` it (5 energy, foraging XP). A chestnut is the same item as the store's chestnut: roast it at the kitchen, or plant it for another tree. Oaks and maples drop nothing yet.
+
+**Autumn sprouting.** Each autumn, one or two chestnut saplings sprout on their own on empty hills grass: one on the first day of autumn, and a second on a later autumn day (10% a day) if the hills have room. They never land on a tile with a tree, stump, log, or forage. A mushroom log that rots away still leaves plain grass.
+
 Mushroom logs last one year (60 days). Every 3 days in season they may sprout oyster mushrooms. Oyster mushrooms (and wild autumn mushrooms) are not safe to eat raw; cook them into mushroom soup.
 
 Wild plants can be foraged (5 energy) in season, 0 to 2 new plants a day, with at most 2 waiting on the hills at once:
@@ -322,6 +338,7 @@ Strawberry jam can be made with June-bearing strawberries, everbearing strawberr
 | Kabocha cream soup | 1 kabocha, 1 milk, 1 butter | 70 | no |
 | Wild onion soup | 1 wild onion, 1 milk | 28 | no |
 | Mushroom soup | 1 mushroom, 1 milk | 32 | no |
+| Roasted chestnuts | 1 chestnut | 35 | no |
 | Garden salad | 1 lettuce, 1 tomato, 1 cucumber | 36 | no |
 | Roasted potatoes | 2 potatoes, 1 butter | 42 | no |
 

@@ -101,6 +101,36 @@ STAPLES = {
         "sell_price": 2,
         "description": "A small bag of sugar from the village shop. Needed when you cook jam.",
     },
+    # Tree seeds for the hills (price and seasons are tuned in rules.json
+    # staples). A chestnut dropped by a grown chestnut tree is the same item:
+    # roast it at the kitchen, or plant it for another tree.
+    "chestnut": {
+        "name": "chestnut",
+        "name_plural": "chestnuts",
+        "price": 40,
+        "sell_price": 8,
+        "seasons": ["spring", "summer", "autumn"],
+        "description": (
+            "A glossy brown chestnut. Plant it on empty grass in the hills for a chestnut tree, "
+            "or roast it at the kitchen. Not for eating raw."
+        ),
+    },
+    "acorn": {
+        "name": "acorn",
+        "name_plural": "acorns",
+        "price": 30,
+        "sell_price": 4,
+        "seasons": ["spring", "summer", "autumn"],
+        "description": "A capped acorn. Plant it on empty grass in the hills and it grows into an oak.",
+    },
+    "maple_seed": {
+        "name": "maple seed",
+        "name_plural": "maple seeds",
+        "price": 35,
+        "sell_price": 5,
+        "seasons": ["spring", "summer", "autumn"],
+        "description": "A winged maple seed. Plant it on empty grass in the hills and it grows into a maple.",
+    },
     "herbal_tea": {
         "name": "herbal tea",
         "name_plural": "cups of herbal tea",
@@ -428,6 +458,16 @@ ITEM_ALIASES = {
     "oyster mushrooms": "oyster_mushroom",
     "oyster": "oyster_mushroom",
     "oysters": "oyster_mushroom",
+    "chestnut": "chestnut",
+    "chestnuts": "chestnut",
+    "acorn": "acorn",
+    "acorns": "acorn",
+    "maple_seed": "maple_seed",
+    "maple seed": "maple_seed",
+    "maple seeds": "maple_seed",
+    "roasted_chestnuts": "roasted_chestnuts",
+    "roasted chestnuts": "roasted_chestnuts",
+    "roasted chestnut": "roasted_chestnuts",
     "watering-can": TOOL_CAN,
     "wateringcan": TOOL_CAN,
     "watering can": TOOL_CAN,
@@ -620,14 +660,23 @@ def staple_info(item: str | None, rules: dict | None = None) -> dict | None:
     return info
 
 
-def staple_is_sold(item: str | None, rules: dict | None = None) -> bool:
-    """True when the shop sells this staple (half loaves are leftover, not stock)."""
+def staple_is_sold(item: str | None, rules: dict | None = None, season: str | None = None) -> bool:
+    """True when the shop sells this staple (half loaves are leftover, not stock).
+
+    A staple with a `seasons` list (tree seeds) is only sold in those seasons
+    when a season is given.
+    """
     info = staple_info(item, rules)
     if not info:
         return False
     if info.get("shop") is False:
         return False
-    return info.get("price") is not None
+    if info.get("price") is None:
+        return False
+    seasons = info.get("seasons")
+    if season and isinstance(seasons, (list, tuple)) and seasons:
+        return str(season).strip().lower() in [str(s).strip().lower() for s in seasons]
+    return True
 
 
 
@@ -674,14 +723,14 @@ def equipment_shop_items(rules: dict | None = None) -> list[str]:
     return out
 
 
-def staple_shop_items(rules: dict | None = None) -> list[str]:
-    """Staples are sold year-round."""
-    items = [item for item in STAPLES if staple_is_sold(item, rules)]
+def staple_shop_items(rules: dict | None = None, season: str | None = None) -> list[str]:
+    """Staples are sold year-round; tree seeds only in their seasons (when a season is given)."""
+    items = [item for item in STAPLES if staple_is_sold(item, rules, season)]
     custom = (rules or {}).get("staples") if isinstance(rules, dict) else None
     if isinstance(custom, dict):
         for key in custom:
             item = normalize_item(key) or str(key).strip().lower().replace(" ", "_")
-            if item not in items and staple_is_sold(item, rules):
+            if item not in items and staple_is_sold(item, rules, season):
                 items.append(item)
     return items
 

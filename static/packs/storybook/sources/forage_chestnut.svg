@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="nut" cx="0.38" cy="0.35" r="0.75">
+      <stop offset="0" stop-color="#b0652c"/>
+      <stop offset="0.55" stop-color="#7a3c18"/>
+      <stop offset="1" stop-color="#4a220c"/>
+    </radialGradient>
+    <radialGradient id="husk" cx="0.45" cy="0.4" r="0.7">
+      <stop offset="0" stop-color="#b8b45a"/>
+      <stop offset="1" stop-color="#6f7a2e"/>
+    </radialGradient>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e6d2a4"/>
+      <stop offset="1" stop-color="#c2a678"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(140,444) scale(0.6) translate(-192,-414)">
+  <!-- soft shadow -->
+  <ellipse cx="190" cy="462" rx="92" ry="14" fill="#3a3418" opacity="0.28"/>
+  <!-- split husk, spiky, open -->
+  <g stroke="#4f5520" stroke-width="2" stroke-linejoin="round">
+    <path fill="url(#husk)" d="M104 458 C 96 428 104 400 128 388 L 120 366 L 136 382 L 138 356 L 150 378
+      L 162 352 L 168 380 L 184 362 L 180 392 C 196 404 202 430 196 458 Z"/>
+  </g>
+  <g stroke="#6f7a2e" stroke-width="1.6" stroke-linecap="round" fill="none">
+    <path d="M104 430 L 92 424"/><path d="M102 446 L 88 446"/><path d="M110 412 L 98 402"/>
+    <path d="M196 430 L 208 422"/><path d="M198 446 L 212 448"/><path d="M190 412 L 204 400"/>
+  </g>
+  <path d="M116 458 C 116 430 132 418 150 418 C 170 418 184 432 184 458 Z" fill="#efe2bf" stroke="#b39a68" stroke-width="2"/>
+  <!-- the chestnut -->
+  <path d="M206 468 C 190 464 184 446 188 428 C 192 404 212 388 230 378 C 236 374 238 368 240 362
+           C 242 368 244 374 250 378 C 268 388 288 404 292 428 C 296 446 290 464 274 468 Z"
+        fill="url(#nut)" stroke="#3a1a08" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M190 446 C 214 438 266 438 290 446 C 292 458 286 466 274 468 L 206 468 C 194 466 188 458 190 446 Z"
+        fill="url(#base)" stroke="#8a6a40" stroke-width="2"/>
+  <g stroke="#a8865a" stroke-width="1" opacity="0.7">
+    <path d="M206 452 L 208 464"/><path d="M222 450 L 223 466"/><path d="M240 449 L 240 467"/>
+    <path d="M258 450 L 257 466"/><path d="M274 452 L 272 464"/>
+  </g>
+  <!-- highlight and grain -->
+  <path d="M212 404 C 204 414 200 426 200 436" fill="none" stroke="#e0a26a" stroke-width="6" stroke-linecap="round" opacity="0.75"/>
+  <g fill="none" stroke="#4a220c" stroke-width="1.2" opacity="0.5" stroke-linecap="round">
+    <path d="M250 392 C 262 404 270 418 272 434"/><path d="M240 390 C 246 406 250 420 250 436"/>
+  </g>
+  <path d="M240 362 L 240 352" stroke="#3a1a08" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>

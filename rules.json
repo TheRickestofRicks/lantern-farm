@@ -217,6 +217,16 @@
       "sell_price": 40,
       "description": "A cooked wild mushroom simmered with milk. The safe way to eat what you find in the autumn hills.",
       "sellable": false
+    },
+    "roasted_chestnuts": {
+      "name": "roasted chestnuts",
+      "ingredients": {
+        "chestnut": 1
+      },
+      "eat_energy": 35,
+      "sell_price": 20,
+      "description": "A chestnut scored and roasted on the stove until it splits. Warm, sweet, and once a year.",
+      "sellable": false
     }
   },
   "fertilizers": {
@@ -253,6 +263,21 @@
     "herbal_tea": {
       "price": 15,
       "sell_price": 7
+    },
+    "chestnut": {
+      "price": 40,
+      "sell_price": 8,
+      "seasons": ["spring", "summer", "autumn"]
+    },
+    "acorn": {
+      "price": 30,
+      "sell_price": 4,
+      "seasons": ["spring", "summer", "autumn"]
+    },
+    "maple_seed": {
+      "price": 35,
+      "sell_price": 5,
+      "seasons": ["spring", "summer", "autumn"]
     }
   },
   "max_hp": 100,
@@ -269,6 +294,22 @@
       "stump": 4
     },
     "log_forage_days": 3,
+    "tree_seeds": {
+      "chestnut": "chestnut",
+      "acorn": "oak",
+      "maple_seed": "maple"
+    },
+    "tree_seed_seasons": ["spring", "summer", "autumn"],
+    "chestnut_drop": {
+      "season": "autumn",
+      "first_day": 1
+    },
+    "autumn_sprouts": {
+      "species": "chestnut",
+      "first_day": 1,
+      "daily_chance": 10,
+      "cap": 2
+    },
     "chop_wood": 2,
     "forage_cap": 2,
     "forage_min": 0,
