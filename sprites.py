@@ -158,6 +158,10 @@ def sprite_key(tile: dict, weather: str | None = None, row: int | None = None, c
             tier = str(tile.get("chest_tier") or "").strip().lower()
             if tier in {"copper", "iron", "gold"}:
                 return f"cabin_interior_chest_{tier}{on}"
+        if typ == "cabin_table":
+            stage = str(tile.get("table_stage") or "").strip().lower()
+            if stage in {"crafting", "basic", "plain"}:
+                return f"cabin_interior_table_crafting{on}"
         return f"cabin_interior_{kind}{on}"
     if typ in {"grass", "hillside", "mine_entrance"}:
         if typ == "mine_entrance":
@@ -1666,11 +1670,20 @@ def _parse_cabin_interior_sprite_key(key: str) -> dict | None:
             tier = name
             rest = rest[: -len(suffix)]
             break
-    if rest not in {"floor", "bed", "chest", "fireplace", "door", "kitchen"}:
+    stage = None
+    if rest.endswith("_crafting") or rest.endswith("_basic"):
+        if rest.endswith("_crafting"):
+            rest = rest[: -len("_crafting")]
+        else:
+            rest = rest[: -len("_basic")]
+        stage = "crafting"
+    if rest not in {"floor", "bed", "chest", "fireplace", "door", "kitchen", "table"}:
         return None
     info = {"kind": "cabin_interior", "tile": rest, "fire": fire}
     if tier:
         info["tier"] = tier
+    if stage:
+        info["stage"] = stage
     if floor_kind:
         info["floor_kind"] = floor_kind
     return info
@@ -1699,7 +1712,7 @@ def _cabin_floor_ground() -> str:
 """
 
 
-def _cabin_interior_overlay(tile: str, fire: bool = False, tier: str | None = None) -> str:
+def _cabin_interior_overlay(tile: str, fire: bool = False, tier: str | None = None, stage: str | None = None) -> str:
     if tile == "bed":
         return """
   <rect x="14" y="18" width="132" height="100" rx="8" fill="#6b3a28" stroke="#3a1c12" stroke-width="2"/>
@@ -1748,15 +1761,19 @@ def _cabin_interior_overlay(tile: str, fire: bool = False, tier: str | None = No
   <circle cx="104" cy="86" r="5" fill="#c9a227"/>
 """
     if tile == "table":
-        return """
-  <rect x="28" y="78" width="104" height="52" rx="4" fill="#8a5a28" stroke="#3a2414" stroke-width="2"/>
-  <rect x="32" y="70" width="96" height="14" rx="3" fill="#c4a06a" stroke="#3a2414" stroke-width="2"/>
-  <rect x="36" y="128" width="10" height="18" fill="#5a3a18"/>
-  <rect x="114" y="128" width="10" height="18" fill="#5a3a18"/>
+        extras = ""
+        if str(stage or "").strip().lower() not in {"crafting", "basic", "plain"}:
+            extras = """
   <circle cx="56" cy="78" r="7" fill="#6a8aa8" stroke="#2a3a4a" stroke-width="1.2"/>
   <circle cx="80" cy="76" r="6" fill="#7a6a9a" stroke="#2a2a3a" stroke-width="1.2"/>
   <rect x="96" y="72" width="16" height="8" rx="2" fill="#c9a227" stroke="#5a3a10" stroke-width="1"/>
 """
+        return f"""
+  <rect x="28" y="78" width="104" height="52" rx="4" fill="#8a5a28" stroke="#3a2414" stroke-width="2"/>
+  <rect x="32" y="70" width="96" height="14" rx="3" fill="#c4a06a" stroke="#3a2414" stroke-width="2"/>
+  <rect x="36" y="128" width="10" height="18" fill="#5a3a18"/>
+  <rect x="114" y="128" width="10" height="18" fill="#5a3a18"/>
+{extras}"""
     if tile == "kitchen":
         return """
   <rect x="16" y="70" width="128" height="62" fill="#6b4a28" stroke="#3a2414" stroke-width="2"/>
@@ -1872,7 +1889,7 @@ def svg_cabin_interior(info: dict) -> str:
         uri = _classic_wood_png(f"cabin_floor_{floor_kind}")
         if uri:
             ground = f'\n  <image href="{uri}" x="0" y="0" width="160" height="160" preserveAspectRatio="none"/>\n'
-    body = ground + _cabin_interior_overlay(tile, fire, tier)
+    body = ground + _cabin_interior_overlay(tile, fire, tier, (info or {}).get("stage"))
     return _svg(body)
 
 
