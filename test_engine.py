@@ -15811,6 +15811,9 @@ class TimeMechanics(unittest.TestCase):
         self.assertIn("A night of exactly 80 does not wipe leftover debt", notes)
         self.assertIn("Legal action labels, and the matching web buttons, show the time an action takes next to its energy", notes)
         self.assertIn("night-doubled time and any tool-tier cut when they apply", notes)
+        self.assertIn("When a new season begins", notes)
+        self.assertIn("both clocks are set to that morning's sunrise", notes)
+        self.assertIn("leftover debt stays", notes)
         self.assertIn("copper 15% less, iron 30% less, gold 50% less", notes)
         self.assertIn("tier above gold (such as runestone)", notes)
         self.assertNotIn("with 100 energy and no comfort bonuses", notes)
@@ -16078,6 +16081,97 @@ class TimeMechanics(unittest.TestCase):
         if water_line:
             self.assertIn(f"{water_e} energy, {water_e * 4} min", water_line)
 
+
+    def test_season_change_syncs_both_clocks_to_sunrise_and_keeps_debt(self):
+        # Last day of autumn: next dawn is winter, sunrise 07:42 (minute 77).
+        # Without the sync, these bedtimes would sleep in to 10:00 and 08:00.
+        from engine import days_per_season
+
+        inside(self.state, P1, "bed")
+        inside(self.state, P2, "bed")
+        last_autumn = days_per_season(self.crops) * 3
+        self.state["day"] = last_autumn
+        self.state["season"] = "autumn"
+        self.slot1["woke_at"] = 200
+        self.slot1["minute"] = 260
+        self.slot1["sleep_debt"] = 15
+        self.slot2["woke_at"] = 180
+        self.slot2["minute"] = 240
+        self.slot2["sleep_debt"] = 15
+        self.assertTrue(self.dt.season_change_syncs_clocks(self.rules))
+        proj1 = self.dt.project_sleep(self.state, P1, self.rules)
+        proj2 = self.dt.project_sleep(self.state, P2, self.rules)
+        self.assertEqual(proj1["wake"], 100)
+        self.assertEqual(proj2["wake"], 80)
+        self.assertGreater(proj1["debt_after"], 0)
+        self.assertGreater(proj2["debt_after"], 0)
+        self._end_both()
+        self.assertEqual(self.state["day"], last_autumn + 1)
+        self.assertEqual(self.state["season"], "winter")
+        rise = self.dt.daylight("winter", self.rules)[0]
+        self.assertEqual(rise, 77)
+        s1, s2 = self.state["players"][P1], self.state["players"][P2]
+        self.assertEqual(s1["minute"], rise)
+        self.assertEqual(s1["woke_at"], rise)
+        self.assertEqual(s2["minute"], rise)
+        self.assertEqual(s2["woke_at"], rise)
+        self.assertLess(s1["minute"], self.dt.day_minutes(self.rules))
+        self.assertLess(s2["minute"], self.dt.day_minutes(self.rules))
+        self.assertEqual(s1["sleep_debt"], proj1["debt_after"])
+        self.assertEqual(s2["sleep_debt"], proj2["debt_after"])
+        self.assertEqual(s1.get("homesickness") or 0, 0)
+        self.assertEqual(s2.get("homesickness") or 0, 0)
+
+    def test_ordinary_days_are_unaffected_by_season_clock_sync(self):
+        # Mid-spring (day 1 to day 2): different clocks still wake at different times.
+        inside(self.state, P1, "bed")
+        inside(self.state, P2, "bed")
+        self.slot1["woke_at"] = 60
+        self.slot1["minute"] = 260
+        self.slot2["woke_at"] = 180
+        self.slot2["minute"] = 240
+        self._end_both()
+        s1, s2 = self.state["players"][P1], self.state["players"][P2]
+        self.assertEqual(self.state["day"], 2)
+        self.assertEqual(self.state["season"], "spring")
+        self.assertEqual(s1["minute"], 60)
+        self.assertEqual(s1["woke_at"], 60)
+        self.assertEqual(s1["sleep_debt"], 20)
+        self.assertEqual(s2["minute"], 80)
+        self.assertEqual(s2["woke_at"], 80)
+        self.assertEqual(s2["sleep_debt"], 5)
+
+    def test_season_change_clock_sync_can_be_turned_off(self):
+        from engine import days_per_season
+        import copy
+
+        inside(self.state, P1, "bed")
+        inside(self.state, P2, "bed")
+        last_autumn = days_per_season(self.crops) * 3
+        self.state["day"] = last_autumn
+        self.state["season"] = "autumn"
+        self.slot1["woke_at"] = 200
+        self.slot1["minute"] = 260
+        self.slot1["sleep_debt"] = 15
+        self.slot2["woke_at"] = 180
+        self.slot2["minute"] = 240
+        self.slot2["sleep_debt"] = 15
+        self.rules = copy.deepcopy(self.rules)
+        self.rules["time"]["season_change_syncs_clocks"] = False
+        self.assertFalse(self.dt.season_change_syncs_clocks(self.rules))
+        proj1 = self.dt.project_sleep(self.state, P1, self.rules)
+        proj2 = self.dt.project_sleep(self.state, P2, self.rules)
+        self._end_both()
+        s1, s2 = self.state["players"][P1], self.state["players"][P2]
+        self.assertEqual(self.state["season"], "winter")
+        self.assertEqual(s1["minute"], proj1["wake"])
+        self.assertEqual(s1["woke_at"], proj1["wake"])
+        self.assertEqual(s2["minute"], proj2["wake"])
+        self.assertEqual(s2["woke_at"], proj2["wake"])
+        self.assertEqual(s1["minute"], 100)
+        self.assertEqual(s2["minute"], 80)
+        self.assertEqual(s1["sleep_debt"], proj1["debt_after"])
+        self.assertEqual(s2["sleep_debt"], proj2["debt_after"])
 
 
 class AuroraSkyWeb(unittest.TestCase):

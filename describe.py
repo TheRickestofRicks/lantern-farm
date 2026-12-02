@@ -723,7 +723,7 @@ def describe_state(
         "Outdoor work between sunset and sunrise takes double time, not energy (walking is the exception). "
         "A better tool also takes less time: copper 15% less, iron 30% less, gold 50% less, and 60% less if a tier above gold (such as runestone) exists. That cut is on the minutes, not a second cut to energy. "
         "Legal action labels, and the matching web buttons, show the time an action takes next to its energy, including the night-doubled time and any tool-tier cut when they apply. "
-        "You need 80 minutes of sleep and you wake at sunrise, or later if you went to bed late after a late wake. "
+        "You need 80 minutes of sleep and you wake at sunrise, or later if you went to bed late after a late wake. When a new season begins, both clocks are set to that morning's sunrise after the night's sleep and sleep debt have already been counted, so leftover debt stays, nobody gets a free night, and any minutes carried past midnight that morning are cleared. "
         "Sleep between sunrise and sunset is only 50% effective: those minutes count half toward the 80 you need and toward clearing sleep debt; sleep after sunset and before sunrise counts fully. Drinking herbal tea that day makes daytime sleep count fully, because it knocks you out for a good sleep — that works in the cabin or a sleeping bag, and you still get the +10 cabin bonus if you sleep in the cabin. "
         "Staying up past midnight rolls those minutes into the next morning; `look` labels that 'past midnight'. "
         "After 16 hours awake, further time awake eats into tonight's sleep. "

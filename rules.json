@@ -634,6 +634,7 @@
     "debt_repay_minutes_per_10": 5,
     "sleep_debt_per_10": 5,
     "tea_negates_day_sleep_penalty": true,
+    "season_change_syncs_clocks": true,
     "walk_minutes_per_energy": 1,
     "walk_night_double": false,
     "tool_minute_factors": {

@@ -46,6 +46,13 @@ both have ended their turn or passed out.
   `look` labels the clock 'up longer than 24 hours' instead of 'past midnight'.
 - Debt of 100 or more after a night's sleep is the same 12-hour pass-out,
   then wake at the next sunrise after those 12 hours, at the cabin bed.
+- When the season changes, after that night's sleep and sleep debt have
+  been scored, both clocks are set to the new morning's sunrise if
+  time.season_change_syncs_clocks is set (the default). Debt and
+  homesickness carry over; the sync does not grant free sleep. Minutes
+  carried past midnight that morning are cleared so both of you start
+  exactly at sunrise. A 24-hour collapse still wakes at the cabin bed;
+  the clock is the new season's sunrise, the same as everyone else.
 """
 
 from __future__ import annotations
@@ -110,6 +117,33 @@ def tea_negates_day_sleep_penalty(rules: dict | None = None) -> bool:
     if isinstance(raw, str):
         return raw.strip().lower() not in {"0", "false", "no", "off"}
     return bool(raw)
+
+
+def _flag(raw, default: bool = True) -> bool:
+    if raw is None:
+        return default
+    if isinstance(raw, str):
+        return raw.strip().lower() not in {"0", "false", "no", "off"}
+    return bool(raw)
+
+
+def season_change_syncs_clocks(rules: dict | None = None) -> bool:
+    """If true, both clocks snap to sunrise after sleep is scored on a season change."""
+    return _flag(time_cfg(rules).get("season_change_syncs_clocks", True), True)
+
+
+def is_season_change_morning(state: dict, crops: dict | None = None) -> bool:
+    """True when state['day'] is already the first day of a new season."""
+    try:
+        day = int((state or {}).get("day") or 1)
+    except (TypeError, ValueError):
+        return False
+    if day <= 1:
+        return False
+    from engine import season_for_day, load_crops
+
+    crops = crops or load_crops()
+    return season_for_day(day, crops) != season_for_day(day - 1, crops)
 
 
 def debt_repay_minutes_per_10(rules: dict | None = None) -> int:
@@ -834,7 +868,40 @@ def apply_night_sleep(state: dict, rules: dict | None = None) -> dict:
                 name,
             )
         out[name] = proj
+    apply_season_change_clock_sync(state, rules)
     return out
+
+
+def apply_season_change_clock_sync(state: dict, rules: dict | None = None) -> bool:
+    """After sleep and debt are scored, snap both clocks to this morning's sunrise.
+
+    Only runs on the dawn of a new season, and only if
+    time.season_change_syncs_clocks is set. Does not re-score sleep, and
+    does not touch sleep_debt or homesickness. Clears any past-midnight
+    overflow so both players start exactly at sunrise. Cabin-bed placement
+    for a 24-hour collapse is handled by the dawn rebuild, not here.
+    """
+    if not season_change_syncs_clocks(rules):
+        return False
+    if not is_season_change_morning(state):
+        return False
+    from engine import known_players
+
+    rise = today_daylight(state, rules)[0]
+    players = state.get("players") or {}
+    changed = False
+    for name in known_players():
+        slot = players.get(name)
+        if not isinstance(slot, dict):
+            continue
+        slot["minute"] = rise
+        slot["woke_at"] = rise
+        report = slot.get("sleep_report")
+        if isinstance(report, dict):
+            report["wake"] = rise
+            report["season_sync"] = True
+        changed = True
+    return changed
 
 
 def wrap_wake_minute(raw: int, rules: dict | None = None) -> int:
@@ -849,8 +916,10 @@ def wrap_wake_minute(raw: int, rules: dict | None = None) -> int:
 
 
 def wake_minute(state: dict, player: str, rules: dict | None = None) -> int:
-    rise = today_daylight(state, rules)[0]
-    slot = ((state or {}).get("players") or {}).get(player or "") or {}
+    # Season-change sync is applied after sleep debt is scored, so this
+    # returns the new morning's sunrise without re-scoring the night.
+    if season_change_syncs_clocks(rules) and is_season_change_morning(state):
+        return today_daylight(state, rules)[0]
     # long_passout and ordinary nights both go through project_sleep so a
     # 12-hour pass-out wakes at the next sunrise after those 12 hours.
     proj = project_sleep(state, player, rules, wake_day=int(state.get("day") or 1))
