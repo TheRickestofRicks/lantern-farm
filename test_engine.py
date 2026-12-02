@@ -10324,6 +10324,180 @@ class RecipesInRulesAndJamBerries(unittest.TestCase):
         self.assertIn("pumpkin_soup", payload.get("recipes") or {})
 
 
+class MinorBugFixes20261202(unittest.TestCase):
+    """End-turn preview with a bag or homesickness, faint wording, aurora tooltip, harvest XP."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+
+    def _away_with_bag(self, nights):
+        from hills import set_player_place, AREA_HILLS
+        from inventory import add_to_pack, SLEEPING_BAG
+        from engine import apply_homesickness_for_wake
+        add_to_pack(self.state, P1, SLEEPING_BAG, 1, self.rules)
+        set_player_place(self.state, P1, AREA_HILLS, 3, 3)
+        inside(self.state, P2, "bed")
+        for _ in range(nights):
+            apply_homesickness_for_wake(self.state, self.rules)
+
+    def test_end_turn_button_names_the_bag_and_the_real_energy(self):
+        from engine import sleep_outlook
+        self._away_with_bag(0)
+        text = format_legal_action("end turn", self.state, self.crops, P1, self.rules)
+        self.assertIn("sleeping bag, 100 energy", text)
+        self.assertNotIn("pass out", text)
+        self.assertIn("sleep in the sleeping bag", sleep_outlook(self.state, P1, self.rules))
+        self.assertIn("100 energy tomorrow", sleep_outlook(self.state, P1, self.rules))
+
+    def test_end_turn_button_and_outlook_include_homesickness(self):
+        from engine import sleep_outlook
+        self._away_with_bag(2)  # two nights away: tonight is the second penalty night
+        text = format_legal_action("end turn", self.state, self.crops, P1, self.rules)
+        self.assertIn("sleeping bag, 90 energy", text)
+        outlook = sleep_outlook(self.state, P1, self.rules)
+        self.assertIn("90 energy tomorrow", outlook)
+        self.assertIn("homesick -10", outlook)
+
+    def test_pass_out_without_a_bag_still_says_pass_out(self):
+        from hills import set_player_place, AREA_HILLS
+        set_player_place(self.state, P1, AREA_HILLS, 3, 3)
+        text = format_legal_action("end turn", self.state, self.crops, P1, self.rules)
+        self.assertIn("pass out, 50 energy", text)
+
+    def test_hp_faint_message_states_the_real_hp(self):
+        from hills import faint_from_hp, player_hp
+        self.state["players"][P1]["hp"] = 0
+        msg = faint_from_hp(self.state, P1, self.rules)
+        hp, cap = player_hp(self.state, P1, self.rules)
+        self.assertLess(hp, cap)
+        self.assertNotIn("full HP", msg)
+        self.assertIn(f"{hp} HP", msg)
+
+    def test_aurora_tooltip_does_not_mention_rarity(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "web.py")) as fh:
+            src = fh.read()
+        self.assertIn('aurora: "an aurora night (clear)"', src)
+        self.assertNotIn("clear, rare", src)
+
+    def _cabin_chest_with_two_hoes(self):
+        from inventory import add_to_chest, TOOL_HOE
+        from cabin import CABIN_CHEST
+        from hills import set_player_place, AREA_CABIN
+        self.state["chest_built"] = True
+        add_to_chest(self.state, TOOL_HOE, 1, self.rules, tier="copper")
+        add_to_chest(self.state, TOOL_HOE, 1, self.rules, tier="basic")
+        set_player_place(self.state, P1, AREA_CABIN, *CABIN_CHEST)
+        self.state["players"][P1]["pack"] = [None] * 4
+        self.state["current_player"] = P1
+
+    def test_take_copper_hoe_takes_the_copper_one_not_the_basic_one(self):
+        from inventory import TOOL_HOE, pack_of
+        from mine import tool_tier
+        self._cabin_chest_with_two_hoes()
+        ok, msg = do_action(self.state, self.crops, "take copper hoe 1", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("copper hoe", msg)
+        self.assertEqual(tool_tier(self.state, TOOL_HOE, player=P1), "copper")
+        left = [s for s in __import__("inventory").chest_of(self.state, self.rules) if s and s["item"] == TOOL_HOE]
+        self.assertTrue(left)
+        self.assertTrue(all((s.get("tier") or "basic") != "copper" for s in left))
+
+    def test_take_a_tier_that_is_not_there_is_refused_clearly(self):
+        self._cabin_chest_with_two_hoes()
+        ok, msg = do_action(self.state, self.crops, "take iron hoe 1", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("no iron hoe", msg)
+
+    def test_mixed_tiers_get_their_own_take_actions_and_labels(self):
+        self._cabin_chest_with_two_hoes()
+        actions = legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertIn("take copper hoe 1", actions)
+        self.assertIn("take basic hoe 1", actions)
+        listed = format_legal_action("take copper hoe 1", self.state, self.crops, P1, self.rules)
+        self.assertIn("leaves", listed)
+        ok, msg = do_action(self.state, self.crops, "take basic hoe 1", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        from mine import tool_tier
+        from inventory import TOOL_HOE
+        self.assertEqual(tool_tier(self.state, TOOL_HOE, player=P1), "basic")
+
+    def test_drop_copper_hoe_puts_the_copper_one_in_the_chest(self):
+        from inventory import add_to_pack, TOOL_HOE, chest_of
+        self._cabin_chest_with_two_hoes()
+        add_to_pack(self.state, P1, TOOL_HOE, 1, self.rules, tier="basic")
+        add_to_pack(self.state, P1, TOOL_HOE, 1, self.rules, tier="copper")
+        ok, msg = do_action(self.state, self.crops, "drop copper hoe 1", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("copper hoe", msg)
+        kept = [s for s in self.state["players"][P1]["pack"] if s and s["item"] == TOOL_HOE]
+        self.assertEqual([(s.get("tier") or "basic") for s in kept], ["basic"])
+
+    def test_enchant_survives_drop_and_take_through_chest_and_ground(self):
+        from inventory import TOOL_PICKAXE, add_to_pack, chest_of
+        from hills import set_player_place, AREA_FARM
+        self._cabin_chest_with_two_hoes()
+        self.state["players"][P1]["pack"] = [
+            {"item": TOOL_PICKAXE, "count": 1, "tier": "copper", "enchant": "nimble"}, None, None, None,
+        ]
+        ok, msg = do_action(self.state, self.crops, "drop pickaxe 1", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        stored = [s for s in chest_of(self.state, self.rules) if s and s["item"] == TOOL_PICKAXE]
+        self.assertEqual([(s.get("tier"), s.get("enchant")) for s in stored], [("copper", "nimble")])
+        ok, msg = do_action(self.state, self.crops, "take pickaxe 1", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        back = self.state["players"][P1]["pack"][0]
+        self.assertEqual((back["tier"], back.get("enchant")), ("copper", "nimble"))
+        set_player_place(self.state, P1, AREA_FARM, 1, 1)
+        for cmd in ("drop pickaxe 1", "take pickaxe 1"):
+            ok, msg = do_action(self.state, self.crops, cmd, player=P1, rules=self.rules)
+            self.assertTrue(ok, msg)
+        back = self.state["players"][P1]["pack"][0]
+        self.assertEqual((back["tier"], back.get("enchant")), ("copper", "nimble"))
+
+    def test_enchanted_and_plain_tools_do_not_merge_in_the_chest(self):
+        from inventory import TOOL_PICKAXE, add_to_chest, chest_of
+        self._cabin_chest_with_two_hoes()
+        add_to_chest(self.state, TOOL_PICKAXE, 1, self.rules, tier="copper", enchant="nimble")
+        add_to_chest(self.state, TOOL_PICKAXE, 1, self.rules, tier="copper")
+        add_to_chest(self.state, TOOL_PICKAXE, 1, self.rules, tier="copper", enchant="nimble")
+        stacks = [s for s in chest_of(self.state, self.rules) if s and s["item"] == TOOL_PICKAXE]
+        got = sorted((s.get("enchant") or "", s["count"]) for s in stacks)
+        self.assertEqual(got, [("", 1), ("nimble", 2)])
+
+    def test_uncountable_crops_keep_one_word_in_the_plural(self):
+        from engine import crop_name_plural, crop_info
+        from inventory import item_name
+        for kind in ("spinach", "corn", "rhubarb", "zucchini", "lettuce", "asparagus"):
+            info = crop_info(self.crops, kind)
+            self.assertEqual(crop_name_plural(kind, info, 2), kind)
+            self.assertEqual(item_name(kind, 2, self.crops), f"2 {kind}")
+        self.assertEqual(crop_name_plural("radish", crop_info(self.crops, "radish"), 2), "radishes")
+
+    def test_regrowing_harvest_grants_farming_xp(self):
+        from xp import player_xp_map, farming_xp
+        r, c = 1, 1
+        give_seeds(self.state, "everbearing", 1)
+        till(self.state, self.crops, r, c)
+        self.state["season"] = "summer"
+        ok, msg = plant(self.state, self.crops, r, c, "everbearing")
+        self.assertTrue(ok, msg)
+        for _ in range(4):
+            self.state["weather"] = "sun"
+            water(self.state, self.crops, r, c)
+            ok, msg = sleep(self.state, self.crops, self.rules)
+            self.assertTrue(ok, msg)
+        stand(self.state, P1, r, c)
+        before = player_xp_map(self.state, P1)["farming"]
+        ok, msg = harvest(self.state, self.crops, r, c, player=P1)
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.state["tiles"][r - 1][c - 1]["crop"]["stage"], "regrowing")
+        self.assertEqual(
+            player_xp_map(self.state, P1)["farming"], before + farming_xp("harvest", self.rules)
+        )
+
+
 class MajorBugFixes20261202(unittest.TestCase):
     """First-night homesickness, tomato seeds in autumn, fertilizer on a perfect crop."""
 
@@ -11407,7 +11581,9 @@ class Round2SnowPickaxeHomesickAndCombat(unittest.TestCase):
         self.assertEqual(self.state["players"][P1]["homesickness"], 0)
         self.assertEqual(self.state["players"][P1]["energy"], 100)
         header = " ".join(turn_header_lines(self.state, self.crops, viewer=P1))
-        self.assertNotIn("homesick", header.lower())
+        # No homesickness yet, but the outlook warns that a second night away costs 5.
+        self.assertNotIn("homesick -0", header.lower())
+        self.assertIn("95 energy tomorrow (homesick -5)", header)
         # Second night away alone: −5.
         set_player_place(self.state, P1, AREA_HILLS, 3, 3)
         inside(self.state, P2, "bed")

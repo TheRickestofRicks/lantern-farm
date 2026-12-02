@@ -326,6 +326,7 @@ def add_to_built_chest(
     tier: str | None = None,
     *,
     allow_overflow: bool = False,
+    enchant: str | None = None,
 ) -> int:
     """Add to a built chest. Returns leftover that did not fit.
 
@@ -341,6 +342,8 @@ def add_to_built_chest(
     size = chest_slot_count(state, rules)
     cap = max_stack_for(item, in_chest=True, rules=rules)
     want = stack_tool_tier(tier) if is_tool(item) else None
+    from inventory import stack_enchant
+    want_enchant = (str(enchant).strip().lower().replace(" ", "_") or None) if enchant else None
     left = n
     for i, slot in enumerate(slots):
         if i >= size and not allow_overflow:
@@ -348,8 +351,8 @@ def add_to_built_chest(
         if slot and slot.get("item") == item:
             if is_tool(item) and stack_tool_tier(slot) != want:
                 continue
-            from inventory import stack_enchant
-            if stack_enchant(slot):
+            # Enchanted tools and boots only merge with the same enchant.
+            if stack_enchant(slot) != want_enchant:
                 continue
             room = cap - int(slot.get("count") or 0)
             if room <= 0:
@@ -364,14 +367,14 @@ def add_to_built_chest(
             break
         if slot is None:
             take = min(cap, left)
-            slots[i] = _with_tier(item, take, want)
+            slots[i] = _with_tier(item, take, want, want_enchant)
             left -= take
             if left <= 0:
                 return 0
     if allow_overflow and left > 0:
         while left > 0:
             take = min(cap, left)
-            slots.append(_with_tier(item, take, want))
+            slots.append(_with_tier(item, take, want, want_enchant))
             left -= take
     state[CHEST_KEY] = slots
     return left
@@ -546,7 +549,7 @@ def absorb_chest_tile_ground(state: dict, rules: dict | None = None) -> tuple[in
             continue
         tier = stack_tool_tier(slot)
         enchant = stack_enchant(slot)
-        left = add_to_built_chest(state, item, n, rules, tier=tier, allow_overflow=False)
+        left = add_to_built_chest(state, item, n, rules, tier=tier, allow_overflow=False, enchant=enchant)
         moved += n - left
         if left > 0:
             leftover.append(_with_tier(item, left, tier, enchant))

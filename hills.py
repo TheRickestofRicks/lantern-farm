@@ -1539,7 +1539,7 @@ def migrate_hills(state: dict, rules: dict | None = None) -> bool:
 
 
 def faint_from_hp(state: dict, player: str, rules: dict | None = None) -> str:
-    """Wake at the mine entrance with hp_faint_energy and full HP. Pack is kept."""
+    """Wake at the mine entrance with hp_faint_energy and HP restored up to the away cap. Pack is kept."""
     from engine import player_slot, display_name, log_append, max_energy
 
     set_player_place(state, player, AREA_HILLS, MINE_ENTRANCE[0], MINE_ENTRANCE[1])
@@ -1552,7 +1552,7 @@ def faint_from_hp(state: dict, player: str, rules: dict | None = None) -> str:
     slot["hp_max"] = cap
     msg = (
         f"{display_name(player)} passes out from their wounds and wakes at the "
-        f"mine entrance with {energy} energy and full HP."
+        f"mine entrance with {energy} energy and {slot['hp']} HP."
     )
     log_append(state, msg, player)
     return msg

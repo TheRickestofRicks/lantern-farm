@@ -760,6 +760,27 @@ def _canonical_crop_kind(text: str, crops: dict) -> str | None:
     return None
 
 
+TIER_WORDS = ("basic", "copper", "iron", "gold")
+
+
+def requested_tier(raw) -> str | None:
+    """The forge tier typed before a tool name ("copper hoe"), else None.
+
+    Accepts a string or a list of words. "copper ore" is not a tool, so it gives None.
+    """
+    if raw is None:
+        return None
+    words = [str(w).strip().lower() for w in (raw if isinstance(raw, (list, tuple)) else str(raw).split())]
+    words = [w for w in words if w]
+    for i, word in enumerate(words):
+        if word in TIER_WORDS and i + 1 < len(words):
+            rest = [w for w in words[i + 1:] if not w.isdigit() and w != "all"]
+            if rest and normalize_item(" ".join(rest)) in TOOLS:
+                return word
+            return None
+    return None
+
+
 def normalize_item(raw: str | None) -> str | None:
     if raw is None:
         return None
@@ -805,7 +826,7 @@ def normalize_item(raw: str | None) -> str | None:
     # Display names for forged tools ("copper pickaxe", "iron watering can").
     # "copper ore" is already handled by ITEM_ALIASES above.
     words = text.split()
-    if len(words) >= 2 and words[0] in {"copper", "iron", "gold"}:
+    if len(words) >= 2 and words[0] in {"basic", "copper", "iron", "gold"}:
         rest = " ".join(words[1:])
         found = None
         if rest in ITEM_ALIASES:
@@ -1205,16 +1226,26 @@ def _push_stacks(dest: list, item: str, count: int, *, in_chest: bool, rules: di
     return 0
 
 
-def stack_count(slots: Iterable, item: str) -> int:
+def _slot_tier(slot: dict | None) -> str:
+    return str((slot or {}).get("tier") or "basic").strip().lower() or "basic"
+
+
+def stack_count(slots: Iterable, item: str, tier: str | None = None) -> int:
+    """Total of an item. With `tier`, count only stacks of that forge tier."""
     total = 0
     for slot in slots or []:
         if slot and slot.get("item") == item:
+            if tier and _slot_tier(slot) != tier:
+                continue
             total += int(slot.get("count") or 0)
     return total
 
 
-def _remove_stacks_from_slots(slots: list, item: str, count: int) -> list[dict]:
-    """Remove up to count, later slots first. Returns the stacks taken (with tier)."""
+def _remove_stacks_from_slots(slots: list, item: str, count: int, tier: str | None = None) -> list[dict]:
+    """Remove up to count, later slots first. Returns the stacks taken (with tier).
+
+    With `tier`, only stacks of that forge tier are touched.
+    """
     taken: list[dict] = []
     if count <= 0:
         return taken
@@ -1223,11 +1254,13 @@ def _remove_stacks_from_slots(slots: list, item: str, count: int) -> list[dict]:
         slot = slots[i]
         if not slot or slot.get("item") != item:
             continue
+        if tier and _slot_tier(slot) != tier:
+            continue
         have = int(slot.get("count") or 0)
         take = min(have, count - removed)
         have -= take
         removed += take
-        taken.append(_with_tier(item, take, slot.get("tier")))
+        taken.append(_with_tier(item, take, slot.get("tier"), stack_enchant(slot)))
         if have <= 0:
             slots[i] = None
         else:
@@ -1331,11 +1364,12 @@ def add_to_ground(
     floor: int | None = None,
     rules: dict | None = None,
     tier: str | None = None,
+    enchant: str | None = None,
 ) -> None:
     if n <= 0 or not item:
         return
     stacks = ground_of(state, area, row, col, floor, rules)
-    _push_stacks(stacks, item, n, in_chest=True, rules=rules, tier=tier)
+    _push_stacks(stacks, item, n, in_chest=True, rules=rules, tier=tier, enchant=enchant)
     key = ground_key(area, row, col, floor)
     store = ground_map(state)
     store[key] = compact_chest(stacks)
@@ -1626,7 +1660,7 @@ def pack_space_for(state: dict, player: str | None, item: str, n: int = 1, rules
     return pack_space_count(state, player, item, rules) >= n
 
 
-def add_to_pack(state: dict, player: str | None, item: str, n: int = 1, rules: dict | None = None, tier: str | None = None) -> int:
+def add_to_pack(state: dict, player: str | None, item: str, n: int = 1, rules: dict | None = None, tier: str | None = None, enchant: str | None = None) -> int:
     """Add to the player's pack. Returns leftover that did not fit."""
     if not player or n <= 0:
         return max(0, n)
@@ -1634,12 +1668,13 @@ def add_to_pack(state: dict, player: str | None, item: str, n: int = 1, rules: d
     cap = max_stack_for(item, in_chest=False, rules=rules)
     left = n
     want = stack_tool_tier(tier) if is_tool(item) else None
+    want_enchant = (str(enchant).strip().lower().replace(" ", "_") or None) if enchant else None
     for i, slot in enumerate(pack):
         if slot and slot.get("item") == item:
             if is_tool(item) and stack_tool_tier(slot) != want:
                 continue
-            if stack_enchant(slot):
-                # Enchanted tools and boots stay on their own stack.
+            if stack_enchant(slot) != want_enchant:
+                # Enchanted tools and boots only stack with the same enchant.
                 continue
             room = cap - int(slot.get("count") or 0)
             if room <= 0:
@@ -1652,7 +1687,7 @@ def add_to_pack(state: dict, player: str | None, item: str, n: int = 1, rules: d
     for i, slot in enumerate(pack):
         if slot is None:
             take = min(cap, left)
-            pack[i] = _with_tier(item, take, want)
+            pack[i] = _with_tier(item, take, want, want_enchant)
             left -= take
             if left <= 0:
                 return 0
@@ -1667,14 +1702,14 @@ def remove_from_pack(state: dict, player: str | None, item: str, n: int = 1, rul
     return _remove_from_slots(pack, item, n)
 
 
-def remove_stacks_from_pack(state: dict, player: str | None, item: str, n: int = 1, rules: dict | None = None) -> list[dict]:
+def remove_stacks_from_pack(state: dict, player: str | None, item: str, n: int = 1, rules: dict | None = None, tier: str | None = None) -> list[dict]:
     if not player or n <= 0:
         return []
     pack = pack_of(state, player, rules)
-    return _remove_stacks_from_slots(pack, item, n)
+    return _remove_stacks_from_slots(pack, item, n, tier=tier)
 
 
-def add_to_chest(state: dict, item: str, n: int = 1, rules: dict | None = None, tier: str | None = None) -> int:
+def add_to_chest(state: dict, item: str, n: int = 1, rules: dict | None = None, tier: str | None = None, enchant: str | None = None) -> int:
     """Add to a built chest. Returns leftover that did not fit.
 
     Overflow past the slot cap is kept so items are never deleted. Player
@@ -1686,7 +1721,7 @@ def add_to_chest(state: dict, item: str, n: int = 1, rules: dict | None = None, 
         return 0
     if not chest_is_built(state):
         return max(0, n)
-    return add_to_built_chest(state, item, n, rules, tier=tier, allow_overflow=True)
+    return add_to_built_chest(state, item, n, rules, tier=tier, allow_overflow=True, enchant=enchant)
 
 
 def remove_from_chest(state: dict, item: str, n: int = 1, rules: dict | None = None) -> int:
@@ -1702,7 +1737,7 @@ def remove_from_chest(state: dict, item: str, n: int = 1, rules: dict | None = N
     return removed
 
 
-def remove_stacks_from_chest(state: dict, item: str, n: int = 1, rules: dict | None = None) -> list[dict]:
+def remove_stacks_from_chest(state: dict, item: str, n: int = 1, rules: dict | None = None, tier: str | None = None) -> list[dict]:
     if n <= 0:
         return []
     from chest import chest_is_built, pad_chest_slots, chest_slot_count
@@ -1710,7 +1745,7 @@ def remove_stacks_from_chest(state: dict, item: str, n: int = 1, rules: dict | N
     if not chest_is_built(state):
         return []
     chest = chest_of(state, rules)
-    taken = _remove_stacks_from_slots(chest, item, n)
+    taken = _remove_stacks_from_slots(chest, item, n, tier=tier)
     state["chest"] = pad_chest_slots(chest, max(chest_slot_count(state, rules), len(chest)))
     return taken
 
@@ -1724,11 +1759,12 @@ def remove_stacks_from_ground(
     n: int = 1,
     floor: int | None = None,
     rules: dict | None = None,
+    tier: str | None = None,
 ) -> list[dict]:
     if n <= 0 or not item:
         return []
     stacks = ground_of(state, area, row, col, floor, rules)
-    taken = _remove_stacks_from_slots(stacks, item, n)
+    taken = _remove_stacks_from_slots(stacks, item, n, tier=tier)
     key = ground_key(area, row, col, floor)
     store = ground_map(state)
     stacks = compact_chest(stacks)
@@ -1749,9 +1785,9 @@ def add_stacks_to_pack(state: dict, player: str | None, stacks: list, rules: dic
         n = int(slot.get("count") or 0)
         if not item or n <= 0:
             continue
-        left = add_to_pack(state, player, item, n, rules, tier=slot.get("tier"))
+        left = add_to_pack(state, player, item, n, rules, tier=slot.get("tier"), enchant=stack_enchant(slot))
         if left:
-            leftover.append(_with_tier(item, left, slot.get("tier")))
+            leftover.append(_with_tier(item, left, slot.get("tier"), stack_enchant(slot)))
     return leftover
 
 
@@ -1762,7 +1798,7 @@ def add_stacks_to_chest(state: dict, stacks: list, rules: dict | None = None) ->
         item = slot.get("item")
         n = int(slot.get("count") or 0)
         if item and n > 0:
-            add_to_chest(state, item, n, rules, tier=slot.get("tier"))
+            add_to_chest(state, item, n, rules, tier=slot.get("tier"), enchant=stack_enchant(slot))
 
 
 def add_stacks_to_ground(
@@ -1780,7 +1816,7 @@ def add_stacks_to_ground(
         item = slot.get("item")
         n = int(slot.get("count") or 0)
         if item and n > 0:
-            add_to_ground(state, area, row, col, item, n, floor=floor, rules=rules, tier=slot.get("tier"))
+            add_to_ground(state, area, row, col, item, n, floor=floor, rules=rules, tier=slot.get("tier"), enchant=stack_enchant(slot))
 
 
 def all_stores(state: dict, rules: dict | None = None) -> list[dict]:

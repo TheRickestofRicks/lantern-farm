@@ -1509,7 +1509,7 @@ PAGE = r"""<!DOCTYPE html>
     </div>
   </div>
   <script>
-    const weatherWord = {sun: "clear and sunny", cloud: "overcast", rain: "rain", storm: "a storm", snow: "snow (soil stays wet, but crops don't grow today)", aurora: "an aurora night (clear, rare)"};
+    const weatherWord = {sun: "clear and sunny", cloud: "overcast", rain: "rain", storm: "a storm", snow: "snow (soil stays wet, but crops don't grow today)", aurora: "an aurora night (clear)"};
     const forecastWord = {sun: "clear", cloud: "overcast", rain: "rain", storm: "storm", snow: "snow (soil stays wet, but crops don't grow)", aurora: "aurora night"};
     const PLAYERS = __PLAYERS_JSON__;
     const ROWS = __ROWS__;

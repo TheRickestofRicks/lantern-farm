@@ -20,6 +20,12 @@
 - The shovel can be forged. Unearthing costs 5 / 4 / 3 / 2 energy by tier, and a hills stump costs 20 / 16 / 12 / 8.
 - The forge log says "at the forge", not "at the cabin".
 - Every view names a forged tool from the item itself, so the side panel says "copper pickaxe" too. Taking, putting, and dropping tools keeps their tier.
+- `take copper hoe 1` now takes the copper hoe (it used to take whichever stack came last). Asking for a tier that is not there says so, and a chest or tile holding a tool in two tiers lists a take action per tier. `drop copper hoe 1` works the same way.
+- Enchants are no longer wiped when you drop, take or box an enchanted tool or boots. They stay on the item.
+- The end-turn button and the sleep outlook now show the real energy you will wake with: "sleeping bag, 95 energy (homesick -5)" instead of "pass out, 50 energy" while you carry a bag.
+- Every successful harvest gives farming XP, including regrowing crops, perennials, and frost-bitten plants.
+- Spinach, corn, rhubarb, zucchini and lettuce keep one word in the plural ("2 spinach", not "2 spinachs").
+- The faint-from-wounds message says how much HP you really wake with. The aurora tooltip no longer says "rare".
 
 ## 2026-11-27
 

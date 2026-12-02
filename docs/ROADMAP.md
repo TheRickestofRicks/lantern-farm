@@ -18,26 +18,20 @@ New bugs get logged in this section first (this used to be docs/BUGS.md, folded 
 Severity: **critical** (blocks play or loses saves), **major** (a feature is broken but there's a workaround), **minor** (cosmetic or inconsistent).
 
 ### Open
+- Tree art per kind (Rick, 2026-12-02): chestnut, oak and maple all draw with the same three sprites (`tree_sapling`, `tree_young`, `tree_grown`, plus stump and mushroom log; each has a snow twin). The sprite key carries only the stage (`hills_grass_tree_sapling`), never the kind. Only the chestnut has its own dropped-nut art (`forage_chestnut`); the acorn and maple seed have item icons but no tree art. Needs hand-drawn sprites per kind (sapling, young, grown, stump, snow twins) and the kind added to the sprite key.
 - Strawberry runners spread onto a neighbouring tile but show the generic seed sprite. Expected: a unique runner sprite (small leaf/runner start). Seen Day 79 at r3c1 next to r3c2. (Rick, 2026-11-29)
 | Found | Bug | Severity | Notes |
 |---|---|---|---|
 | 2026-11-27 | Several sprites show red fringes where they were cut out for transparency | minor | Visual only. Rick will fix the sprites himself later. |
 | 2026-11-27 | Tile selection cursor stays on your old r/c coordinates after changing area (e.g. cabin to farm) | minor | Visual, slight gameplay effect. Expected: follow your current tile or clear on area change. |
-| 2026-11-28 | In the mine, trying to mine with too little energy says "There's nothing to mine here in the mine." | minor | Misleading message. Expected: say you're too tired (not enough energy) to mine that. |
 | 2026-11-28 | Forecast strip: the snow day shows its caption inline ("snow (soil stays wet, but crops don't grow)"), unlike the other days | minor | Inconsistent. Expected: just "snow" like the rest, with the soil and growth note in a hover tooltip, if anywhere. |
 | 2026-11-28 | Forecast strip: aurora night has no weather sprite of its own and falls back to the sun icon | minor | Missing art. Expected: an aurora SVG in the same style as Lumen's other weather SVGs (we keep using her SVGs for weather art). |
-| 2026-11-28 | The "N energy tomorrow" preview (end-turn tooltip and status line) leaves out the homesickness penalty that will apply, e.g. "100 energy tomorrow" in the sleeping bag on a night away | minor | Misleading number. Expected: include homesickness (and note when sharing a tile or floor cancels it), so the preview matches what you actually wake with. |
-| 2026-11-28 | The aurora weather tooltip reads "an aurora night (clear, rare)" | minor | Wording. Rarity does not need to be mentioned. Expected: "an aurora night (clear)" or just "an aurora night". |
 | 2026-11-28 | ~~The Day 32 forecast said Day 33 would be rain, but it snowed~~ Not a bug | closed | Working as designed (Rick, 2026-11-28): tomorrow's forecast is 90% accurate and day 7 is 50% (`rules.json` forecast near 0.9, far 0.5), so misses and changes are expected. |
 | 2026-11-28 | Storybook pack: on snow days, untilled soil shows only a faint dusting of snow, while tilled soil is properly snow-covered | minor | Visual mismatch (Day 35 screenshot: r1c1, r2c2, r3c1, r3c3 look nearly bare next to r1c2, r2c1, r3c2). Expected: the untilled-soil snow sprite carries about as much snow as tilled soil. |
-| 2026-11-28 | Harvest and chest log lines say "2 spinachs" | minor | Plural wording. Expected: "spinach" stays uncountable ("2 spinach" or "2 bunches of spinach"). Worth checking other irregular plurals in the same helper. |
 | 2026-11-28 | Can't carry a partner to bed if they have a sleeping bag | minor | Day 46: Rick was at 4 energy two tiles from the cabin, homesick -40, and asked for a save. `carry <partner> to bed` said he wasn't waiting to be carried, because `player_requested_carry` returns False for anyone with a bag. Expected: a partner who ended their turn away can be carried home even with a bag (the cabin clears homesickness, the bag does not). Workaround used: sleep on the same tile. |
-| 2026-11-28 | Mid-day faint log says the player wakes with "full HP", but HP is restored only up to 50 | minor | `faint_from_hp` in hills.py sets HP to `away_hp_restore_cap` (50) and then says "full HP" in the log line and the docstring. describe.py, the README, and the later patch notes are already correct. Expected: the faint message should say HP is restored up to 50. |
-| 2026-11-28 | Harvesting a perennial, a regrowing crop, or a frost-bitten plant grants no farming XP | minor | `rules.json` lists 4 XP for a harvest, but `harvest()` only calls `grant_xp` on the one-and-done annual path. Planting still grants 1 XP. Expected: any successful harvest grants farming XP. |
 | 2026-11-28 | Safe-floor mine lantern says only "A lantern you can rest by." and never what resting gives | minor | Show the gain in the tile text and legal action (e.g. "rest (up to +25 energy, once per visit)"), matching rules.json rest_energy; energy still caps at 100. |
 | 2026-11-28 | Plant (P) picker in the web UI lists seeds sitting in the cabin chest as if plantable; picking one says "No radish seeds in the backpack..." | minor | Only offer backpack seeds in the picker, or grey out chest seeds with "in chest, take first". |
 | 2026-11-29 | `wild_mushroom` still has an `eat_energy` value | minor | Found by Rick. Leftover from before the food change; decide what wild mushrooms should do now (cook-only?). |
-| 2026-11-29 | End-turn button says "pass out, 50 energy" while carrying a sleeping bag | minor | Seen on Day 76 (Lumen, r2c3 with a bag); she woke at 100. Same family as the "N energy tomorrow" row: `action_descriptor` end-turn branch ignores the bag. |
 | 2026-11-29 | Regrowing crops can be picked at ~70% growth every 3 days instead of 4 | minor | From the minmax audit, not yet checked by Lumen. Early picks may give near-full yield on tomato, bean, pea, everbearing. Check the harvest threshold and the yield roll together with the fertilizer row. |
 | 2026-11-29 | Fainting from a slime at 0 HP is a free trip out of the mine (+energy) | minor | From the minmax audit, not yet checked. `faint_from_hp` teleports you to the mine entrance with your pack and up to 25 energy, skipping a long climb. Maybe fine as a mercy rule; decide together. |
 | 2026-11-29 | Buttered kabocha (kabocha + butter) gives less energy than plain Kabocha soup | minor | Balance, from the minmax audit (42 vs 55 energy), not yet checked. Butter should add, not subtract. |
@@ -47,6 +41,13 @@ Severity: **critical** (blocks play or loses saves), **major** (a feature is bro
 ### Fixed
 | Found | Bug | Fixed in |
 |---|---|---|
+| 2026-11-28 | In the mine, trying to mine with too little energy says "There's nothing to mine here in the mine." | already fixed earlier: says "out of energy" (checked 2026-12-02) |
+| 2026-11-28 | The "N energy tomorrow" preview (end-turn tooltip and status line) leaves out the homesickness penalty that will apply, e.g. "100 energy tomorrow" in the sleeping bag on a night away | preview and outlook include homesickness (2026-12-02) |
+| 2026-11-28 | The aurora weather tooltip reads "an aurora night (clear, rare)" | tooltip says "an aurora night (clear)" (2026-12-02) |
+| 2026-11-28 | Harvest and chest log lines say "2 spinachs" | spinach, corn, rhubarb, zucchini, lettuce stay one word (2026-12-02) |
+| 2026-11-28 | Mid-day faint log says the player wakes with "full HP", but HP is restored only up to 50 | faint message states the real HP (2026-12-02) |
+| 2026-11-28 | Harvesting a perennial, a regrowing crop, or a frost-bitten plant grants no farming XP | every successful harvest grants farming XP (2026-12-02) |
+| 2026-11-29 | End-turn button says "pass out, 50 energy" while carrying a sleeping bag | button and outlook name the bag and the real energy (2026-12-02) |
 | 2026-11-28 | Homesickness applies -5 on the very first night away, so a sleeping bag night wakes you at 95 | first night away is free, 2026-12-02 |
 | 2026-11-28 | The honour store sells tomato seeds in autumn, but a tomato planted on autumn day 1 was killed by frost on the first snow (Day 33) | tomato seeds not sold in autumn, 2026-12-02 |
 | 2026-11-29 | Fertilizer adds nothing on a healthy, fully ripe crop | fertilizer bonus counts above a perfect crop, 2026-12-02 |
@@ -117,6 +118,9 @@ High means it goes in next; medium means it's wanted soon but waits on something
 
 ## In (2026-12-02)
 
+- Minor fixes: end-turn button and outlook show the real energy tomorrow (sleeping bag, homesickness); faint wording; aurora tooltip; farming XP on every harvest; uncountable crop plurals.
+- Tool tiers in `take`/`drop`: `take copper hoe 1` takes the copper one (it used to take whichever stack came last), a missing tier is refused clearly, and mixed-tier stacks get their own legal actions.
+- Enchants survive moving: dropping, taking or boxing an enchanted tool or boots no longer wipes the enchant.
 - Homesickness: the first night away is free (a bag wakes you at 100); the penalty starts on the second night in a row (-5, then -10, capped at -50). A night saved by home-is-where-the-heart-is does not count. Old saves keep what they have.
 - Tomato seeds are not sold in autumn (`shop_last_season` in crops.json; tomatoes already in the ground still ripen into early autumn).
 - Fertilizer now counts on a healthy, fully ripe crop: the harvest bonus can lift yield quality above 1.0, so yield-boost always gives the best yield and general fertilizer improves the odds.

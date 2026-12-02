@@ -245,6 +245,7 @@
     },
     "lettuce": {
       "name": "lettuce",
+      "name_plural": "lettuce",
       "grow_days": 7,
       "seed_price": 7,
       "sell_price": 18,
@@ -289,6 +290,7 @@
     },
     "spinach": {
       "name": "spinach",
+      "name_plural": "spinach",
       "grow_days": 6,
       "seed_price": 7,
       "sell_price": 16,
@@ -604,6 +606,7 @@
     },
     "zucchini": {
       "name": "zucchini",
+      "name_plural": "zucchini",
       "grow_days": 9,
       "regrow_days": 3,
       "seed_price": 13,
@@ -784,6 +787,7 @@
     },
     "corn": {
       "name": "corn",
+      "name_plural": "corn",
       "grow_days": 28,
       "seed_price": 14,
       "sell_price": 24,
@@ -872,6 +876,7 @@
     },
     "rhubarb": {
       "name": "rhubarb",
+      "name_plural": "rhubarb",
       "stock": "crown",
       "shop_name": "rhubarb crown",
       "grow_days": 10,
