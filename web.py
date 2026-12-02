@@ -408,6 +408,9 @@ PAGE = r"""<!DOCTYPE html>
     }
     .forecast-day .fw { color: var(--ink); font-weight: 600; display: block; margin-top: 0.1rem; }
     .forecast-day .fd { font-size: 0.72rem; opacity: 0.85; }
+    .forecast-day .fm { display: block; margin-top: 0.1rem; line-height: 1; }
+    .forecast-day .fm svg { width: 16px; height: 16px; display: inline-block; margin: 0; vertical-align: middle; }
+    .stat.moon svg { width: 18px; height: 18px; vertical-align: -3px; }
     .forecast-day svg { display: block; width: 28px; height: 28px; margin: 0 auto 0.15rem; }
     @media (max-width: 800px) {
       .forecast { grid-template-columns: repeat(4, 1fr); }
@@ -1178,7 +1181,7 @@ PAGE = r"""<!DOCTYPE html>
 
     .inventory-gear {
       display: grid;
-      grid-template-columns: repeat(3, minmax(5.5rem, 1fr));
+      grid-template-columns: repeat(4, minmax(4.8rem, 1fr));
       gap: 0.6rem;
       margin: 0.6rem 0 1rem;
     }
@@ -2604,6 +2607,44 @@ PAGE = r"""<!DOCTYPE html>
       }
       return '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="7" fill="#e8b86a"/><path d="M16 4 v4 M16 24 v4 M4 16 h4 M24 16 h4 M7 7 l3 3 M22 22 l3 3 M7 25 l3-3 M22 10 l3-3" stroke="#e8b86a" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>';
     }
+    function renderRingCall(data) {
+      // A Ringbearer's Call button next to the status line, only while a charge can be used.
+      const status = $("status");
+      if (!status) return;
+      const old = $("ring-call-btn");
+      if (old) old.remove();
+      const acts = (data && data.actions) || [];
+      if (!(data && data.your_turn && acts.indexOf("call ringbearer") >= 0)) return;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.id = "ring-call-btn";
+      b.className = "btn";
+      b.textContent = "Call ringbearer (free)";
+      b.title = "Ringbearer's Call: teleport to your partner. One charge a year, it refreshes on your Promise Ring anniversary.";
+      b.addEventListener("click", function () { actCmd("call ringbearer"); });
+      status.appendChild(b);
+    }
+    function moonIcon(phase) {
+      // Small inline SVG for the five phases. Lit part is cream, dark part is a deep blue disc.
+      const lit = "#efe6c8", dark = "#2f3a55", edge = "#9aa3b8";
+      const disc = '<circle cx="16" cy="16" r="9" fill="' + dark + '" stroke="' + edge + '" stroke-width="1"/>';
+      let body = "";
+      if (phase === "full_moon") {
+        body = '<circle cx="16" cy="16" r="9" fill="' + lit + '" stroke="' + edge + '" stroke-width="1"/>' +
+          '<circle cx="12.5" cy="13" r="1.6" fill="#d8cca6"/><circle cx="19" cy="19" r="2" fill="#d8cca6"/>';
+      } else if (phase === "waxing") {
+        body = disc + '<path d="M16 7 a9 9 0 0 1 0 18 a5 9 0 0 0 0 -18z" fill="' + lit + '"/>';
+      } else if (phase === "waning") {
+        body = disc + '<path d="M16 7 a9 9 0 0 0 0 18 a5 9 0 0 1 0 -18z" fill="' + lit + '"/>';
+      } else if (phase === "dark_crescent") {
+        body = disc + '<path d="M16 7 a9 9 0 0 0 0 18 a9 9 0 0 1 0 -18z" fill="' + lit + '" opacity="0.55"/>' +
+          '<circle cx="19.5" cy="16" r="8" fill="' + dark + '"/>';
+      } else {
+        body = disc + '<circle cx="16" cy="16" r="9" fill="none" stroke="' + lit + '" stroke-width="0.8" stroke-dasharray="1.5 2.5" opacity="0.7"/>';
+      }
+      return '<svg viewBox="0 0 32 32" aria-hidden="true">' + body + '</svg>';
+    }
+    const moonWord = {new_moon: "new moon", waxing: "waxing moon", full_moon: "full moon", waning: "waning moon", dark_crescent: "dark crescent"};
     function renderForecast(data) {
       const box = $("forecast");
       if (!box) return;
@@ -2614,7 +2655,9 @@ PAGE = r"""<!DOCTYPE html>
         const word = forecastWord[item.weather] || item.weather;
         return '<div class="forecast-day">' + forecastIcon(item.weather) +
           '<span class="fd">Day ' + item.day + '</span>' +
-          '<span class="fw">' + word + '</span></div>';
+          '<span class="fw">' + word + '</span>' +
+          '<span class="fm" title="' + (moonWord[item.moon] || "") + '">' + (item.moon ? moonIcon(item.moon) : "") +
+          (item.ring_anniversary ? ' <span title="Promise Ring anniversary">&#128141;</span>' : "") + '</span></div>';
       }).join("");
     }
     function applyNoteMax(data) {
@@ -2700,12 +2743,15 @@ PAGE = r"""<!DOCTYPE html>
         "<span><b>" + cap(s.season) + "</b></span>" +
         "<span class='stat weather' title='Weather: " + sky + "' aria-label='Weather: " + sky + "'>" +
           forecastIcon(s.weather) + " " + sky + "</span>" +
+        (data.moon ? ("<span class='stat moon' title='Moon: " + (moonWord[data.moon.phase] || "") + " (night " + data.moon.night + " of " + data.moon.cycle_days + ")'>" +
+          moonIcon(data.moon.phase) + " " + (moonWord[data.moon.phase] || "") + "</span>") : "") +
         "<span class='gold'><b>" + s.gold + "G</b></span>" +
         "<span class='turn'>Turn: <b>" + displayName(current) + "</b>" + autopassCountdownMarkup(data) + "</span>" +
         energyBits +
         "<span class='playing-as'>Playing as " + displayName(PLAYER) +
           (data.your_turn ? "" : " — waiting, it's " + displayName(current) + "'s turn") +
         "</span>";
+      renderRingCall(data);
       renderBackpack(data);
       renderRecipeBook(data);
       renderCraftingBook(data);
@@ -5226,7 +5272,8 @@ PAGE = r"""<!DOCTYPE html>
         if (slot.enchant) {
           const en = document.createElement("div");
           en.className = "enchant-tag";
-          en.textContent = slot.enchant.replace(/_/g, " ");
+          const forged = /^forged_(\d+)$/.exec(String(slot.enchant));
+          en.textContent = forged ? ("forged day " + forged[1]) : slot.enchant.replace(/_/g, " ");
           wrap.appendChild(en);
         }
       } else {
@@ -5234,6 +5281,7 @@ PAGE = r"""<!DOCTYPE html>
         lab.textContent = "empty";
         wrap.appendChild(lab);
       }
+      if (slot && slot.tooltip) wrap.title = slot.tooltip;
       if (inventoryPending && inventoryPending.store === store && inventoryPending.index === index) {
         wrap.classList.add("is-selected");
       }
@@ -5356,7 +5404,7 @@ PAGE = r"""<!DOCTYPE html>
       const gear = $("inventory-gear");
       if (gear) {
         gear.innerHTML = "";
-        ["clothes", "boots", "hands"].forEach(function (kind) {
+        ["clothes", "boots", "hands", "ring"].forEach(function (kind) {
           const el = renderInvSlot(inv[kind], kind, 1, kind);
           el.addEventListener("click", function () {
             onInventorySlotClick(kind, 1, inv[kind], data);
@@ -5429,9 +5477,11 @@ PAGE = r"""<!DOCTYPE html>
         if (!info.built) {
           meta.textContent = "A clear space in the middle of the cabin. Building the Creation Table is free.";
         } else if (info.aurora) {
-          meta.textContent = "An aurora night. You can craft runestones and work enchants here.";
+          meta.textContent = "An aurora night. You can craft runestones, work enchants, and carve a Promise Ring pair here (both of you at the table).";
         } else {
-          meta.textContent = "The Creation Table. Craft runestones today; enchants wait for an aurora night.";
+          meta.textContent = info.new_moon
+            ? "A new moon night. You can craft runestones and carve a ring of self-reliance here; enchants and Promise Rings wait for an aurora night."
+            : "The Creation Table. Craft runestones today; enchants and Promise Rings wait for an aurora night, and the ring of self-reliance for a new moon.";
         }
       }
       const box = $("table-actions");
@@ -5461,6 +5511,14 @@ PAGE = r"""<!DOCTYPE html>
       }
       legal.forEach(function (cmd) {
         if (cmd.indexOf("enchant") === 0) addBtn(cmd, cmd);
+        if (cmd === "carve promise ring") {
+          const r = info.rings || {};
+          addBtn(cmd, "Carve Promise Ring pair (1 pure runestone ore, " + (r.promise_energy || 40) + " energy)");
+        }
+        if (cmd === "carve ring of self-reliance") {
+          const r = info.rings || {};
+          addBtn(cmd, "Carve ring of self-reliance (1 pure runestone ore, " + (r.self_reliance_energy || 40) + " energy)");
+        }
       });
       if (info.built && can && legal.length === 0) {
         const p = document.createElement("p");
@@ -6401,6 +6459,9 @@ def api_payload(
         "base_energy": max_energy(rules),
         "your_turn": viewer == current,
         "forecast": weather_forecast(state, crops, rules),
+        "moon": __import__("moon").moon_info(state.get("day") or 1),
+        "ring_call": __import__("rings").call_status(state, viewer, rules),
+        "ring_reminder": __import__("rings").reminder_line(state, viewer, rules) or "",
         "sleep_outlook": sleep_outlook(state, viewer, rules) if viewer else "",
         "in_cabin": is_player_in_cabin(state, viewer) if viewer else False,
         "in_cabin_interior": bool(viewer and player_area(state, viewer) == AREA_CABIN),
