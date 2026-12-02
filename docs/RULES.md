@@ -236,7 +236,7 @@ Starting tools: 1 hoe, 2 watering cans, 1 shovel, 1 axe. A pickaxe is bought aft
 
 Till needs the hoe in your backpack. Water needs a watering can. Unearth needs the shovel. Chop needs the axe. Breaking rock needs the pickaxe.
 
-Upgrade the hoe, watering can, axe, or pickaxe at the town forge (stand there, 5 energy, 5 ore of the next tier). The order is copper, then iron, then gold. Use cost becomes 8, then 6, then 4. Forge tiers do not add extra yield; pickaxe enchants do (see Runestones).
+Upgrade a hoe, watering can, axe, shovel, or pickaxe at the town forge (stand there, 5 energy, 5 ore of the next tier). Each tool carries its own tier, so two hoes can be different tiers. You must carry the tool (hands or backpack); the ore may be in your backpack or the cabin chest. With more than one of the same tool, you use and forge the one in your hands, or else your best one in the backpack. The order is copper, then iron, then gold. Use cost becomes 8, then 6, then 4 (unearthing with a shovel: 4, 3, 2; a hills stump 16, 12, 8). Forge tiers do not add extra yield; pickaxe enchants do (see Runestones). Tools bought at the store start basic.
 
 ---
 

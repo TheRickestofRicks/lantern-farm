@@ -3033,7 +3033,7 @@ def _neighbor_plots(row: int, col: int):
 def _gold_tool_splash_till(state: dict, crops: dict, row: int, col: int, player: str | None) -> str:
     from inventory import TOOL_HOE
     from mine import tool_tier
-    if not player or tool_tier(state, TOOL_HOE) != "gold":
+    if not player or tool_tier(state, TOOL_HOE, player=player) != "gold":
         return ""
     for rr, cc in _neighbor_plots(row, col):
         tile = get_tile(state, rr, cc)
@@ -3055,7 +3055,7 @@ def _gold_tool_splash_till(state: dict, crops: dict, row: int, col: int, player:
 def _gold_tool_splash_water(state: dict, crops: dict, row: int, col: int, player: str | None) -> str:
     from inventory import TOOL_CAN
     from mine import tool_tier
-    if not player or tool_tier(state, TOOL_CAN) != "gold":
+    if not player or tool_tier(state, TOOL_CAN, player=player) != "gold":
         return ""
     for rr, cc in _neighbor_plots(row, col):
         tile = get_tile(state, rr, cc)
@@ -3137,18 +3137,24 @@ def unearth_energy_cost(
     row: int | None = None,
     col: int | None = None,
 ) -> int:
-    """Farm unearth is 5 energy; hills stumps and mushroom logs cost 20."""
+    """Farm unearth is 5 energy; hills stumps and mushroom logs cost 20.
+
+    A forged shovel scales both down with its tier (see mine.tool_scaled_cost).
+    """
     from hills import player_area, AREA_HILLS, get_hills_tile, can_unearth_hills_tile
+    from inventory import TOOL_SHOVEL
+    from mine import tool_scaled_cost
 
     rules = rules or load_rules()
+    base = energy_cost("unearth", rules)
     if player and player_area(state, player) == AREA_HILLS:
         if row is None or col is None:
             row, col = player_where(state, player)
         tile = get_hills_tile(state, int(row), int(col))
         if can_unearth_hills_tile(tile):
             cost = energy_cost("unearth_stump", rules)
-            return cost if cost > 0 else 20
-    return energy_cost("unearth", rules)
+            base = cost if cost > 0 else 20
+    return tool_scaled_cost(state, player, TOOL_SHOVEL, base, rules)
 
 
 def unearth(
@@ -5362,28 +5368,37 @@ def take_item(state: dict, item, n, player: str, rules: dict | None = None, crop
         return False, f"Only {item_name(item, have, crops, rules, state=state)} here."
     from_chest = min(n, have_chest)
     from_ground = n - from_chest
+    # Move whole stacks so each tool keeps its own forge tier.
+    from inventory import (
+        remove_stacks_from_chest, remove_stacks_from_ground, add_stacks_to_pack,
+        add_stacks_to_chest, add_stacks_to_ground,
+    )
     removed_chest = 0
     removed_ground = 0
+    taken_stacks: list = []
     if from_chest:
-        removed_chest = remove_from_chest(state, item, from_chest, rules)
+        got = remove_stacks_from_chest(state, item, from_chest, rules)
+        removed_chest = sum(int(s.get("count") or 0) for s in got)
+        taken_stacks.extend(got)
     if from_ground:
-        from inventory import remove_from_ground
         area_g, row_g, col_g, floor_g = place
-        removed_ground = remove_from_ground(
+        got = remove_stacks_from_ground(
             state, area_g, row_g, col_g, item, from_ground, floor=floor_g, rules=rules
         )
+        removed_ground = sum(int(s.get("count") or 0) for s in got)
+        taken_stacks.extend(got)
     removed = removed_chest + removed_ground
-    leftover = add_to_pack(state, player, item, removed, rules)
+    left_stacks = add_stacks_to_pack(state, player, taken_stacks, rules)
+    leftover = sum(int(s.get("count") or 0) for s in left_stacks)
     if leftover:
         # Should not happen after the space check; put leftover back, chest first.
-        from inventory import add_to_chest, add_to_ground
         back_chest = leftover
         if removed_chest:
-            add_to_chest(state, item, leftover, rules)
+            add_stacks_to_chest(state, left_stacks, rules)
             back_chest = 0
         elif place:
             area_g, row_g, col_g, floor_g = place
-            add_to_ground(state, area_g, row_g, col_g, item, leftover, floor=floor_g, rules=rules)
+            add_stacks_to_ground(state, area_g, row_g, col_g, left_stacks, floor=floor_g, rules=rules)
             back_chest = 0
         removed -= leftover
         if leftover and removed_ground and back_chest == 0:
@@ -5395,7 +5410,7 @@ def take_item(state: dict, item, n, player: str, rules: dict | None = None, crop
     sync_inventory_view(state, rules)
     if removed <= 0:
         return False, "Nothing was taken."
-    label = item_name(item, removed, crops, rules, state=state)
+    label = item_name(item, removed, crops, rules, state=state, tier=_moved_tier(taken_stacks))
     if removed_chest and removed_ground:
         msg = (
             f"{display_name(player)} takes {label} "
@@ -5518,14 +5533,12 @@ def drop_item(state: dict, item, n, player: str, rules: dict | None = None, crop
     if n > room:
         if _is_all_count(n) or True:
             n = room
-    removed = remove_from_pack(state, player, item, n, rules)
-    leftover = add_to_chest(state, item, removed, rules)
-    if leftover:
-        from inventory import add_to_pack as _add_back
-        _add_back(state, player, item, leftover, rules)
-        removed -= leftover
+    from inventory import remove_stacks_from_pack, add_stacks_to_chest
+    moved = remove_stacks_from_pack(state, player, item, n, rules)
+    removed = sum(int(s.get("count") or 0) for s in moved)
+    add_stacks_to_chest(state, moved, rules)
     sync_inventory_view(state, rules)
-    msg = f"{display_name(player)} puts {item_name(item, removed, crops, rules, state=state)} in the chest."
+    msg = f"{display_name(player)} puts {item_name(item, removed, crops, rules, state=state, tier=_moved_tier(moved))} in the chest."
     log_append(state, msg, player)
     return True, msg
 
@@ -5575,20 +5588,28 @@ def _take_from_ground(state, item, n, player, rules, crops) -> tuple[bool, str]:
         return False, f"{display_name(player)}'s backpack has no room for {item_name(item, n, crops, rules, state=state)}."
     if have < n:
         return False, f"The ground only has {item_name(item, have, crops, rules, state=state)}."
-    removed = remove_from_ground(state, area, row, col, item, n, floor=floor, rules=rules)
-    leftover = add_to_pack(state, player, item, removed, rules)
+    from inventory import remove_stacks_from_ground, add_stacks_to_pack, add_stacks_to_ground
+    got = remove_stacks_from_ground(state, area, row, col, item, n, floor=floor, rules=rules)
+    removed = sum(int(s.get("count") or 0) for s in got)
+    left_stacks = add_stacks_to_pack(state, player, got, rules)
+    leftover = sum(int(s.get("count") or 0) for s in left_stacks)
     if leftover:
-        from inventory import add_to_ground
-        add_to_ground(state, area, row, col, item, leftover, floor=floor, rules=rules)
+        add_stacks_to_ground(state, area, row, col, left_stacks, floor=floor, rules=rules)
         removed -= leftover
     sync_inventory_view(state, rules)
     if removed <= 0:
         return False, "Nothing was taken."
-    msg = f"{display_name(player)} picks up {item_name(item, removed, crops, rules, state=state)}."
+    msg = f"{display_name(player)} picks up {item_name(item, removed, crops, rules, state=state, tier=_moved_tier(got))}."
     if taking_all and have > removed:
         msg += " The rest stays on the ground."
     log_append(state, msg, player)
     return True, msg
+
+
+def _moved_tier(stacks) -> str | None:
+    """The forge tier shared by moved tool stacks (for messages), else None."""
+    tiers = {str((s or {}).get("tier") or "basic") for s in stacks or [] if s}
+    return tiers.pop() if len(tiers) == 1 else None
 
 
 def _drop_on_ground(state, item, n, player, rules, crops) -> tuple[bool, str]:
@@ -5611,10 +5632,12 @@ def _drop_on_ground(state, item, n, player, rules, crops) -> tuple[bool, str]:
         return False, f"No {item_name(item, 1, crops, rules, state=state)} in the backpack."
     if not pack_has(state, player, item, n, rules):
         return False, f"No {item_name(item, n, crops, rules, state=state)} in the backpack."
-    removed = remove_from_pack(state, player, item, n, rules)
-    add_to_ground(state, area, row, col, item, removed, floor=floor, rules=rules)
+    from inventory import remove_stacks_from_pack, add_stacks_to_ground
+    moved = remove_stacks_from_pack(state, player, item, n, rules)
+    removed = sum(int(s.get("count") or 0) for s in moved)
+    add_stacks_to_ground(state, area, row, col, moved, floor=floor, rules=rules)
     sync_inventory_view(state, rules)
-    msg = f"{display_name(player)} drops {item_name(item, removed, crops, rules, state=state)} on the ground."
+    msg = f"{display_name(player)} drops {item_name(item, removed, crops, rules, state=state, tier=_moved_tier(moved))} on the ground."
     log_append(state, msg, player)
     return True, msg
 
@@ -6126,7 +6149,7 @@ def legal_actions(
             actions.append(f"harvest {r} {c}")
         if tile_has_weed(tile) and energy >= energy_cost("pluck", rules):
             actions.append(f"pluck {r} {c}")
-        if crop and crop.get("kind") and energy >= energy_cost("unearth", rules):
+        if crop and crop.get("kind") and energy >= unearth_energy_cost(state, actor, rules, r, c):
             from inventory import pack_has, TOOL_SHOVEL
             if not actor or pack_has(state, actor, TOOL_SHOVEL, 1, rules):
                 actions.append(f"unearth {r} {c}")
@@ -6187,17 +6210,18 @@ def legal_actions(
             # so the store, look, and CLI can show the price. Up to two pickaxes.
             actions.append("buy pickaxe 1")
     if at_forge and actor and energy >= energy_cost("forge", rules):
-        from inventory import TOOL_PICKAXE, item_count, pack_has
+        # Only tools the player carries (hands or backpack) can be forged.
+        # Ore may come from the backpack or the cabin chest.
+        from inventory import pack_has
+        from mine import forge_ore_available
         for tool in FORGE_TOOLS:
+            if not pack_has(state, actor, tool, 1, rules):
+                continue
             nxt = next_tool_tier(tool_tier(state, tool, player=actor))
             if not nxt:
                 continue
-            if tool == TOOL_PICKAXE and not pack_has(state, actor, TOOL_PICKAXE, 1, rules):
-                continue
-            if tool != TOOL_PICKAXE and item_count(state, tool, rules) < 1:
-                continue
             ore = TIER_ORE[nxt]
-            if item_count(state, ore, rules) >= upgrade_ore_cost(rules):
+            if forge_ore_available(state, actor, ore, rules) >= upgrade_ore_cost(rules):
                 actions.append(f"forge {tool}")
     if at_stall and actor:
         from inventory import pack_space_for
@@ -6593,6 +6617,8 @@ def action_descriptor(
         if verb in {"till", "water"}:
             from mine import tool_action_cost
             cost = tool_action_cost(state, actor, verb, rules)
+        elif verb == "unearth":
+            cost = unearth_energy_cost(state, actor, rules)
         else:
             cost = energy_cost(verb, rules)
         if verb == "unearth":
@@ -6836,16 +6862,25 @@ def action_descriptor(
         return f"{_energy_word(cost)}, uses {wood}"
     if verb == "forge":
         from mine import next_tool_tier, tool_tier, tool_tier_energy
-        from inventory import normalize_item, TOOL_HOE, TOOL_CAN, TOOL_AXE, TOOL_PICKAXE
+        from inventory import normalize_item, TOOL_CAN, TOOL_SHOVEL
+        from mine import FORGE_TOOLS
         words = [w for w in args if w.lower() not in {"copper", "iron", "gold"}]
         raw = normalize_item(" ".join(words)) or " ".join(words).strip().lower().replace(" ", "_")
         aliases = {"can": TOOL_CAN, "wateringcan": TOOL_CAN, "watering_can": TOOL_CAN}
         tool = aliases.get(raw, raw)
-        if tool not in {TOOL_HOE, TOOL_CAN, TOOL_AXE, TOOL_PICKAXE}:
+        if tool not in FORGE_TOOLS:
             return _energy_word(energy_cost("forge", rules))
-        nxt = next_tool_tier(tool_tier(state, tool))
+        nxt = next_tool_tier(tool_tier(state, tool, player=actor))
         if not nxt:
             return "already gold-tier"
+        if tool == TOOL_SHOVEL:
+            from mine import tool_tier_energy as _tte
+            base = energy_cost("unearth", rules)
+            after = max(1, int(round(base * _tte(nxt, rules) / max(1, _tte("basic", rules)))))
+            return (
+                f"{_energy_word(energy_cost('forge', rules))}, becomes {nxt}, "
+                f"{after} energy to unearth"
+            )
         return (
             f"{_energy_word(energy_cost('forge', rules))}, becomes {nxt}, "
             f"{tool_tier_energy(nxt, rules)} energy to use"

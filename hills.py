@@ -1167,7 +1167,7 @@ def chop(state: dict, player: str, rules: dict | None = None) -> tuple[bool, str
             f"{phrase}."
         )
     from mine import tool_tier
-    if player and tool_tier(state, TOOL_AXE) == "gold":
+    if player and tool_tier(state, TOOL_AXE, player=player) == "gold":
         extra = _gold_axe_splash(state, player, row, col, rules)
         if extra:
             msg = msg.rstrip(".") + extra

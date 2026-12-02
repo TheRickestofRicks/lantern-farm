@@ -6280,7 +6280,7 @@ class MinePhaseTwo(unittest.TestCase):
         self.assertEqual(before, 10)
         ok, msg = do_action(self.state, self.crops, "forge hoe", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
-        self.assertEqual(tool_tier(self.state, TOOL_HOE), "copper")
+        self.assertEqual(tool_tier(self.state, TOOL_HOE, player=P1), "copper")
         self.assertEqual(tool_action_cost(self.state, P1, "till", self.rules), 8)
         self.assertEqual(self.state["players"][P1]["energy"], 95)  # forge itself still costs 5
         self.assertIn("8 energy", msg)
@@ -6503,19 +6503,26 @@ class MinePhaseTwo(unittest.TestCase):
     def test_all_four_tools_cost_10_8_6_4_by_tier(self):
         from mine import tool_action_cost, set_tool_tier, TOOL_TIERS
         from inventory import TOOL_HOE, TOOL_CAN, TOOL_AXE, TOOL_PICKAXE
+        from inventory import add_to_pack, pack_of, stack_tool_tier
         expected = {"basic": 10, "copper": 8, "iron": 6, "gold": 4}
         verbs = {"till": TOOL_HOE, "water": TOOL_CAN, "chop": TOOL_AXE, "mine": TOOL_PICKAXE}
+        self.state["players"][P1]["pack"] = [None] * 4
+        self.state["players"][P1]["hands"] = None
+        for tool in verbs.values():
+            add_to_pack(self.state, P1, tool, 1, self.rules)
         for verb, tool in verbs.items():
             for tier, cost in expected.items():
-                set_tool_tier(self.state, tool, tier)
+                set_tool_tier(self.state, tool, tier, player=P1)
                 self.assertEqual(
                     tool_action_cost(self.state, P1, verb, self.rules),
                     cost,
                     f"{tool} {tier} {verb}",
                 )
         # Existing tiers are kept; only the effect table changed.
-        set_tool_tier(self.state, TOOL_PICKAXE, "copper")
-        self.assertEqual(self.state["tool_tiers"]["pickaxe"], "copper")
+        set_tool_tier(self.state, TOOL_PICKAXE, "copper", player=P1)
+        picks = [s for s in pack_of(self.state, P1, self.rules) if s and s["item"] == TOOL_PICKAXE]
+        self.assertEqual(stack_tool_tier(picks[0]), "copper")
+        self.assertNotIn("tool_tiers", self.state)
         self.assertEqual(tool_action_cost(self.state, P1, "mine", self.rules), 8)
 
 
@@ -8298,23 +8305,28 @@ class ForgedToolDisplay(unittest.TestCase):
         from mine import set_tool_tier
         import web
         from sprites import svg_for_item
+        from inventory import tool_display_noun
+        from mine import tool_tier
         self.assertEqual(item_label(TOOL_PICKAXE, state=self.state), "pickaxe")
         self.assertEqual(indefinite(item_label(TOOL_AXE, state=self.state)), "an axe")
-        set_tool_tier(self.state, TOOL_PICKAXE, "copper")
-        set_tool_tier(self.state, TOOL_HOE, "iron")
-        set_tool_tier(self.state, TOOL_AXE, "gold")
-        set_tool_tier(self.state, TOOL_CAN, "copper")
-        self.assertEqual(item_label(TOOL_PICKAXE, state=self.state), "copper pickaxe")
-        self.assertEqual(item_name(TOOL_HOE, 1, state=self.state), "1 iron hoe")
-        self.assertEqual(item_label(TOOL_CAN, state=self.state), "copper watering can")
-        self.assertEqual(indefinite(item_label(TOOL_AXE, state=self.state)), "a gold axe")
-        self.assertEqual(indefinite(item_label(TOOL_HOE, state=self.state)), "an iron hoe")
-        add_to_pack(self.state, P1, TOOL_PICKAXE, 1, self.rules)
+        # Names come from the tier on the item itself.
+        self.assertEqual(item_name(TOOL_HOE, 1, state=self.state, tier="iron"), "1 iron hoe")
+        self.assertEqual(tool_display_noun(TOOL_CAN, 1, tier="copper"), "copper watering can")
+        self.assertEqual(indefinite(tool_display_noun(TOOL_AXE, 1, tier="gold")), "a gold axe")
+        self.assertEqual(indefinite(tool_display_noun(TOOL_HOE, 1, tier="iron")), "an iron hoe")
+        self.state["players"][P1]["pack"] = [None] * 4
+        add_to_pack(self.state, P1, TOOL_PICKAXE, 1, self.rules, tier="copper")
+        add_to_pack(self.state, P1, TOOL_HOE, 1, self.rules, tier="iron")
+        self.assertEqual(tool_tier(self.state, TOOL_PICKAXE, player=P1), "copper")
         payload = web.api_payload(self.state, self.crops, player=P1)
         self.assertEqual(payload["tool_tiers"]["pickaxe"], "copper")
         self.assertEqual(payload["tool_tiers"]["hoe"], "iron")
-        self.assertEqual(payload["item_names"]["pickaxe"]["name"], "copper pickaxe")
-        self.assertEqual(payload["item_names"]["hoe"]["name"], "iron hoe")
+        self.assertEqual(payload["tool_tiers"]["axe"], "basic")
+        # The catalog name stays plain; the UI adds the slot's tier once.
+        self.assertEqual(payload["item_names"]["pickaxe"]["name"], "pickaxe")
+        self.assertEqual(payload["item_names"]["hoe"]["name"], "hoe")
+        tiers = {s["item"]: s.get("tier") for s in payload["pack"] if s}
+        self.assertEqual(tiers["pickaxe"], "copper")
         self.assertIn("#8a4a1a", svg_for_item("pickaxe_copper"))
         self.assertIn("PICK", svg_for_item("pickaxe_copper"))
         self.assertIn('data-item="herbal_tea"', svg_for_item("herbal_tea"))
@@ -8332,16 +8344,17 @@ class ForgedToolDisplay(unittest.TestCase):
         self.state["players"][P1]["pack"] = []
         ok, msg = till(self.state, self.crops, 2, 2, player=P1)
         self.assertFalse(ok)
-        self.assertIn("an iron hoe", msg)
-        self.assertNotIn("a iron hoe", msg)
+        # Tiers live on each tool; a tool you are not carrying reads as plain.
+        self.assertIn("a hoe", msg)
+        self.assertNotIn("an hoe", msg)
         ensure_hills(self.state, self.rules)
         tile = get_hills_tile(self.state, 2, 2)
         tile["tree"] = make_tree("grown", planted_day=1, days_grown=0)
         set_player_place(self.state, P1, AREA_HILLS, 2, 2)
         ok, msg = chop(self.state, P1, self.rules)
         self.assertFalse(ok)
-        self.assertIn("a copper axe", msg)
-        self.assertNotIn("an copper axe", msg)
+        self.assertIn("an axe", msg)
+        self.assertNotIn("a axe", msg)
 
     def test_take_accepts_forged_tool_display_names(self):
         from inventory import normalize_item, TOOL_PICKAXE, TOOL_CAN, TOOL_HOE, TOOL_AXE, add_to_chest, pack_has
@@ -8354,19 +8367,20 @@ class ForgedToolDisplay(unittest.TestCase):
         self.assertEqual(normalize_item("gold hoe"), TOOL_HOE)
         self.assertEqual(normalize_item("copper axe"), TOOL_AXE)
         self.assertEqual(normalize_item("copper ore"), "copper_ore")
-        set_tool_tier(self.state, TOOL_PICKAXE, "copper")
-        add_to_chest(self.state, TOOL_PICKAXE, 1, self.rules)
+        add_to_chest(self.state, TOOL_PICKAXE, 1, self.rules, tier="copper")
         set_player_place(self.state, P1, AREA_CABIN, *CABIN_CHEST)
         self.state["players"][P1]["pack"] = [None] * 4
         self.state["current_player"] = P1
         actions = legal_actions(self.state, self.crops, P1, self.rules)
         self.assertIn("take pickaxe 1", actions)
         listed = format_legal_action("take pickaxe 1", self.state, self.crops, P1, self.rules)
-        self.assertTrue(listed.startswith("take copper pickaxe 1"), listed)
+        self.assertTrue(listed.startswith("take pickaxe 1"), listed)
         self.assertIn("leaves 0", listed)
         ok, msg = do_action(self.state, self.crops, "take copper pickaxe 1", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
         self.assertTrue(pack_has(self.state, P1, TOOL_PICKAXE, 1, self.rules), msg)
+        from mine import tool_tier
+        self.assertEqual(tool_tier(self.state, TOOL_PICKAXE, player=P1), "copper")
 
 
 
@@ -9615,6 +9629,176 @@ class FrostAndWitheredDisplay(unittest.TestCase):
 
 
 
+class PerToolTiers(unittest.TestCase):
+    """Every forgeable tool carries its own tier on the item."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = no_weed_rules()
+        self.state = fresh_state(self.crops, rules=self.rules)
+        ensure_test_chest(self.state, self.rules)
+        self.state["current_player"] = P1
+        self.state["players"][P1]["energy"] = 100
+        self.state["players"][P1]["pack"] = [None] * 4
+        self.state["players"][P1]["hands"] = None
+
+    def _tiers(self, slots, item):
+        from inventory import stack_tool_tier
+        return sorted(stack_tool_tier(s) for s in slots if s and s.get("item") == item)
+
+    def _pack_tiers(self, item, player=None):
+        from inventory import pack_of
+        return self._tiers(pack_of(self.state, player or P1, self.rules), item)
+
+    def _chest_tiers(self, item):
+        from inventory import chest_of
+        return self._tiers(chest_of(self.state, self.rules), item)
+
+    def test_copper_pickaxe_forges_to_iron(self):
+        from inventory import add_to_pack, TOOL_PICKAXE
+        from mine import tool_action_cost
+        from engine import format_legal_action
+        add_to_pack(self.state, P1, TOOL_PICKAXE, 1, self.rules, tier="copper")
+        give_item(self.state, "iron_ore", 5, player=P1, where="pack")
+        at_town(self.state, P1, "forge")
+        actions = legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertIn("forge pickaxe", actions)
+        listed = format_legal_action("forge pickaxe", self.state, self.crops, P1, self.rules)
+        self.assertIn("becomes iron", listed)
+        ok, msg = do_action(self.state, self.crops, "forge pickaxe", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("copper pickaxe to iron at the forge", msg)
+        self.assertNotIn("at the cabin", msg)
+        self.assertEqual(self._pack_tiers(TOOL_PICKAXE), ["iron"])
+        self.assertEqual(tool_action_cost(self.state, P1, "mine", self.rules), 6)
+
+    def test_two_hoes_keep_separate_tiers(self):
+        from inventory import add_to_pack, TOOL_HOE
+        from mine import tool_tier, tool_action_cost
+        add_to_pack(self.state, P1, TOOL_HOE, 1, self.rules)
+        add_to_pack(self.state, P1, TOOL_HOE, 1, self.rules)
+        give_item(self.state, "copper_ore", 5, player=P1, where="pack")
+        at_town(self.state, P1, "forge")
+        ok, msg = do_action(self.state, self.crops, "forge hoe", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(self._pack_tiers(TOOL_HOE), ["basic", "copper"])
+        # The player works with their best copy.
+        self.assertEqual(tool_tier(self.state, TOOL_HOE, player=P1), "copper")
+        self.assertEqual(tool_action_cost(self.state, P1, "till", self.rules), 8)
+        # The other player's hoe is untouched.
+        self.state["players"][P2]["pack"] = [None] * 4
+        self.state["players"][P2]["hands"] = None
+        add_to_pack(self.state, P2, TOOL_HOE, 1, self.rules)
+        self.assertEqual(tool_tier(self.state, TOOL_HOE, player=P2), "basic")
+        self.assertEqual(tool_action_cost(self.state, P2, "till", self.rules), 10)
+
+    def test_forge_refused_when_tool_only_in_chest(self):
+        from inventory import add_to_chest, remove_from_chest, TOOL_HOE
+        remove_from_chest(self.state, TOOL_HOE, 99, self.rules)
+        add_to_chest(self.state, TOOL_HOE, 1, self.rules)
+        give_item(self.state, "copper_ore", 5, player=P1, where="pack")
+        at_town(self.state, P1, "forge")
+        self.assertNotIn("forge hoe", legal_actions(self.state, self.crops, P1, self.rules))
+        ok, msg = do_action(self.state, self.crops, "forge hoe", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("carry", msg.lower())
+        self.assertEqual(self._chest_tiers(TOOL_HOE), ["basic"])
+
+    def test_ore_can_stay_in_the_chest(self):
+        from inventory import add_to_pack, TOOL_AXE
+        add_to_pack(self.state, P1, TOOL_AXE, 1, self.rules)
+        give_item(self.state, "copper_ore", 5, where="chest")
+        at_town(self.state, P1, "forge")
+        self.assertIn("forge axe", legal_actions(self.state, self.crops, P1, self.rules))
+        ok, msg = do_action(self.state, self.crops, "forge axe", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(self._pack_tiers(TOOL_AXE), ["copper"])
+
+    def test_forging_the_tool_in_hands(self):
+        from inventory import TOOL_SHOVEL
+        from mine import tool_tier
+        self.state["players"][P1]["hands"] = {"item": TOOL_SHOVEL, "count": 1}
+        give_item(self.state, "copper_ore", 5, player=P1, where="pack")
+        at_town(self.state, P1, "forge")
+        ok, msg = do_action(self.state, self.crops, "forge shovel", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.state["players"][P1]["hands"].get("tier"), "copper")
+        self.assertEqual(tool_tier(self.state, TOOL_SHOVEL, player=P1), "copper")
+
+    def test_shovel_tier_scales_unearth_cost(self):
+        from inventory import add_to_pack, TOOL_SHOVEL
+        from engine import unearth_energy_cost
+        add_to_pack(self.state, P1, TOOL_SHOVEL, 1, self.rules)
+        stand(self.state, P1, 2, 2)
+        costs = []
+        for tier in ("basic", "copper", "iron", "gold"):
+            from mine import set_tool_tier
+            set_tool_tier(self.state, TOOL_SHOVEL, tier, player=P1)
+            costs.append(unearth_energy_cost(self.state, P1, self.rules))
+        self.assertEqual(costs, [5, 4, 3, 2])
+
+    def test_migration_moves_farm_wide_tiers_onto_items(self):
+        from inventory import add_to_pack, add_to_chest, remove_from_chest, TOOL_HOE, TOOL_PICKAXE, TOOL_AXE
+        remove_from_chest(self.state, TOOL_HOE, 99, self.rules)
+        add_to_chest(self.state, TOOL_HOE, 1, self.rules)
+        add_to_pack(self.state, P1, TOOL_PICKAXE, 1, self.rules)
+        add_to_pack(self.state, P1, TOOL_AXE, 1, self.rules)
+        self.state["players"][P2]["pack"] = [None] * 4
+        add_to_pack(self.state, P2, TOOL_PICKAXE, 1, self.rules, tier="gold")
+        self.state["tool_tiers"] = {"hoe": "iron", "pickaxe": "copper", "axe": "basic"}
+        migrate_state(self.state, self.rules)
+        self.assertNotIn("tool_tiers", self.state)
+        self.assertEqual(self._chest_tiers(TOOL_HOE), ["iron"])
+        self.assertEqual(self._pack_tiers(TOOL_PICKAXE), ["copper"])
+        self.assertEqual(self._pack_tiers(TOOL_AXE), ["basic"])
+        # A tool that already had its own tier keeps it.
+        self.assertEqual(self._pack_tiers(TOOL_PICKAXE, P2), ["gold"])
+        # Tools gained later start basic; migration does not run twice.
+        add_to_pack(self.state, P1, TOOL_HOE, 1, self.rules)
+        migrate_state(self.state, self.rules)
+        self.assertEqual(self._pack_tiers(TOOL_HOE), ["basic"])
+
+    def test_old_save_without_tool_tiers_loads(self):
+        self.state.pop("tool_tiers", None)
+        migrate_state(self.state, self.rules)
+        self.state["tool_tiers"] = "garbage"
+        migrate_state(self.state, self.rules)
+        self.assertNotIn("tool_tiers", self.state)
+
+    def test_tier_survives_chest_and_ground_round_trips(self):
+        from inventory import add_to_pack, remove_from_chest, TOOL_AXE
+        from cabin import CABIN_CHEST
+        from hills import set_player_place, AREA_CABIN
+        remove_from_chest(self.state, TOOL_AXE, 99, self.rules)
+        add_to_pack(self.state, P1, TOOL_AXE, 1, self.rules, tier="gold")
+        set_player_place(self.state, P1, AREA_CABIN, *CABIN_CHEST)
+        ok, msg = do_action(self.state, self.crops, "drop axe 1", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("gold axe", msg)
+        self.assertEqual(self._chest_tiers(TOOL_AXE), ["gold"])
+        self.assertEqual(self._pack_tiers(TOOL_AXE), [])
+        ok, msg = do_action(self.state, self.crops, "take axe 1", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(self._pack_tiers(TOOL_AXE), ["gold"])
+        # Ground: drop on the farm, pick it back up.
+        stand(self.state, P1, 2, 2)
+        ok, msg = do_action(self.state, self.crops, "drop axe 1", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(self._pack_tiers(TOOL_AXE), [])
+        ok, msg = do_action(self.state, self.crops, "take axe 1", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(self._pack_tiers(TOOL_AXE), ["gold"])
+
+    def test_tools_of_different_tiers_do_not_merge_in_the_chest(self):
+        from inventory import add_to_chest, remove_from_chest, chest_of, TOOL_HOE
+        remove_from_chest(self.state, TOOL_HOE, 99, self.rules)
+        add_to_chest(self.state, TOOL_HOE, 1, self.rules, tier="copper")
+        add_to_chest(self.state, TOOL_HOE, 1, self.rules)
+        stacks = [s for s in chest_of(self.state, self.rules) if s and s["item"] == TOOL_HOE]
+        self.assertEqual(len(stacks), 2)
+        self.assertEqual(self._chest_tiers(TOOL_HOE), ["basic", "copper"])
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -9754,7 +9938,9 @@ class EastMarketTown(unittest.TestCase):
         self.assertIn("jam", msg.lower())
 
     def test_forge_is_in_town_not_the_cabin(self):
+        self.state["players"][P1]["pack"] = [None] * 4
         give_item(self.state, "copper_ore", 5, player=P1)
+        give_item(self.state, "hoe", 1, player=P1)
         stand(self.state, P1, CABIN_ROW, CABIN_COL)
         ok, msg = do_action(self.state, self.crops, "forge hoe", P1, self.rules)
         self.assertFalse(ok)

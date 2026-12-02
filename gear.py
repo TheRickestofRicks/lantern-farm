@@ -155,12 +155,18 @@ def gear_of(state: dict, player: str | None, kind: str) -> dict | None:
     if not raw:
         return None
     if kind == SLOT_CLOTHES:
-        return _as_stack(raw, allowed=CLOTHES)
-    if kind == SLOT_BOOTS:
-        return _as_stack(raw, allowed=BOOTS)
-    from inventory import is_tool
+        stack = _as_stack(raw, allowed=CLOTHES)
+    elif kind == SLOT_BOOTS:
+        stack = _as_stack(raw, allowed=BOOTS)
+    else:
+        from inventory import is_tool
 
-    return _as_stack(raw, allowed=is_tool)
+        stack = _as_stack(raw, allowed=is_tool)
+    if stack is not None:
+        # Store the cleaned stack so callers get the live one: a forge tier or
+        # enchant written on the returned dict sticks to the worn/held item.
+        slot[kind] = stack
+    return stack
 
 
 def set_gear(state: dict, player: str, kind: str, stack: dict | None) -> None:
@@ -185,25 +191,32 @@ def boots_enchant(state: dict, player: str | None) -> str | None:
 
 
 def held_tool_slot(state: dict, player: str | None, tool: str | None = None):
-    """The hands stack, or a matching tool in the pack, or None."""
-    from inventory import normalize_item, pack_of
+    """The tool copy a player uses: hands first, else the best-tier pack copy.
+
+    With several copies of the same tool in the backpack, the highest forge
+    tier wins (ties go to the earliest slot), so a player always works with
+    their best one and the forge upgrades that same copy.
+    """
+    from inventory import normalize_item, pack_of, stack_tool_tier
+    from mine import TOOL_TIERS
 
     want = normalize_item(tool) if tool else None
     hands = gear_of(state, player, SLOT_HANDS)
     if hands:
         if not want or normalize_item(hands.get("item")) == want:
             return hands, "hands", 0
-    if not player:
+    if not player or not want:
         return None, None, None
+    best = None
+    best_rank = -1
     for i, slot in enumerate(pack_of(state, player)):
-        if not slot:
+        if not slot or normalize_item(slot.get("item")) != want:
             continue
-        if want and normalize_item(slot.get("item")) != want:
-            continue
-        if not want:
-            continue
-        return slot, "pack", i
-    return None, None, None
+        tier = stack_tool_tier(slot)
+        rank = TOOL_TIERS.index(tier) if tier in TOOL_TIERS else 0
+        if rank > best_rank:
+            best, best_rank = (slot, "pack", i), rank
+    return best if best else (None, None, None)
 
 
 def migrate_player_gear(state: dict, rules: dict | None = None) -> bool:

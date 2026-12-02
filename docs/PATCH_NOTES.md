@@ -1,5 +1,14 @@
 # Patch notes
 
+## 2026-12-02
+
+- Unique tools: each hoe, watering can, axe, shovel, and pickaxe carries its own forge tier. There is no farm-wide tier any more. Old saves keep their upgrades: every tool you already own takes the old farm-wide tier once, on load.
+- The forge only upgrades a tool you are carrying (hands or backpack). Ore can still come from the cabin chest. With two of the same tool, you use and forge the one in your hands, or else your best one in the backpack.
+- A copper pickaxe now offers the iron upgrade. The Legal Actions label shows the real next tier.
+- The shovel can be forged. Unearthing costs 5 / 4 / 3 / 2 energy by tier, and a hills stump costs 20 / 16 / 12 / 8.
+- The forge log says "at the forge", not "at the cabin".
+- Every view names a forged tool from the item itself, so the side panel says "copper pickaxe" too. Taking, putting, and dropping tools keeps their tier.
+
 ## 2026-11-27
 
 - The E hotkey is interact-only. It no longer leaves the cabin. On the chest, Creation Table, kitchen, fireplace, forge, or bed it opens or works that tile (a second E on the bed confirms sleep). Entering the cabin from the doorstep is still E. The help lists one E line.

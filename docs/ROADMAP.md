@@ -21,16 +21,12 @@ Severity: **critical** (blocks play or loses saves), **major** (a feature is bro
 - Strawberry runners spread onto a neighbouring tile but show the generic seed sprite. Expected: a unique runner sprite (small leaf/runner start). Seen Day 79 at r3c1 next to r3c2. (Rick, 2026-11-29)
 | Found | Bug | Severity | Notes |
 |---|---|---|---|
-| 2026-11-28 | Pickaxe already at copper, but the forge only offers "forge to copper"; iron pickaxe cannot be made | critical | Blocks tool progression. Expected: a copper pickaxe offers the iron upgrade (and gold after). Watering can forges to iron fine, so it is pickaxe-specific. Lead (Lumen, read-only look): pickaxe tier lives on the item itself (mine.py tool_tier reads the held/pack slot), while other tools use the farm-wide tool_tiers table. The forge likely reads or writes the farm-wide table for the pickaxe (or calls tool_tier without the player), so it sees basic and offers copper again. Check the forge offer and set_tool_tier paths for the pickaxe. |
 | 2026-11-27 | Several sprites show red fringes where they were cut out for transparency | minor | Visual only. Rick will fix the sprites himself later. |
 | 2026-11-27 | Tile selection cursor stays on your old r/c coordinates after changing area (e.g. cabin to farm) | minor | Visual, slight gameplay effect. Expected: follow your current tile or clear on area change. |
 | 2026-11-28 | In the mine, trying to mine with too little energy says "There's nothing to mine here in the mine." | minor | Misleading message. Expected: say you're too tired (not enough energy) to mine that. |
-| 2026-11-28 | Forging at the town forge logs "forges the watering can to copper at the cabin" | minor | Wrong place name in the log line. Expected: "at the forge". |
 | 2026-11-28 | Forecast strip: the snow day shows its caption inline ("snow (soil stays wet, but crops don't grow)"), unlike the other days | minor | Inconsistent. Expected: just "snow" like the rest, with the soil and growth note in a hover tooltip, if anywhere. |
 | 2026-11-28 | Forecast strip: aurora night has no weather sprite of its own and falls back to the sun icon | minor | Missing art. Expected: an aurora SVG in the same style as Lumen's other weather SVGs (we keep using her SVGs for weather art). |
 | 2026-11-28 | The "N energy tomorrow" preview (end-turn tooltip and status line) leaves out the homesickness penalty that will apply, e.g. "100 energy tomorrow" in the sleeping bag on a night away | minor | Misleading number. Expected: include homesickness (and note when sharing a tile or floor cancels it), so the preview matches what you actually wake with. |
-| 2026-11-28 | The forge can upgrade any tool without the player carrying it (it can sit in the cabin chest) | major | Rule bypass: skips the trip of bringing the tool to town. Expected: only tools in the backpack can be forged. We play honestly until it is fixed. |
-| 2026-11-28 | After upgrading the pickaxe to copper, the side panel still calls it "pickaxe" | minor | The inventory already says "copper pickaxe", but the side panel builds item names through a different path. Look into it later: make every view use one naming path. |
 | 2026-11-28 | The aurora weather tooltip reads "an aurora night (clear, rare)" | minor | Wording. Rarity does not need to be mentioned. Expected: "an aurora night (clear)" or just "an aurora night". |
 | 2026-11-28 | The honour store sells tomato seeds in autumn, but a tomato planted on autumn day 1 was killed by frost on the first snow (Day 33) | major | Shop and frost rules disagree. Rick (2026-11-28): frost does kill tomatoes in real life, so rethink them rather than make them frost-proof (see Roadmap, Tomatoes as a gamble). Fix: stop selling tomato seeds in autumn. |
 | 2026-11-28 | ~~The Day 32 forecast said Day 33 would be rain, but it snowed~~ Not a bug | closed | Working as designed (Rick, 2026-11-28): tomorrow's forecast is 90% accurate and day 7 is 50% (`rules.json` forecast near 0.9, far 0.5), so misses and changes are expected. |
@@ -57,6 +53,10 @@ Severity: **critical** (blocks play or loses saves), **major** (a feature is bro
 ### Fixed
 | Found | Bug | Fixed in |
 |---|---|---|
+| 2026-11-28 | Copper pickaxe: the forge offered "copper" again and iron could not be made | per-tool tiers (2026-12-02) |
+| 2026-11-28 | The forge could upgrade a tool left in the cabin chest | per-tool tiers (2026-12-02) |
+| 2026-11-28 | Forge log line said "at the cabin" instead of "at the forge" | per-tool tiers (2026-12-02) |
+| 2026-11-28 | Side panel called a copper pickaxe just "pickaxe" | per-tool tiers (2026-12-02) |
 | 2026-11-27 | After `build chest` at cabin r1c2, ground drops on that tile become unreachable | 7c51fd7 |
 | 2026-11-27 | Shop shows "everbearing strawberry seed"; everbearing ones are starters | 7c51fd7 |
 | 2026-11-27 | E on the cabin door tile didn't leave the cabin | 3f9354c |
@@ -90,8 +90,9 @@ High means it goes in next; medium means it's wanted soon but waits on something
 | Medium | Day length, sleep debt and naps | Depends on the action-time cycle. |
 | Medium | Recipe gaps (garden soup and salad safety net first, then rhubarb jams, pumpkin soup, onion pooling) | No crop should be an orphan, and the safety net is small. Special recipes can come later. |
 | Medium | Cooking revamp and pantry | Nice quality of life once there are more recipes. Follows the recipe gaps. |
+| Medium | Streamer mode (hide player names in the web UI) | Small and self-contained: one Settings toggle and one display-name helper. Makes screenshots and streams safe to share. |
 | Medium | Every chest and tool upgrade costs 8 ore per tier (one backpack stack) | Rick (2026-11-28): neater. Today chests cost 8 copper / 10 iron / 12 gold and tools cost 5 ore. 8 matches the pack stack, so one full stack is one upgrade. A one-line rules change; pairs with unique tools. |
-| Medium | Unique tools (upgrades per tool, not farm-wide) | Planned for development week 2 as a challenge. Pairs with buying base tools. |
+| In | Unique tools (upgrades per tool, not farm-wide) | In (2026-12-02): every hoe, watering can, axe, shovel and pickaxe carries its own tier, and you forge the one you carry. Pairs with buying base tools. |
 | Medium | Inventory look (counts on icons) | Small visual polish that makes the bag readable at a glance. |
 | Medium | Cabin cats and the hearth rug | First friendly NPCs and very us, but needs the decoration phase and a mouse system first. |
 | Medium | Wood and stone at the honour store (expensive, maybe a daily limit) | Rick (2026-11-28): firewood is really rare, and wood gates the fireplace and most builds. A small shop change. |
@@ -114,6 +115,10 @@ High means it goes in next; medium means it's wanted soon but waits on something
 | Low | Journal history export | Useful after Year 1 ends. |
 | Low | Emoji shortcodes in notes | Tiny and fun; a filler task for any spare moment. |
 | Check | Snow days pause growth | Looks like it's already in (snow keeps soil wet, crops don't grow that day). Confirm, then move it to In. |
+
+## In (2026-12-02)
+
+- Unique tools: every hoe, watering can, axe, shovel and pickaxe carries its own forge tier on the item. The forge only upgrades a tool you carry (hands or backpack), and it upgrades the copy you would use (hands first, then your best one in the backpack). Ore can still come from the chest. The shovel can now be forged too: unearthing costs 5 / 4 / 3 / 2 energy by tier (a hills stump 20 / 16 / 12 / 8). Old saves move the farm-wide tiers onto the tools they already have.
 
 ## In (2026-11-27)
 
@@ -148,7 +153,7 @@ Parked items and leftovers from the design docs (`docs/plan-hills-and-mine.md`, 
 
 - Picking up loose items off the floor costs 1 energy per item (Rick, 2026-11-27; was 5 energy). Dumping a whole pack becomes costly, so a chest is worth building, but grabbing a few things early barely hurts.
   - New games start with a piece of bread to share, to offset part of the early pickup cost.
-- Week 2 of development (Rick, 2026-11-27): unique tools, so upgrades apply to each tool rather than farm-wide. For a challenge.
+- ~~Week 2 of development (Rick, 2026-11-27): unique tools, so upgrades apply to each tool rather than farm-wide. For a challenge.~~ In (2026-12-02).
 - A mobile-friendly version of the web UI.
 - Sound effects and background music (Rick, 2026-11-27): what a real game has.
 - Swords or other weapons for fighting slimes, and clothing or armor equipment slots. HP is meant as a progression gate even with the sleeping bag.
@@ -159,6 +164,10 @@ Parked items and leftovers from the design docs (`docs/plan-hills-and-mine.md`, 
 - Open questions from granular growth: mixed jam berries, fertilizer prices after a season of play, and the pack stack cap.
 - Winter market stall or special order board that occasionally buys a cooked meal.
 - The rest of the rune system: Shatter (splash mining), waystones (attune a cleared tile and teleport back for a small energy cost, replacing the removed elevator), and a homeward rune at high levels. Runestone crafting and the first pickaxe yield enchants plus Nimble are already in at the Creation Table.
+
+## Idea: streamer mode (Rick, 2026-12-02)
+
+A Settings toggle that hides player names everywhere in the web UI: the log, the side panel, notes, the sidebar, and tooltips. Names are replaced with neutral labels like "Player 1" and "Player 2", or with nicknames each player picks, so screenshots and streams never show real names. It only changes what the page shows; saves and the command line keep the real names.
 
 ## Idea: sprinklers (Rick, 2026-11-29)
 Stardew-style sprinklers that water tiles every morning. The field is 3x3, so: copper waters its own tile (1), iron waters a plus (5), gold waters the whole field (9, 8 effectively since it sits on one). Copper should be reachable around the first mine trip.

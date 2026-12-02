@@ -109,7 +109,7 @@ def _pack_line(state: dict, crops: dict | None, viewer: str | None) -> str:
     parts = []
     for slot in pack_of(state, viewer):
         if slot and slot.get("item"):
-            parts.append(item_name(slot["item"], int(slot.get("count") or 0), crops, state=state))
+            parts.append(item_name(slot["item"], int(slot.get("count") or 0), crops, state=state, tier=slot.get("tier") or "basic"))
     empty = 4 - len(parts)
     if not parts:
         return "  (empty, 4 slots)"
@@ -132,7 +132,7 @@ def _chest_line(state: dict, crops: dict | None) -> str:
     parts = []
     for slot in chest_of(state):
         if slot and slot.get("item"):
-            parts.append(item_name(slot["item"], int(slot.get("count") or 0), crops, state=state))
+            parts.append(item_name(slot["item"], int(slot.get("count") or 0), crops, state=state, tier=slot.get("tier") or "basic"))
     filled = filled_count(chest_of(state))
     size = chest_slot_count(state)
     extra = f"  · {filled}/{size} slots"
@@ -701,7 +701,8 @@ def describe_state(
         "including a sleeping bag. "
         "Sell at the market stall: drop goods there and they sell when the day ends, "
         "or `sell now` for 50 energy. `craft` is still at the cabin kitchen, and "
-        "`forge` is at the town forge. "
+        "`forge` is at the town forge: carry a hoe, watering can, axe, shovel, or pickaxe there "
+        "and that one tool is upgraded (each tool keeps its own tier). "
         "Eat a snack from the backpack with `eat <crop>` (free, up to 2 snacks a turn). "
         "The shop sells a seed when the days left in this season plus the following "
         "consecutive growing seasons are enough for it to finish (planting today still "

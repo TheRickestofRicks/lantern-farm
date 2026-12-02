@@ -52,7 +52,8 @@ several. `strike` when you stand on the same tile as one. Walking off that
 tile, or breaking a rock on it, gives the slime a free hit (its normal 8
 damage). There is no separate flee action.
 The forge in town upgrades the
-hoe, watering can, axe, and pickaxe with 5 ore of the next tier.
+hoe, watering can, axe, shovel, or pickaxe you carry with 5 ore of the
+next tier. Each tool keeps its own tier on the item.
 `go cabin` does not work from inside the mine — climb out first.
 Ending a turn in the mine wakes at the hills entrance with 50 energy,
 or on the same floor and tile with 100 energy if you are carrying a

@@ -1551,7 +1551,10 @@ PAGE = r"""<!DOCTYPE html>
       const extra = (fallbackOrExtra && typeof fallbackOrExtra === "object") ? fallbackOrExtra : {};
       const fallback = (typeof fallbackOrExtra === "string") ? fallbackOrExtra : "";
       const src = lastData || {};
-      const tier = extra.tier || (src.tool_tiers && src.tool_tiers[key]);
+      // A real slot carries its own tier (missing means basic); only a bare
+      // item name falls back to the viewer's carried tier.
+      const isSlot = Object.prototype.hasOwnProperty.call(extra, "item");
+      const tier = isSlot ? (extra.tier || "basic") : (extra.tier || (src.tool_tiers && src.tool_tiers[key]));
       if (tier && tier !== "basic") {
         const tierKey = key + "_" + tier;
         if (pack && pack.items && pack.items[tierKey]) key = tierKey;
@@ -2097,7 +2100,7 @@ PAGE = r"""<!DOCTYPE html>
       let open = 0;
       for (const slot of slots) {
         if (!slot || !slot.item) { open += 1; continue; }
-        bits.push(itemName(slot.item, slot.count || 1));
+        bits.push(itemName(slot.item, slot.count || 1, null, slot));
       }
       if (!bits.length) return "empty" + (open ? (" (" + open + " slots)") : "");
       return bits.join(", ");
@@ -2125,13 +2128,16 @@ PAGE = r"""<!DOCTYPE html>
     function cropInfo(kind) {
       return (lastData && lastData.crops && lastData.crops[kind]) || {};
     }
-    function itemName(key, n, data) {
+    function itemName(key, n, data, slot) {
       n = (n == null) ? 1 : n;
       data = data || lastData;
       const labels = data && data.item_names;
       if (labels && labels[key]) {
         const info = labels[key];
-        const noun = (n === 1) ? (info.name || spacedName(key)) : (info.name_plural || ((info.name || spacedName(key)) + "s"));
+        let noun = (n === 1) ? (info.name || spacedName(key)) : (info.name_plural || ((info.name || spacedName(key)) + "s"));
+        // Forged tools: the tier lives on the slot, so prefix it here once.
+        const tier = slot && slot.tier;
+        if (tier && tier !== "basic") noun = tier + " " + noun;
         return n + " " + noun;
       }
       const fert = data && data.fertilizers && data.fertilizers[key];
@@ -2246,7 +2252,7 @@ PAGE = r"""<!DOCTYPE html>
     function groundPhrase(tile) {
       const stacks = groundStacks(tile);
       if (!stacks.length) return "";
-      const bits = stacks.map(function (s) { return itemName(s.item, s.count || 1); });
+      const bits = stacks.map(function (s) { return itemName(s.item, s.count || 1, null, s); });
       let body;
       if (bits.length === 1) body = bits[0];
       else if (bits.length === 2) body = bits[0] + " and " + bits[1];
@@ -2261,14 +2267,14 @@ PAGE = r"""<!DOCTYPE html>
       if (tile.type === "town_stall") {
         const stall = (data && data.stall) || [];
         const held = stall.filter(function (s) { return s && s.item; });
-        const stock = held.length ? (" In the stall: " + held.map(function (s) { return itemName(s.item, s.count || 1); }).join(", ") + ".") : " The stall is empty.";
+        const stock = held.length ? (" In the stall: " + held.map(function (s) { return itemName(s.item, s.count || 1, null, s); }).join(", ") + ".") : " The stall is empty.";
         return tileName(r, c) + " — the market stall, under a blue awning. Drop goods here; they sell when the day ends. Spend " + ((data && data.instant_sell_energy) || 50) + " energy to sell everything now." + stock;
       }
       if (tile.type === "town_store") {
         return tileName(r, c) + " — the honour store. There's no shopkeeper; leave coins in the tin for seeds, fertilizer, staples, a sleeping bag, and (once the mine is found) a pickaxe.";
       }
       if (tile.type === "town_forge") {
-        return tileName(r, c) + " — the town forge. Upgrade a hoe, watering can, axe, or pickaxe here.";
+        return tileName(r, c) + " — the town forge. Bring a hoe, watering can, axe, shovel, or pickaxe in your backpack to upgrade it.";
       }
       if (tile.type === "town_grass") {
         if (r === 1 && c === 1) return tileName(r, c) + " — the grassy entrance to the market town. West leads back to the cabin. The stall is to the east, the store to the south.";
@@ -2585,7 +2591,7 @@ PAGE = r"""<!DOCTYPE html>
             badge.className = "ground-badge";
             const total = gstack.reduce(function (n, s) { return n + (s.count || 0); }, 0);
             const label = gstack.length === 1
-              ? itemName(gstack[0].item, gstack[0].count || 1)
+              ? itemName(gstack[0].item, gstack[0].count || 1, null, gstack[0])
               : (total + " items");
             badge.textContent = label;
             btn.appendChild(badge);
@@ -2638,7 +2644,7 @@ PAGE = r"""<!DOCTYPE html>
         stacks.forEach(function (s) {
           const li = document.createElement("li");
           const label = document.createElement("span");
-          label.textContent = itemName(s.item, s.count || 1);
+          label.textContent = itemName(s.item, s.count || 1, null, s);
           li.appendChild(label);
           if (here && s.item) {
             const n = s.count || 1;
@@ -3456,7 +3462,7 @@ PAGE = r"""<!DOCTYPE html>
         img.alt = "";
         cell.appendChild(img);
         const label = document.createElement("span");
-        label.textContent = itemName(slot.item, Number(slot.count || 0), data);
+        label.textContent = itemName(slot.item, Number(slot.count || 0), data, slot);
         cell.appendChild(label);
       } else {
         cell.classList.add("is-empty");
@@ -4017,11 +4023,11 @@ PAGE = r"""<!DOCTYPE html>
       row.className = "shop-card";
       const img = document.createElement("img");
       img.src = itemIconSrc(slot.item, slot);
-      img.alt = itemName(slot.item, count);
+      img.alt = itemName(slot.item, count, null, slot);
       row.appendChild(img);
       const body = document.createElement("div");
       const title = document.createElement("b");
-      title.textContent = itemName(slot.item, count);
+      title.textContent = itemName(slot.item, count, null, slot);
       body.appendChild(title);
       const btns = document.createElement("div");
       btns.className = "item-actions";
@@ -5690,11 +5696,16 @@ def render_page(viewer: str | None = None) -> str:
     return html
 
 
-def _tool_tiers_payload(state: dict | None) -> dict:
+def _tool_tiers_payload(state: dict | None, viewer: str | None = None) -> dict:
+    """Tier of the copy of each tool this viewer would use ("basic" if not carried).
+
+    Slots carry their own tier; the UI only falls back to this for an item
+    shown without a slot (for example a shop card).
+    """
     from mine import FORGE_TOOLS, tool_tier
     if not state:
         return {item: "basic" for item in FORGE_TOOLS}
-    return {item: tool_tier(state, item) for item in FORGE_TOOLS}
+    return {item: tool_tier(state, item, player=viewer) for item in FORGE_TOOLS}
 
 
 def _item_name_catalog(crops: dict, rules: dict | None = None, state: dict | None = None) -> dict:
@@ -6180,7 +6191,7 @@ def api_payload(
         "chest": (__import__("chest").public_chest(state, rules).get("items") or []),
         "fertilizers": _fertilizer_catalog(rules),
         "item_names": _item_name_catalog(crops, rules, state),
-        "tool_tiers": _tool_tiers_payload(state),
+        "tool_tiers": _tool_tiers_payload(state, viewer),
         "recipes": _recipe_catalog(rules),
         "staples": _staple_catalog(rules),
         "tools": _tool_shop_catalog(state, rules),

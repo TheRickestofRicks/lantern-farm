@@ -842,7 +842,7 @@ def take_from_chest_slot(
     _write_slot(chest, i - 1, item, count - take, tier, rules, enchant)
     state[CHEST_KEY] = chest
     sync_inventory_view(state, rules)
-    return True, f"Took {item_name(item, take, state=state)}."
+    return True, f"Took {item_name(item, take, state=state, tier=tier or 'basic')}."
 
 
 def put_from_pack_slot(
@@ -889,7 +889,7 @@ def put_from_pack_slot(
     _write_slot(pack, i - 1, item, count - take, tier, rules, enchant)
     state[CHEST_KEY] = chest
     sync_inventory_view(state, rules)
-    return True, f"Put {item_name(item, take, state=state)} in the chest."
+    return True, f"Put {item_name(item, take, state=state, tier=tier or 'basic')} in the chest."
 
 
 def public_chest(state: dict, rules: dict | None = None) -> dict:

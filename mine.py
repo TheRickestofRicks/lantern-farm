@@ -43,7 +43,7 @@ TIER_ORE = {
     "iron": "iron_ore",
     "gold": "gold_ore",
 }
-FORGE_TOOLS = ("hoe", "watering_can", "axe", "pickaxe")
+FORGE_TOOLS = ("hoe", "watering_can", "axe", "shovel", "pickaxe")
 
 ORE_LABELS = {
     "copper_ore": "copper ore",
@@ -495,29 +495,116 @@ def pickaxe_unlocked(state: dict) -> bool:
     return bool(state.get("mine_entrance_found"))
 
 
+def _clean_tier(raw) -> str:
+    text = str(raw or "basic").strip().lower()
+    return text if text in TOOL_TIERS else "basic"
+
+
 def tool_tier(state: dict, tool: str, player: str | None = None) -> str:
-    """Forge tier for a tool. Pickaxe tiers live on the item in hands or pack."""
-    from inventory import TOOL_PICKAXE, pack_of, stack_tool_tier, normalize_item
+    """Forge tier of the tool this player would use.
+
+    Every forgeable tool carries its own tier on the item (slot["tier"]).
+    With a player, this reads the copy gear.held_tool_slot picks: the one in
+    hands, else the best-tier copy in the backpack. A player who is not
+    carrying the tool, or no player at all, reads as "basic". There is no
+    farm-wide tier any more; old saves are moved onto the items by
+    migrate_tool_tiers.
+    """
+    from inventory import stack_tool_tier
     from gear import held_tool_slot
 
-    if tool == TOOL_PICKAXE and player:
-        slot, _where, _idx = held_tool_slot(state, player, TOOL_PICKAXE)
-        if slot and slot.get("tier"):
-            return stack_tool_tier(slot, default="basic")
-        # No per-item tier: fall back to the farm-wide table (older saves).
-    tiers = state.get("tool_tiers")
-    if not isinstance(tiers, dict):
+    if not player:
         return "basic"
-    raw = str(tiers.get(tool) or "basic").strip().lower()
-    return raw if raw in TOOL_TIERS else "basic"
+    slot, _where, _idx = held_tool_slot(state, player, tool)
+    if not slot:
+        return "basic"
+    return _clean_tier(stack_tool_tier(slot, default="basic"))
 
 
-def set_tool_tier(state: dict, tool: str, tier: str) -> None:
-    tiers = state.setdefault("tool_tiers", {})
-    if not isinstance(tiers, dict):
-        tiers = {}
-        state["tool_tiers"] = tiers
-    tiers[tool] = tier
+def _set_slot_tier(slot: dict, tier: str) -> None:
+    tier = _clean_tier(tier)
+    if tier == "basic":
+        slot.pop("tier", None)
+    else:
+        slot["tier"] = tier
+
+
+def _every_tool_stack(state: dict, rules: dict | None = None):
+    """Live stacks in the chest, every pack, worn/held gear, the ground, and the stall."""
+    from inventory import chest_of, pack_of, ground_map
+    from gear import gear_stacks
+    from town import stall_of
+
+    for slot in chest_of(state, rules) or []:
+        if slot:
+            yield slot
+    for name in list((state.get("players") or {}).keys()):
+        for slot in pack_of(state, name, rules) or []:
+            if slot:
+                yield slot
+        for slot in gear_stacks(state, name):
+            if slot:
+                yield slot
+    for stacks in ground_map(state).values():
+        for slot in stacks or []:
+            if isinstance(slot, dict):
+                yield slot
+    for slot in stall_of(state) or []:
+        if isinstance(slot, dict):
+            yield slot
+
+
+def set_tool_tier(state: dict, tool: str, tier: str, player: str | None = None) -> None:
+    """Dev/test helper. With a player, sets the copy that player uses.
+
+    Without a player, sets every copy of that tool that exists right now
+    (chest, packs, hands, ground, stall). Tools added later start basic.
+    """
+    from gear import held_tool_slot
+    from inventory import normalize_item
+
+    if player:
+        slot, _where, _idx = held_tool_slot(state, player, tool)
+        if slot:
+            _set_slot_tier(slot, tier)
+        return
+    for slot in _every_tool_stack(state):
+        if normalize_item(slot.get("item")) == tool:
+            _set_slot_tier(slot, tier)
+
+
+def migrate_tool_tiers(state: dict, rules: dict | None = None) -> bool:
+    """Move the old farm-wide tool_tiers table onto the tool items. Idempotent.
+
+    Any forgeable tool stack without its own tier takes the old farm-wide
+    value, so current saves keep their upgrades. The table is then removed;
+    nothing reads it any more.
+    """
+    from inventory import normalize_item
+
+    if "tool_tiers" not in state:
+        return False
+    tiers = state.get("tool_tiers")
+    if isinstance(tiers, dict):
+        for slot in _every_tool_stack(state, rules):
+            item = normalize_item(slot.get("item"))
+            if item not in FORGE_TOOLS or slot.get("tier"):
+                continue
+            old = _clean_tier(tiers.get(item))
+            if old != "basic":
+                slot["tier"] = old
+    state.pop("tool_tiers", None)
+    return True
+
+
+def forge_ore_available(state: dict, player: str | None, ore: str, rules: dict | None = None) -> int:
+    """Ore the forge can use: this player's backpack plus the cabin chest."""
+    from inventory import stack_count, pack_of, chest_of
+
+    have = stack_count(chest_of(state, rules) or [], ore)
+    if player:
+        have += stack_count(pack_of(state, player, rules), ore)
+    return have
 
 
 def next_tool_tier(current: str) -> str | None:
@@ -530,7 +617,7 @@ def next_tool_tier(current: str) -> str | None:
 
 
 def tool_action_cost(state: dict, player: str | None, verb: str, rules: dict | None = None) -> int:
-    """Energy for a tool action at the farm's current forge tier (10 / 8 / 6 / 4)."""
+    """Energy for a tool action at the tier of the copy this player uses (10 / 8 / 6 / 4)."""
     from engine import energy_cost
     from inventory import TOOL_HOE, TOOL_CAN, TOOL_AXE, TOOL_PICKAXE
 
@@ -544,10 +631,23 @@ def tool_action_cost(state: dict, player: str | None, verb: str, rules: dict | N
     tool = mapping.get(verb)
     if not tool:
         return base
+    return tool_scaled_cost(state, player, tool, base, rules)
+
+
+def tool_scaled_cost(state: dict, player: str | None, tool: str, base: int, rules: dict | None = None) -> int:
+    """Energy for using a tool, from the tier of the copy this player uses.
+
+    A 10-energy action follows the tier table exactly (10 / 8 / 6 / 4).
+    Other base costs scale the same way, so the shovel's 5-energy unearth
+    is 5 / 4 / 3 / 2 and a 20-energy stump is 20 / 16 / 12 / 8.
+    """
     tier = tool_tier(state, tool, player=player)
     if tier == "basic":
         return base
-    return tool_tier_energy(tier, rules)
+    basic = tool_tier_energy("basic", rules)
+    if int(base) == basic:
+        return tool_tier_energy(tier, rules)
+    return max(1, int(round(int(base) * tool_tier_energy(tier, rules) / max(1, basic))))
 
 
 def yield_with_upgrade(state: dict, tool: str, base: int, rules: dict | None = None, player: str | None = None) -> int:
@@ -863,27 +963,29 @@ def forge_tool(state: dict, player: str, tool: str, want_tier: str | None, rules
         TOOL_HOE,
         TOOL_CAN,
         TOOL_AXE,
+        TOOL_SHOVEL,
         TOOL_PICKAXE,
+        indefinite,
     )
+
+    from inventory import pack_has, tool_display_noun
+    from gear import held_tool_slot
 
     if not is_player_at_forge(state, player):
         return False, forge_too_far_message()
     raw = normalize_item(tool) or str(tool or "").strip().lower().replace(" ", "_")
     if raw not in FORGE_TOOLS:
-        return False, "You can forge the hoe, watering can, axe, or pickaxe."
-    if raw == TOOL_PICKAXE:
-        from inventory import pack_has
-        if not pack_has(state, player, TOOL_PICKAXE, 1, rules):
-            return False, (
-                "Carry the pickaxe in your backpack to upgrade it at the forge. "
-                "Buy one from the shop if you do not have one yet."
-            )
-    elif item_count(state, raw, rules) < 1:
-        return False, f"There is no {item_label(raw)} on the farm to upgrade."
+        return False, "You can forge the hoe, watering can, axe, shovel, or pickaxe."
+    if not pack_has(state, player, raw, 1, rules):
+        return False, (
+            f"Carry the {item_label(raw)} in your hands or backpack to upgrade it at the forge. "
+            "Tools left in the chest stay as they are."
+        )
     current = tool_tier(state, raw, player=player)
+    old_noun = tool_display_noun(raw, 1, tier=current)
     nxt = next_tool_tier(current)
     if not nxt:
-        return False, f"The {item_label(raw)} is already gold-tier."
+        return False, f"The {old_noun} is already gold-tier."
     if want_tier:
         want = str(want_tier).strip().lower()
         if want not in TIER_ORE:
@@ -892,30 +994,27 @@ def forge_tool(state: dict, player: str, tool: str, want_tier: str | None, rules
             return False, f"The next upgrade for the {item_label(raw)} is {nxt}."
     ore = TIER_ORE[nxt]
     need = upgrade_ore_cost(rules)
-    have = item_count(state, ore, rules)
+    have = forge_ore_available(state, player, ore, rules)
     if have < need:
         return False, (
-            f"Forging a {nxt} {item_label(raw)} takes {need} {ORE_LABELS[ore]}. "
-            f"You have {have}."
+            f"Forging {indefinite(tool_display_noun(raw, 1, tier=nxt))} takes {need} {ORE_LABELS[ore]}. "
+            f"You have {have} in your backpack and the chest."
         )
     take_available(state, ore, need, player, pack_only=False, rules=rules)
-    if raw == TOOL_PICKAXE:
-        from inventory import pack_of, normalize_item
-        upgraded = False
-        for slot in pack_of(state, player) or []:
-            if isinstance(slot, dict) and normalize_item(slot.get("item")) == TOOL_PICKAXE:
-                slot["tier"] = nxt
-                upgraded = True
-                break
-        if not upgraded:
-            set_tool_tier(state, raw, nxt)
-    else:
-        set_tool_tier(state, raw, nxt)
+    # Paying rewrites the pack list, so look the tool up again. held_tool_slot
+    # is deterministic, so this is the same copy tool_tier read above.
+    slot, _where, _idx = held_tool_slot(state, player, raw)
+    if not slot:
+        return False, f"The {old_noun} went missing before it could be forged."
+    _set_slot_tier(slot, nxt)
+    from inventory import sync_inventory_view
+    sync_inventory_view(state, rules)
     cost = tool_tier_energy(nxt, rules)
-    msg = (
-        f"{display_name(player)} forges the {item_label(raw)} to {nxt} at the cabin. "
-        f"It now costs {cost} energy to use."
-    )
+    if raw == TOOL_SHOVEL:
+        use = "Unearthing now costs less energy."
+    else:
+        use = f"It now costs {cost} energy to use."
+    msg = f"{display_name(player)} forges the {old_noun} to {nxt} at the forge. {use}"
     log_append(state, msg, player)
     return True, msg
 
@@ -1027,8 +1126,7 @@ def migrate_mine(state: dict, rules: dict | None = None) -> bool:
     from inventory import migrate_ground
     if migrate_ground(state, rules):
         changed = True
-    if "tool_tiers" not in state or not isinstance(state.get("tool_tiers"), dict):
-        state["tool_tiers"] = {}
+    if migrate_tool_tiers(state, rules):
         changed = True
     mine = mine_of(state)
     floors = mine.get("floors")
