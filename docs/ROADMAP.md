@@ -45,10 +45,11 @@ Verified against the git log. Details live in "In (2026-12-02)" and in the Fixed
 - Also in today (morning): per-tool forge tiers (including the shovel); tree species, honour-store tree seeds, autumn chestnut drop / roasting / sprouting; streamer mode (Privacy toggle in Settings).
 - Two-stage cabin table (Rick, 2026-12-02): a new farm starts with an empty tile at row 2 col 2. `build table` there costs 5 wood and 25 energy (same energy as the chest) and places a Crafting Table. `upgrade table` costs 2 runestone ore and 5 energy and turns it into the Creation Table, which keeps all the existing runestone, enchant and ring-carving work. The plain Crafting Table has no crafting of its own yet (kitchen recipes stay at the kitchen). Existing saves that already have the Creation Table keep it as the upgraded stage. Storybook art for the Crafting Table is Rick's (no runestones on the table); Classic is the existing table drawing without the runestone decorations. The existing Creation Table art (with the two runestones) is kept for stage 2.
 - Dark crescent sides: the dark crescent icon is lit on the left on odd moon cycles and on the right on even cycles. The name stays "dark crescent"; the tooltip can say left or right.
+- Time mechanics, first version (LUM-76): each player has a 240-minute clock, daylight by season, night doubling outdoors, sleep debt, forced sleep at the end of the day, and a 12-hour pass-out at debt 100. Details in [Time mechanics (WIP)](#time-mechanics-wip).
 
 ### In progress
 
-None right now.
+None right now. Follow-ups for time mechanics (a lantern, tool-quality minutes, food satiety, the recipe pass, naps) are listed in [Time mechanics (WIP)](#time-mechanics-wip).
 
 ### Still open
 
@@ -71,11 +72,40 @@ Minor bugs still on the list (full notes in the Open table below):
 
 Design already agreed, not built yet:
 
+- Time mechanics follow-ups (see [Time mechanics (WIP)](#time-mechanics-wip)): a lantern, tool-quality minutes, food satiety, the recipe pass, naps.
 - Fishing (see "Fishing (design, agreed 2026-12-02)" below).
 - Dropped-seed forage overlays for acorn and maple seed (chestnut harvestable is in).
 - The rest of selectable flooring (tile, stone, honour-store floors) and furniture that wants a specific wood kind.
 
 Everything in Next, Later, and the idea sections stays open unless marked In.
+
+## Time mechanics (WIP)
+
+Agreed 2026-12-02 by Rick and Lumen. The first version is in (LUM-76): the clock lives in `daytime.py`, and the numbers live in `rules.json` under `time`. This is the working note for what was agreed, what shipped, and what is still to come.
+
+### Agreed design
+
+- Each player has their own clock for the day, 0 to 240 game minutes, shown as a 24-hour clock (one game minute is 6 real minutes, so minute 60 is 06:00 and minute 120 is 12:00). Both of you still end the day together: it turns when you have both ended your turn, and each of you wakes at that day's sunrise. Old saves start at sunrise with no sleep debt.
+- Every action costs minutes equal to its energy cost (1 energy = 1 minute). Walking is 1 minute per tile. Free actions (looking, eating, ending or passing the turn) cost no minutes.
+- Daylight follows the season and is centred on midday (minute 120) in every season. Spring and autumn run from 06:00 to 18:00 (minutes 60–180), summer from 04:00 to 20:00 (40–200), and winter from 07:42 to 16:18 (77–163). Rick's first idea of 55/215 would have centred on 135; we centred on 120.
+- Outdoor actions between sunset and sunrise take double the minutes, not the energy. Outdoors is the farm, the hills and the town. The cabin and the mine are indoors, so they never double.
+- You need 80 minutes of sleep and you always wake at sunrise. Sleep length is the minutes you had left in your day plus the next day's minutes up to sunrise, so turning in early gives a long night. Each full hour (10 game minutes) short of 80 costs 10 max energy the next day. Less than an hour short costs nothing and changes nothing. The penalty is sleep debt: it stacks night after night, and only a full sleep (80 minutes or more) clears it. Debt lowers the energy cap, so Promise Rings, the Ring of Self-Reliance and cabin comforts all sit on top of the lowered cap.
+- If the clock reaches minute 240 while you are awake, you fall asleep where you stand and your turn ends. You get no cabin comforts that night, even in the cabin.
+- Sleep debt of 100 or more is a 12-hour pass-out: you wake in the cabin bed at sunrise plus 120 minutes, with 50 energy and the debt reset to 50, and no comforts or homesickness from where you fell.
+- `look` and the web page show the time, sunrise and sunset, your sleep debt, and a preview of how much sleep you would get if you ended your turn now and what it would cost.
+
+### In so far (LUM-76)
+
+The first version covers the whole agreed design above: the per-player clock, daylight by season, night doubling outdoors, sleep and debt maths, forced sleep at minute 240, the 12-hour pass-out, migration of old saves, and the `look` / web preview. Two hooks are in place but do nothing yet: `tool_minute_factor` (returns 1.0) and `lantern_removes_night_penalty` (returns False).
+
+### Later
+
+- A carried lantern removes the night-time minute penalty.
+- Tool quality cuts the minutes an action takes, without changing its energy cost (for example watering might be 30 minutes at base, then 25 / 20 / 15 with copper, iron and gold).
+- Food satiety (fast energy now, slow energy over the day) needs the clock, and is still open. See "Idea: satiety, fast and slow energy".
+- The recipe pass (garden soup and salad safety net first, then the other gaps) waits for satiety so recipes can matter, planned after Thursday's reset (2026-12-03).
+- Naps, and paying sleep debt back with an early night or a nap, are still open. The older 5:30–21:30 day-length note is superseded by the 240-minute clock above.
+- Not started: a minute-based growth or shop clock, time-aware weather, dusk sprites, or a travel-time pass.
 
 ## Bugs
 
@@ -84,9 +114,10 @@ New bugs get logged in this section first (this used to be docs/BUGS.md, folded 
 Severity: **critical** (blocks play or loses saves), **major** (a feature is broken but there's a workaround), **minor** (cosmetic or inconsistent).
 
 ### Open
-- Strawberry runners spread onto a neighbouring tile but show the generic seed sprite. Expected: a unique runner sprite (small leaf/runner start). Seen Day 79 at r3c1 next to r3c2. (Rick, 2026-11-29)
+
 | Found | Bug | Severity | Notes |
 |---|---|---|---|
+| 2026-11-29 | Strawberry runners spread onto a neighbouring tile but show the generic seed sprite | minor | Expected: a unique runner sprite (small leaf/runner start). Seen Day 79 at r3c1 next to r3c2. (Rick, 2026-11-29) |
 | 2026-11-27 | Several sprites show red fringes where they were cut out for transparency | minor | Visual only. Rick will fix the sprites himself later. |
 | 2026-11-27 | Tile selection cursor stays on your old r/c coordinates after changing area (e.g. cabin to farm) | minor | Visual, slight gameplay effect. Expected: follow your current tile or clear on area change. |
 | 2026-11-28 | Forecast strip: the snow day shows its caption inline ("snow (soil stays wet, but crops don't grow)"), unlike the other days | minor | Fixed 2026-12-02: the forecast and weather word is just "snow", like the other days. The soil and growth note stays in the rules and the flavor log. |
@@ -104,6 +135,7 @@ Severity: **critical** (blocks play or loses saves), **major** (a feature is bro
 | 2026-11-29 | Only the three jams sell at the stall; every other cooked dish has a dead sell price | minor | From the minmax audit. Not wrong if cooking is meant for energy, but the numbers mislead. Ties into the cooking revamp idea. Also: hills.py still lists old forage sell prices that inventory.py overrides. |
 
 ### Fixed
+
 | Found | Bug | Fixed in |
 |---|---|---|
 | 2026-11-28 | In the mine, trying to mine with too little energy says "There's nothing to mine here in the mine." | already fixed earlier: says "out of energy" (checked 2026-12-02) |
@@ -132,6 +164,7 @@ Severity: **critical** (blocks play or loses saves), **major** (a feature is bro
 | 2026-11-27 | Cabin labelled "cabin" instead of r1 c3 | 8279f91 |
 
 ### Won't fix
+
 | Found | Report | Reason |
 |---|---|---|
 | 2026-11-29 | Waking at 0 energy: max homesickness (-50) plus passing out (50) | Intended failure state (Rick, 2026-11-29): you're stranded until your partner comes to carry you home. Depends on the sleeping-bag carry fix. A secret achievement for the first rescue would be cute. |
@@ -237,7 +270,7 @@ High means it goes in next; medium means it's wanted soon but waits on something
 - Winter season, as Year 1 continues toward all four seasons being playable.
 - Proposed: overwintering crops (garlic, spinach, kale, winter onion; wild onion planted in autumn sleeps through winter and wakes in spring).
 - Decoration phase for the cabin: a buildable display case at r3c3, rugs, lanterns, and other home decorating. A small dining table is a kitchen upgrade (+5 energy when you eat food at it). The chair is under review (see the floor plan). Cellar stairs go at r1c3 (see Cabin cellar).
-- Next week: an action/time-based day-to-night cycle. Each action takes time depending on the action and the tool tier, for example watering is 30 minutes base, 25 with copper, 20 with iron, 15 with gold.
+- Time mechanics follow-ups (lantern, tool-quality minutes, food satiety, recipes, naps): first version is In (LUM-76). See [Time mechanics (WIP)](#time-mechanics-wip).
 - **First feature next week (Rick, 2026-11-27):** fishing minigame. It waits for next week so it gets built properly instead of squeezed into the end of this week's usage. The centre hills tile becomes a pond. Current design: see Fishing (design, agreed 2026-12-02). Late-game activity for both players — one farms and fishes while the other mines, or both fish and camp at the lake.
 - Mine depth beyond the first floors.
 - Sleeping bag: sleep inside the mine, wake with 50 energy on the same tile without being booted out. It takes a backpack slot (bulky).
@@ -358,6 +391,9 @@ Needs time of day first. Food gives two kinds of energy: fast energy arrives rig
 - Open question (Lumen): how much time a nap costs once the action-time day/night cycle exists, and whether the rug adds a small cozy bonus to it.
 
 ## Idea: day length, sleep debt and naps (Rick, 2026-11-27)
+
+First version of the clock, sleep debt and the pass-out is In (LUM-76). See [Time mechanics (WIP)](#time-mechanics-wip). The 5:30–21:30 day is superseded by the 240-minute clock. Naps are still open.
+
 - Days run from 5:30 to 21:30.
 - Staying up past 21:30 costs energy the next day.
 - Staying up too long makes you sleep in and builds sleep debt: a stacking debuff that lasts until the sleep is paid back.
@@ -366,6 +402,9 @@ Needs time of day first. Food gives two kinds of energy: fast energy arrives rig
 - Open questions (Lumen): how much energy each late hour costs; whether debt is paid back by early nights, naps, or both; and whether the rug or fire gives naps a small bonus.
 
 ## Idea: action-time day-to-night cycle (Rick, 2026-11-27)
+
+First version is In (LUM-76). See [Time mechanics (WIP)](#time-mechanics-wip). Tool-tier minute cuts are still open.
+
 - Next week: the day should move from day to night by the time actions take, not only by ending a turn.
 - Each action takes time depending on the action and the tool tier. Example: watering is 30 minutes base, 25 with a copper watering can, 20 with iron, 15 with gold.
 
