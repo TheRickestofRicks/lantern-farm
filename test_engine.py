@@ -13627,3 +13627,222 @@ class KindWood20261202(unittest.TestCase):
         # Plain wood keeps its lettered classic icon and storybook picture.
         self.assertEqual(man["items"].get("wood"), "items/wood.png")
         self.assertIn("<text", svg_for_item("wood"))
+
+
+class CabinFloors20261202(unittest.TestCase):
+    """Lay a chestnut/oak/maple floor in the cabin with one piece of that wood."""
+
+    KINDS = ("chestnut", "oak", "maple")
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        self.state["current_player"] = P1
+        self.state["players"][P1]["energy"] = 100
+
+    def _give(self, item, n=1):
+        from inventory import add_to_pack, sync_inventory_view
+        add_to_pack(self.state, P1, item, n, self.rules)
+        sync_inventory_view(self.state, self.rules)
+
+    def _count(self, item):
+        from inventory import pack_of, stack_count
+        return stack_count(pack_of(self.state, P1, self.rules), item)
+
+    def _floor_key(self, row=2, col=1):
+        from cabin import get_cabin_tile
+        return sprite_key(get_cabin_tile(self.state, row, col))
+
+    def test_old_saves_keep_the_default_floor(self):
+        from cabin import cabin_floor_kind
+        self.assertNotIn("cabin_floor", self.state)
+        self.assertIsNone(cabin_floor_kind(self.state))
+        self.assertEqual(self._floor_key(), "cabin_interior_floor")
+        self.assertEqual(self._floor_key(2, 3), "cabin_interior_fireplace")
+        self.assertEqual(self.rules["action_energy"]["lay_floor"], 10)
+
+    def test_lay_floor_spends_one_wood_and_ten_energy(self):
+        inside(self.state, P1, "door")
+        self._give("oak_wood", 2)
+        ok, msg = do_action(self.state, self.crops, "lay oak floor", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("oak floor", msg)
+        self.assertEqual(self.state["cabin_floor"], "oak")
+        self.assertEqual(self._count("oak_wood"), 1)
+        self.assertEqual(self.state["players"][P1]["energy"], 90)
+        self.assertEqual(self._floor_key(), "cabin_interior_floor_on_oak")
+
+    def test_word_order_and_all_three_kinds(self):
+        inside(self.state, P1, "door")
+        for kind in self.KINDS:
+            self._give(f"{kind}_wood", 1)
+        for kind, cmd in (("maple", "lay floor maple"), ("chestnut", "lay chestnut floor"), ("oak", "lay oak wood floor")):
+            ok, msg = do_action(self.state, self.crops, cmd, player=P1, rules=self.rules)
+            self.assertTrue(ok, msg)
+            self.assertEqual(self.state["cabin_floor"], kind)
+            self.assertEqual(self._count(f"{kind}_wood"), 0)
+
+    def test_needs_that_exact_wood_and_the_cabin(self):
+        inside(self.state, P1, "door")
+        self._give("wood", 3)
+        self._give("maple_wood", 1)
+        ok, msg = do_action(self.state, self.crops, "lay oak floor", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("oak wood", msg)
+        self.assertNotIn("cabin_floor", self.state)
+        self.assertEqual(self._count("wood"), 3)
+        ok, msg = do_action(self.state, self.crops, "lay pine floor", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("Usage", msg)
+        from hills import set_player_place, AREA_FARM
+        set_player_place(self.state, P1, AREA_FARM, 1, 1)
+        ok, msg = do_action(self.state, self.crops, "lay maple floor", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("inside the cabin", msg)
+        self.assertEqual(self._count("maple_wood"), 1)
+
+    def test_same_floor_twice_is_refused_and_a_new_one_replaces_it(self):
+        inside(self.state, P1, "door")
+        self._give("oak_wood", 2)
+        self._give("maple_wood", 1)
+        self.assertTrue(do_action(self.state, self.crops, "lay oak floor", player=P1, rules=self.rules)[0])
+        ok, msg = do_action(self.state, self.crops, "lay oak floor", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("already", msg)
+        self.assertEqual(self._count("oak_wood"), 1)
+        self.assertTrue(do_action(self.state, self.crops, "lay maple floor", player=P1, rules=self.rules)[0])
+        self.assertEqual(self.state["cabin_floor"], "maple")
+        self.assertEqual(self._count("oak_wood"), 1)
+
+    def test_energy_gate(self):
+        inside(self.state, P1, "door")
+        self._give("oak_wood", 1)
+        self.state["players"][P1]["energy"] = 9
+        self.assertNotIn("lay oak floor", legal_actions(self.state, self.crops, P1, self.rules))
+        ok, msg = do_action(self.state, self.crops, "lay oak floor", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("laying a floor", msg)
+        self.assertEqual(self._count("oak_wood"), 1)
+
+    def test_legal_actions_follow_the_wood_you_carry(self):
+        inside(self.state, P1, "door")
+        self.assertFalse([a for a in legal_actions(self.state, self.crops, P1, self.rules) if a.startswith("lay ")])
+        self._give("oak_wood", 1)
+        self._give("wood", 1)
+        legal = legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertIn("lay oak floor", legal)
+        self.assertNotIn("lay maple floor", legal)
+        line = format_legal_action("lay oak floor", self.state, self.crops, P1, self.rules)
+        self.assertIn("10 energy", line)
+        self.assertIn("1 oak wood", line)
+        do_action(self.state, self.crops, "lay oak floor", player=P1, rules=self.rules)
+        self.assertNotIn("lay oak floor", legal_actions(self.state, self.crops, P1, self.rules))
+        from hills import set_player_place, AREA_FARM
+        self._give("maple_wood", 1)
+        set_player_place(self.state, P1, AREA_FARM, 1, 1)
+        self.assertFalse([a for a in legal_actions(self.state, self.crops, P1, self.rules) if a.startswith("lay ")])
+
+    def test_floor_suffix_combines_with_lit_and_chest_tiers(self):
+        from sprites import parse_sprite_key
+        self.state["cabin_floor"] = "chestnut"
+        self.assertEqual(self._floor_key(2, 3), "cabin_interior_fireplace_on_chestnut")
+        for key, tile, fire, tier in (
+            ("cabin_interior_fireplace_lit_on_maple", "fireplace", True, None),
+            ("cabin_interior_chest_gold_on_oak", "chest", False, "gold"),
+            ("cabin_interior_floor_on_oak", "floor", False, None),
+            ("cabin_interior_bed_on_chestnut", "bed", False, None),
+        ):
+            info = parse_sprite_key(key)
+            self.assertEqual(info["kind"], "cabin_interior", key)
+            self.assertEqual((info["tile"], info["fire"], info.get("tier")), (tile, fire, tier), key)
+            self.assertEqual(info["floor_kind"], key.rsplit("_on_", 1)[1])
+        self.assertNotIn("floor_kind", parse_sprite_key("cabin_interior_bed"))
+
+    def test_classic_floor_art_is_different_per_kind(self):
+        svgs = {k: svg_for_key(f"cabin_interior_floor_on_{k}") for k in self.KINDS}
+        svgs["default"] = svg_for_key("cabin_interior_floor")
+        self.assertEqual(len(set(svgs.values())), 4)
+        for k in self.KINDS:
+            self.assertIn("data:image/png;base64,", svgs[k])
+        self.assertNotIn("data:image", svgs["default"])
+        self.assertIn("<rect", svg_for_key("cabin_interior_bed_on_oak"))
+
+    def test_storybook_floors_and_fallback(self):
+        from packs import layers_for_key, load_manifest
+        man = load_manifest("storybook")
+        base = layers_for_key("cabin_interior_floor", man)[0]["file"]
+        files = {base}
+        for k in self.KINDS:
+            self.assertEqual(man["grounds"][f"cabin_floor_{k}"], f"grounds/cabin_floor_{k}.png")
+            layers = layers_for_key(f"cabin_interior_floor_on_{k}", man)
+            self.assertEqual(layers[0], {"role": "ground", "file": f"grounds/cabin_floor_{k}.png"})
+            files.add(layers[0]["file"])
+            # furniture still stacks on the laid floor
+            bed = layers_for_key(f"cabin_interior_bed_on_{k}", man)
+            self.assertEqual(bed[0]["file"], f"grounds/cabin_floor_{k}.png")
+            self.assertEqual(len(bed), 2)
+        self.assertEqual(len(files), 4)
+        # A pack with no art for that floor falls back to the ordinary cabin floor.
+        import copy as _copy
+        thin = _copy.deepcopy(man)
+        del thin["grounds"]["cabin_floor_oak"]
+        self.assertEqual(layers_for_key("cabin_interior_floor_on_oak", thin)[0]["file"], base)
+
+    def test_descriptions_name_the_laid_floor(self):
+        from cabin import describe_cabin_tile, cabin_summary
+        self.assertIn("wooden floor", describe_cabin_tile(self.state, 2, 1))
+        self.assertNotIn("oak", describe_cabin_tile(self.state, 2, 1))
+        self.state["cabin_floor"] = "oak"
+        self.assertIn("oak wooden floor", describe_cabin_tile(self.state, 2, 1))
+        self.assertIn("oak wood", cabin_summary(self.state))
+
+    def test_floor_survives_a_save_round_trip(self):
+        self.state["cabin_floor"] = "maple"
+        again = json.loads(json.dumps(self.state))
+        from cabin import cabin_floor_kind
+        self.assertEqual(cabin_floor_kind(again), "maple")
+        self.state["cabin_floor"] = "pine"
+        self.assertIsNone(__import__("cabin").cabin_floor_kind(self.state))
+
+    def test_web_js_parses_the_floor_suffix_and_picks_the_ground(self):
+        import shutil
+        import subprocess
+        import web
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is not installed")
+        page = web.render_page(viewer=P1)
+
+        def grab(name):
+            start = page.index("function %s(" % name)
+            depth, i = 0, page.index("{", start)
+            while True:
+                if page[i] == "{":
+                    depth += 1
+                elif page[i] == "}":
+                    depth -= 1
+                    if depth == 0:
+                        return page[start:i + 1]
+                i += 1
+
+        script = "\n".join(grab(n) for n in (
+            "parseMineSpriteKey", "parseTownSpriteKey", "parseHillsSpriteKey", "parseSpriteKey", "groundKeyFor",
+        )) + """
+const keys = %s;
+console.log(JSON.stringify(keys.map(k => { const p = parseSpriteKey(k); return [p.kind, p.tile, p.fire, p.tier, p.floorKind, groundKeyFor(p)]; })));
+""" % json.dumps([
+            "cabin_interior_floor",
+            "cabin_interior_floor_on_oak",
+            "cabin_interior_fireplace_lit_on_maple",
+            "cabin_interior_chest_gold_on_chestnut",
+        ])
+        proc = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=30)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        got = json.loads(proc.stdout.strip().splitlines()[-1])
+        self.assertEqual(got, [
+            ["cabin_interior", "floor", False, "", "", "cabin_floor"],
+            ["cabin_interior", "floor", False, "", "oak", "cabin_floor_oak"],
+            ["cabin_interior", "fireplace", True, "", "maple", "cabin_floor_maple"],
+            ["cabin_interior", "chest", False, "gold", "chestnut", "cabin_floor_chestnut"],
+        ])

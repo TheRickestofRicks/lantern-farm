@@ -146,13 +146,15 @@ def sprite_key(tile: dict, weather: str | None = None, row: int | None = None, c
         return key
     if typ in {"cabin_floor", "cabin_bed", "cabin_chest", "cabin_table", "cabin_fireplace", "cabin_door", "cabin_kitchen"}:
         kind = typ[len("cabin_"):]
+        on = str(tile.get("floor_kind") or "").strip().lower()
+        on = f"_on_{on}" if on in TREE_KINDS else ""
         if typ in {"cabin_fireplace", "cabin_kitchen"} and tile.get("fire"):
-            return f"cabin_interior_{kind}_lit"
+            return f"cabin_interior_{kind}_lit{on}"
         if typ == "cabin_chest":
             tier = str(tile.get("chest_tier") or "").strip().lower()
             if tier in {"copper", "iron", "gold"}:
-                return f"cabin_interior_chest_{tier}"
-        return f"cabin_interior_{kind}"
+                return f"cabin_interior_chest_{tier}{on}"
+        return f"cabin_interior_{kind}{on}"
     if typ in {"grass", "hillside", "mine_entrance"}:
         if typ == "mine_entrance":
             key = "mine_entrance_closed" if tile.get("closed", True) else "mine_entrance"
@@ -1597,6 +1599,13 @@ def _parse_cabin_interior_sprite_key(key: str) -> dict | None:
     if not key.startswith("cabin_interior_"):
         return None
     rest = key[len("cabin_interior_"):]
+    floor_kind = None
+    for name in TREE_KINDS:
+        suffix = "_on_" + name
+        if rest.endswith(suffix):
+            floor_kind = name
+            rest = rest[: -len(suffix)]
+            break
     fire = False
     if rest.endswith("_lit"):
         fire = True
@@ -1613,6 +1622,8 @@ def _parse_cabin_interior_sprite_key(key: str) -> dict | None:
     info = {"kind": "cabin_interior", "tile": rest, "fire": fire}
     if tier:
         info["tier"] = tier
+    if floor_kind:
+        info["floor_kind"] = floor_kind
     return info
 
 
@@ -1806,7 +1817,13 @@ def svg_cabin_interior(info: dict) -> str:
     tile = (info or {}).get("tile") or "floor"
     fire = bool((info or {}).get("fire"))
     tier = (info or {}).get("tier")
-    body = _cabin_floor_ground() + _cabin_interior_overlay(tile, fire, tier)
+    ground = _cabin_floor_ground()
+    floor_kind = (info or {}).get("floor_kind")
+    if floor_kind:
+        uri = _classic_wood_png(f"cabin_floor_{floor_kind}")
+        if uri:
+            ground = f'\n  <image href="{uri}" x="0" y="0" width="160" height="160" preserveAspectRatio="none"/>\n'
+    body = ground + _cabin_interior_overlay(tile, fire, tier)
     return _svg(body)
 
 

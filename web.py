@@ -1730,6 +1730,12 @@ PAGE = r"""<!DOCTYPE html>
       if (hillsParsed) return hillsParsed;
       if (key.indexOf("cabin_interior_") === 0) {
         let rest = key.slice("cabin_interior_".length);
+        let floorKind = "";
+        const onMatch = /_on_(chestnut|oak|maple)$/.exec(rest);
+        if (onMatch) {
+          floorKind = onMatch[1];
+          rest = rest.slice(0, rest.length - onMatch[0].length);
+        }
         let fire = false;
         if (rest.length > 4 && rest.slice(-4) === "_lit") {
           fire = true;
@@ -1742,7 +1748,7 @@ PAGE = r"""<!DOCTYPE html>
           rest = "chest";
         }
         const tiles = {floor: 1, bed: 1, chest: 1, table: 1, fireplace: 1, door: 1, kitchen: 1};
-        if (tiles[rest]) return {kind: "cabin_interior", tile: rest, fire: fire, tier: tier};
+        if (tiles[rest]) return {kind: "cabin_interior", tile: rest, fire: fire, tier: tier, floorKind: floorKind};
       }
       if (key === "cabin" || key.indexOf("cabin_") === 0) {
         let weather = "sun";
@@ -1835,7 +1841,7 @@ PAGE = r"""<!DOCTYPE html>
     }
     function groundKeyFor(parsed) {
       if (!parsed || parsed.kind === "cabin" || parsed.kind === "unknown") return null;
-      if (parsed.kind === "cabin_interior") return "cabin_floor";
+      if (parsed.kind === "cabin_interior") return parsed.floorKind ? ("cabin_floor_" + parsed.floorKind) : "cabin_floor";
       if (parsed.town || parsed.kind === "town") {
         return parsed.snow ? "town_grass_snow" : "town_grass";
       }
@@ -1886,6 +1892,7 @@ PAGE = r"""<!DOCTYPE html>
       const gkey = groundKeyFor(parsed);
       let ground = gkey && pack.grounds[gkey];
       if (!ground && gkey && gkey.slice(-5) === "_snow") ground = pack.grounds[gkey.slice(0, -5)];
+      if (!ground && gkey && gkey.indexOf("cabin_floor_") === 0) ground = pack.grounds.cabin_floor;
       if (!ground) return null;
       layers.push("/static/packs/" + pack.id + "/" + ground);
       if (parsed.kind === "cabin_interior") {

@@ -2,6 +2,7 @@
 
 ## 2026-12-02
 
+- Cabin floors. Inside the cabin, `lay chestnut floor`, `lay oak floor` or `lay maple floor` (10 energy, 1 piece of that wood from your backpack) changes the whole room's floor. The button shows up in Legal Actions only when you carry that wood, and not for the floor you already have. Laying another floor replaces the old one (its wood is not refunded). Old saves keep the original floor until you lay one. Each floor has Classic art (drawn in code) and Storybook art (image-generated), and the cabin description names the floor.
 - Wood has kinds. Chopping a grown chestnut, oak or maple tree gives chestnut wood, oak wood or maple wood (2 per tree, 1 from a stump), and each has its own picture in Classic and Storybook. Plain wood from older saves still works, and every wood cost (fireplace, stove, chest) accepts any mix of woods. Every kind sells for 4G.
 - Chestnut, oak and maple trees now each look like themselves: their own sapling, young tree, grown tree and stump, with snowy twins in winter, in both the Classic and Storybook art. A pack that does not have a kind's art still draws the generic tree. Mushroom logs look the same as before.
 - Homesickness: the first night away from the cabin is free, so a sleeping bag wakes you at a clean 100. The penalty starts on the second night in a row (−5), then −10, and so on up to −50. A night in the cabin resets the count. The end-turn preview says "First night away is free". Saves already carrying homesickness keep it.

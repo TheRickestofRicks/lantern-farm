@@ -21,6 +21,9 @@
     "mine_floor": "grounds/mine_floor.png",
     "mine_safe": "grounds/mine_safe.png",
     "cabin_floor": "grounds/cabin_floor.png",
+    "cabin_floor_chestnut": "grounds/cabin_floor_chestnut.png",
+    "cabin_floor_oak": "grounds/cabin_floor_oak.png",
+    "cabin_floor_maple": "grounds/cabin_floor_maple.png",
     "town_grass": "grounds/town_grass.png",
     "town_grass_snow": "grounds/town_grass_snow.png"
   },

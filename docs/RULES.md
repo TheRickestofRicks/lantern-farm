@@ -246,7 +246,7 @@ Walk north from the cabin to a second 3×3: the hills. You arrive at the bottom-
 
 Trees grow on their own: sapling (3 days) to young (4 days) to grown. They rest in winter: saplings, young trees and stumps put on no growth from the first winter dawn until spring, and a grown tree stays grown. `chop` a grown tree for 2 wood of its own kind: chestnut wood, oak wood or maple wood. The stump sits for 4 days; one in three stumps becomes a mushroom log, and the rest send up a new sapling. Unearth a stump (20 energy, shovel) for 1 wood of the stump's kind, leaving plain grass that will not resprout. A mushroom log gives no wood when unearthed.
 
-**Kinds of wood.** Wood is chestnut wood, oak wood or maple wood, from the tree you chopped. Plain `wood` from older saves stays valid. Every plain-wood cost (the fireplace, the stove, building the chest) takes any wood, mixed freely: plain wood is used first, then chestnut, oak and maple. Each kind of wood has its own icon in both art styles. Wood that must be a specific kind (floors, furniture) comes later.
+**Kinds of wood.** Wood is chestnut wood, oak wood or maple wood, from the tree you chopped. Plain `wood` from older saves stays valid. Every plain-wood cost (the fireplace, the stove, building the chest) takes any wood, mixed freely: plain wood is used first, then chestnut, oak and maple. Each kind of wood has its own icon in both art styles. Floors need a specific kind (see Cabin floors); furniture that needs one comes later.
 
 Every tree is a chestnut, an oak, or a maple. A chopped tree's stump keeps its kind, and a stump that resprouts grows a sapling of the same kind. Trees from before kinds existed were given one (a fixed mix per farm).
 
@@ -359,6 +359,8 @@ row 2 floor          Creation Table     fireplace
 row 3 door           kitchen            floor
 ```
 
+**Cabin floors.** The room starts with the original honey-coloured planks. Inside the cabin, `lay chestnut floor`, `lay oak floor` or `lay maple floor` (also `lay floor oak`) costs 1 piece of that wood from your backpack (the plain `wood` and the other kinds do not count) and 10 energy (`action_energy.lay_floor`). The floor is a cabin setting (`cabin_floor` in the save: chestnut, oak or maple; absent means the original), the same for both players, and only changes the look. You cannot lay the floor you already have; laying a different one replaces it, and the wood is not refunded. The action appears in Legal Actions anywhere in the cabin, only for woods you carry.
+
 The farm around it:
 
 ```
@@ -392,5 +394,5 @@ These are not in the game yet. Details live in [ROADMAP.md](ROADMAP.md).
 
 - Chest and tool upgrades may all cost 8 ore per tier, so one full backpack stack pays for one upgrade. Today chests cost 8 copper, then 10 iron, then 12 gold, and tools cost 5 ore.
 - A runestone drop-rate raise (to 1–2 or 1–3, after a depth tally) is planned, because the magic system will spend runes on every spellcast.
-- Selectable cabin flooring, earned or bought from rotating honour-store stock, is planned as part of decorating the cabin.
+- More cabin flooring (tile, stone, bought from rotating honour-store stock) is planned as part of decorating the cabin. Chestnut, oak and maple floors are already in.
 - See the Bugs section of [ROADMAP.md](ROADMAP.md#bugs) for open bugs that change how a rule feels, including carry blocked by a sleeping bag.

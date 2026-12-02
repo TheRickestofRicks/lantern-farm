@@ -161,6 +161,7 @@ def energy_action_label(cost_verb: str, verb: str | None = None) -> str:
         "craft": "crafting",
         "fuel_fireplace": "fueling the fireplace",
         "fuel_stove": "fueling the stove",
+        "lay_floor": "laying a floor",
         "strike": "striking",
         "hit": "striking",
         "attack": "striking",
@@ -6392,6 +6393,13 @@ def legal_actions(
     if actor and (not chest_is_built(state)) and player_at_build_tile(state, actor, rules):
         if energy >= energy_cost("build_chest", rules):
             actions.append("build chest")
+    if actor and is_cabin_interior(area) and energy >= energy_cost("lay_floor", rules):
+        from cabin import FLOOR_KINDS, cabin_floor_kind
+        from inventory import pack_of, stack_count
+        _pack = pack_of(state, actor, rules)
+        for _fk in FLOOR_KINDS:
+            if _fk != cabin_floor_kind(state) and stack_count(_pack, f"{_fk}_wood") >= 1:
+                actions.append(f"lay {_fk} floor")
     if actor and chest_is_built(state) and player_at_cabin_tile(state, actor, "chest"):
         if next_tier(state, rules) and energy >= energy_cost("upgrade_chest", rules):
             actions.append("upgrade chest")
@@ -6998,6 +7006,10 @@ def action_descriptor(
             bits.append(inv_item_name(item, n, crops, rules))
         used = ", ".join(bits) if bits else "ingredients"
         return f"{_energy_word(cost)}, uses {used}"
+    if verb == "lay":
+        from cabin import parse_floor_kind
+        kind = parse_floor_kind(list(args)) or "matching"
+        return f"{_energy_word(energy_cost('lay_floor', rules))}, uses 1 {kind} wood"
     if verb == "fuel" or verb == "load":
         target = " ".join(args).lower()
         if verb == "load" or "stove" in target or target in {"wood", "kitchen"}:
@@ -7375,6 +7387,8 @@ def do_action(
         cost_verb = "build_table" if what == "table" else "build_chest"
     elif verb == "upgrade":
         cost_verb = "upgrade_chest"
+    elif verb == "lay":
+        cost_verb = "lay_floor"
     if cost_verb in {"enter_cabin", "leave_cabin"}:
         cost = 0
     elif cost_verb in {"till", "water", "chop", "mine"}:
@@ -7532,6 +7546,9 @@ def do_action(
             ok, msg = build_chest(state, actor, rules, crops)
         else:
             return False, "Usage: build chest   or: build table"
+    elif verb == "lay":
+        from cabin import lay_floor, parse_floor_kind
+        ok, msg = lay_floor(state, actor, parse_floor_kind(args), rules)
     elif verb == "upgrade":
         if not args or args[0].lower() != "chest":
             return False, "Usage: upgrade chest"
@@ -7570,7 +7587,7 @@ def do_action(
             False,
             "Unknown action. Try look, move, go cabin, go town, go north, enter cabin, leave cabin, enter mine, climb, mine, rest, "
             "strike, forge, till, plant, water, harvest, pluck, unearth, fertilize, chop, forage, "
-            "eat, buy, sell, sell now, take, drop, craft, recipes, build chest, build table, upgrade chest, enchant, equip, fuel fireplace, fuel stove, or end turn.",
+            "eat, buy, sell, sell now, take, drop, craft, recipes, build chest, build table, upgrade chest, lay oak floor (or chestnut / maple), enchant, equip, fuel fireplace, fuel stove, or end turn.",
         )
 
     if ok and cost:

@@ -93,6 +93,8 @@ def ground_key_for(parsed: dict) -> str | None:
         return None
     typ = parsed.get("type") or kind
     if parsed.get("kind") == "cabin_interior":
+        if parsed.get("floor_kind"):
+            return f"cabin_floor_{parsed['floor_kind']}"
         return "cabin_floor"
     if parsed.get("mine") or typ in {"mine_floor", "mine_safe"}:
         return typ
@@ -195,6 +197,9 @@ def layers_for_key(key: str, manifest: dict | None) -> list[dict] | None:
     if not gkey:
         return None
     gfile = _pack_file(manifest, grounds.get(gkey) or "")
+    if not gfile and gkey.startswith("cabin_floor_"):
+        # A pack without that floor art still shows its ordinary cabin floor.
+        gfile = _pack_file(manifest, grounds.get("cabin_floor") or "")
     if not gfile and gkey.endswith("_snow"):
         # Missing snowy ground still uses the pack's ordinary soil so crops can layer.
         gfile = _pack_file(manifest, grounds.get(gkey[: -len("_snow")]) or "")

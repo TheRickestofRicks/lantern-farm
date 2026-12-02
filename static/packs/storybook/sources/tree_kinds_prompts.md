@@ -4,3 +4,11 @@ Snow: "A winter version of the [kind stage] in the reference: same size/trunk/sh
 Key: key.py (alpha from B-G channel vs bg, unpremultiply, pink despill), resize 512 LANCZOS.
 
 Maple stump (summer) was regenerated 2026-12-02 so it matches the snow one: reference = tree_maple_stump_snow.png, prompt "The exact same maple stump as the reference image ... but with all the snow removed" (same flat magenta/rose background, then keyed like the rest).
+
+## Wood logs and cabin floors (2026-12-02)
+
+All made with GenerateImage at 1024x1024, then keyed (logs) or just resized to 512 (floors). The style reference for the logs was the existing `items/wood.png`; the floor reference was `grounds/cabin_floor.png`.
+
+- Logs: "A small bundle of {chestnut|oak|maple} firewood logs tied with rope, matching the reference icon's parchment ink-and-watercolour style, wood colour {warm reddish chestnut | heavy dark oak with tight grain | pale smooth maple}, subject only, centred, flat magenta/rose background."
+- Floors: "A flat top-down tile of {chestnut|oak|maple} wooden floor planks, parchment ink-and-watercolour style matching the reference cabin floor, same plank width and framing, edge to edge, no furniture, no vignette."
+- The oak floor took three tries: the first had dark vignetted ragged edges, the second looked too close to the default honey floor. The third is a dark walnut brown. It is flatter than the other two (less painterly edge detail).

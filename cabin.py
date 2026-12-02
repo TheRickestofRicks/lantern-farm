@@ -35,6 +35,50 @@ TILE_KIND = {
     CABIN_KITCHEN: "kitchen",
 }
 
+# Laid floors (one piece of that wood each). Absent state["cabin_floor"] = the original floor.
+FLOOR_KINDS = ("chestnut", "oak", "maple")
+
+
+def cabin_floor_kind(state: dict | None) -> str | None:
+    """The laid floor kind (chestnut/oak/maple), or None for the default floor."""
+    kind = str((state or {}).get("cabin_floor") or "").strip().lower()
+    return kind if kind in FLOOR_KINDS else None
+
+
+def parse_floor_kind(args: list[str]) -> str | None:
+    """'oak floor', 'floor oak', 'oak wood floor' -> 'oak' (None if unclear)."""
+    words = [w.lower() for w in args if w.lower() not in {"the", "a", "wood", "wooden", "with", "of"}]
+    if "floor" in words:
+        words.remove("floor")
+    if len(words) == 1 and words[0] in FLOOR_KINDS:
+        return words[0]
+    return None
+
+
+def lay_floor(state: dict, player: str, kind: str | None, rules: dict | None = None) -> tuple[bool, str]:
+    """Lay a chestnut/oak/maple floor in the cabin for 1 wood of that kind from the backpack."""
+    from engine import display_name, log_append, load_rules
+    from inventory import take_available, sync_inventory_view, item_name, pack_of, stack_count
+
+    rules = rules or load_rules()
+    if not is_cabin_interior(__import__("hills").player_area(state, player)):
+        return False, "Lay a floor from inside the cabin."
+    if kind not in FLOOR_KINDS:
+        return False, "Usage: lay chestnut floor   or: lay oak floor   or: lay maple floor"
+    if cabin_floor_kind(state) == kind:
+        return False, f"The cabin already has a {kind} floor."
+    wood = f"{kind}_wood"
+    if stack_count(pack_of(state, player, rules), wood) < 1:
+        return False, f"Need {item_name(wood, 1)} in the backpack to lay a {kind} floor. Take it from the chest first."
+    if take_available(state, wood, 1, player, pack_only=True, rules=rules) < 1:
+        return False, f"Need {item_name(wood, 1)} in the backpack to lay a {kind} floor."
+    sync_inventory_view(state, rules)
+    state["cabin_floor"] = kind
+    msg = f"{display_name(player)} lays a {kind} floor in the cabin with {item_name(wood, 1)}."
+    log_append(state, msg, player)
+    return True, msg
+
+
 KIND_LABEL = {
     "bed": "double bed",
     "chest": "chest",
@@ -84,6 +128,9 @@ def get_cabin_tile(state: dict, row: int, col: int) -> dict:
 
     kind = cabin_tile_kind(row, col, state)
     tile = {"type": f"cabin_{kind}" if kind != "floor" else "cabin_floor"}
+    floor_kind = cabin_floor_kind(state)
+    if floor_kind:
+        tile["floor_kind"] = floor_kind
     if kind == "fireplace":
         tile["fire"] = bool(fireplace_is_fueled(state))
     elif kind == "kitchen":
@@ -177,10 +224,12 @@ def describe_cabin_tile(state: dict, row: int, col: int) -> str:
     else:
         from creation import table_tile, table_is_built
         tr, tc = table_tile()
+        floor_kind = cabin_floor_kind(state)
+        floor_word = f"{floor_kind} wooden floor" if floor_kind else "wooden floor"
         if (int(row), int(col)) == (tr, tc) and not table_is_built(state):
-            body = f"{place} — wooden floor, a clear space for a Creation Table (free to build)."
+            body = f"{place} — {floor_word}, a clear space for a Creation Table (free to build)."
         else:
-            body = f"{place} — wooden floor."
+            body = f"{place} — {floor_word}."
     return body + ground_look_phrase(state, AREA_CABIN, row, col)
 
 
@@ -206,6 +255,8 @@ def cabin_summary(state: dict) -> str:
     from hills import player_area, AREA_CABIN
 
     bits = ["Inside the cabin: a 3x3 room. The door is bottom-left."]
+    if cabin_floor_kind(state):
+        bits.append(f"The floor is {cabin_floor_kind(state)} wood.")
     if fireplace_is_fueled(state):
         bits.append("The fireplace is fueled for tonight.")
     who = []

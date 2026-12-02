@@ -176,19 +176,19 @@ MATERIALS = {
         "name": "chestnut wood",
         "name_plural": "chestnut wood",
         "sell_price": 4,
-        "description": "A bundle of chestnut wood, light and warm-toned. Burns, builds, and will make a golden floor.",
+        "description": "A bundle of chestnut wood, light and warm-toned. Burns, builds, and can be laid as a warm reddish-gold floor.",
     },
     "oak_wood": {
         "name": "oak wood",
         "name_plural": "oak wood",
         "sell_price": 4,
-        "description": "A bundle of heavy oak wood with a tight grain. Burns, builds, and will make a deep brown floor.",
+        "description": "A bundle of heavy oak wood with a tight grain. Burns, builds, and can be laid as a dark walnut-brown floor.",
     },
     "maple_wood": {
         "name": "maple wood",
         "name_plural": "maple wood",
         "sell_price": 4,
-        "description": "A bundle of pale, smooth maple wood. Burns, builds, and will make a bright blond floor.",
+        "description": "A bundle of pale, smooth maple wood. Burns, builds, and can be laid as a pale blond floor.",
     },
     "stone": {
         "name": "stone",

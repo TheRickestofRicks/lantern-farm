@@ -33,6 +33,7 @@
     "build_chest": 25,
     "upgrade_chest": 5,
     "build_table": 0,
+    "lay_floor": 10,
     "craft_runestone": 5,
     "enchant": 0
   },
