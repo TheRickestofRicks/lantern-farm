@@ -186,7 +186,7 @@ Keyboard (the page ignores keys while you are typing in an input):
 - `S` opens the shop window; `J` opens this year's journal (season tabs starting at spring)
 - `Esc` closes the shop or journal (or deselects / cancels a picker or confirm)
 
-You can leave a short note (up to 280 characters) when you end your turn.
+You can leave a short note when you end your turn (up to 400 characters by default; change it under Settings, from 100 to 1000, for the whole farm). A longer note is shortened at a word with an ellipsis (…), never mid-word.
 On the web page, type it next to End Turn. In the CLI:
 
 ```bash

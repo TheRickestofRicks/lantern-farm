@@ -24,7 +24,9 @@ COLS = 3
 CABIN_ROW = 1  # 1-indexed, top-right
 CABIN_COL = 3
 MAX_LOG = 50
-NOTE_MAX = 280
+NOTE_MAX = 400  # default length for end-turn notes (a farm setting: state["settings"]["note_max"])
+NOTE_MIN = 100
+NOTE_HARD_MAX = 1000
 RECENT_NOTE_COUNT = 15
 JOURNAL_ARCHIVE_PATH = ROOT / "local" / "journal-archive.json"
 _LEAVES_A_NOTE = re.compile(r"^(.*) leaves a note:\s*(.*)$", re.DOTALL)
@@ -915,16 +917,58 @@ def who(player: str | None, you_verb: str, they_verb: str) -> str:
     return f"{display_name(player)} {they_verb}"
 
 
-def sanitize_note(note: str | None, limit: int = NOTE_MAX) -> str:
-    """Collapse whitespace, strip controls, cap at 280 characters. Empty means no note."""
+def note_limit(state: dict | None = None) -> int:
+    """The farm's note length limit: state["settings"]["note_max"], clamped, else the default."""
+    raw = None
+    if isinstance(state, dict):
+        settings = state.get("settings")
+        if isinstance(settings, dict):
+            raw = settings.get("note_max")
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return NOTE_MAX
+    return max(NOTE_MIN, min(NOTE_HARD_MAX, value))
+
+
+def set_note_limit(state: dict, raw) -> int:
+    """Store the farm's note limit (clamped to NOTE_MIN..NOTE_HARD_MAX). Returns the stored value."""
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return note_limit(state)
+    value = max(NOTE_MIN, min(NOTE_HARD_MAX, value))
+    settings = state.get("settings")
+    if not isinstance(settings, dict):
+        settings = {}
+        state["settings"] = settings
+    settings["note_max"] = value
+    return value
+
+
+def sanitize_note(note: str | None, limit: int | None = None) -> str:
+    """Collapse whitespace, strip controls, and cap the length. Empty means no note.
+
+    With no `limit` only the hard ceiling (NOTE_HARD_MAX) applies, so a note that was already
+    stored is never cut again when it is shown. A cut never ends mid-word: it backs up to the
+    last space and adds an ellipsis, and the result is never longer than `limit`.
+    """
     if not note:
         return ""
+    limit = NOTE_HARD_MAX if limit is None else max(2, int(limit))
     text = str(note).replace("\r\n", "\n").replace("\r", "\n")
     text = " ".join(text.split())
     text = "".join(ch for ch in text if ch >= " ")
     text = text.strip()
     if len(text) > limit:
-        text = text[:limit].rstrip()
+        room = limit - 1  # leave a character for the ellipsis
+        cut = text[:room]
+        if text[room] != " ":
+            space = cut.rfind(" ")
+            # Back up to a word boundary unless that would throw away most of the note.
+            if space >= room // 2:
+                cut = cut[:space]
+        text = cut.rstrip(" ,;:-") + "…"
     return text
 
 
@@ -2776,7 +2820,7 @@ def other_player(player: str, rules: dict | None = None) -> str:
 
 def _apply_end_note(state: dict, player: str, note: str | None) -> str:
     """Store or clear the last note. Returns the sanitized note, if any."""
-    text = sanitize_note(note)
+    text = sanitize_note(note, note_limit(state))
     incoming = state.get("last_note") or None
     # A note from the other player lasts until this player ends their turn.
     if incoming and incoming.get("from") and incoming.get("from") != player and not text:

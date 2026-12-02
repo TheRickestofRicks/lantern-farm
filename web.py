@@ -1334,7 +1334,7 @@ PAGE = r"""<!DOCTYPE html>
         <button class="btn primary sleep" id="end-turn" type="button">End turn</button>
         <button class="btn" id="pass-turn" type="button">Pass turn</button>
         <button class="btn" id="walk-home" type="button" hidden>Walk them home</button>
-        <input id="end-note" type="text" maxlength="280" placeholder="__NOTE_PLACEHOLDER__" autocomplete="off" spellcheck="true">
+        <input id="end-note" type="text" maxlength="400" placeholder="__NOTE_PLACEHOLDER__" autocomplete="off" spellcheck="true">
       </div>
       <div class="sleep-outlook" id="sleep-outlook"></div>
       <div class="confirm-end" id="end-confirm" hidden>End your turn? Press <kbd>Shift</kbd>+<kbd>E</kbd> then <kbd>Enter</kbd>, or press <kbd>Enter</kbd> in the note box. <kbd>Esc</kbd> cancels. A note in the box will be sent too.</div>
@@ -1493,6 +1493,11 @@ PAGE = r"""<!DOCTYPE html>
           <input type="text" id="settings-away-note" maxlength="280" placeholder="Why you're away, or when you'll be back" autocomplete="off">
         </div>
         <p class="settings-help">This note stays saved, is added to the Autopass log line, and is shown to the other player.</p>
+        <div class="settings-row">
+          <label for="settings-note-max">Note length (characters)</label>
+          <input type="number" id="settings-note-max" min="100" max="1000" step="10" value="400">
+        </div>
+        <p class="settings-help">How long an end-turn note can be, for both of you on this farm (100 to 1000, default 400). A longer note is shortened at a word with an ellipsis (…).</p>
         <fieldset id="settings-autopass-options">
           <legend>Autopass</legend>
           <div class="settings-row">
@@ -2573,8 +2578,14 @@ PAGE = r"""<!DOCTYPE html>
           '<span class="fw">' + word + '</span></div>';
       }).join("");
     }
+    function applyNoteMax(data) {
+      const box = $("end-note");
+      const max = data && data.note_max;
+      if (box && max) box.setAttribute("maxlength", String(max));
+    }
     function render(data) {
       lastData = data;
+      applyNoteMax(data);
       if (data && data.viewer) PLAYER = data.viewer;
       if (!settingsOpen) fillSettingsForm(data);
       else {
@@ -3155,6 +3166,8 @@ PAGE = r"""<!DOCTYPE html>
       if (timeBox) timeBox.value = String(timeout);
       const noteBox = $("settings-away-note");
       if (noteBox) noteBox.value = data.away_note || "";
+      const noteMaxBox = $("settings-note-max");
+      if (noteMaxBox) noteMaxBox.value = String(data.note_max || 400);
       syncAutopassOptionsEnabled();
       fillAutopassStatus(data);
     }
@@ -3163,7 +3176,9 @@ PAGE = r"""<!DOCTYPE html>
       const maxBox = $("settings-autopass-max");
       const timeBox = $("settings-autopass-timeout");
       const noteBox = $("settings-away-note");
+      const noteMaxBox = $("settings-note-max");
       return {
+        note_max: noteMaxBox ? noteMaxBox.value : 400,
         autopass: {
           enabled: !!(box && box.checked),
           max_turns: maxBox ? maxBox.value : 3,
@@ -4682,7 +4697,6 @@ PAGE = r"""<!DOCTYPE html>
       const box = $("end-note");
       let note = box ? box.value : "";
       note = String(note || "").replace(/\s+/g, " ").trim();
-      if (note.length > 280) note = note.slice(0, 280).trim();
       return note;
     }
 
@@ -5769,6 +5783,8 @@ PAGE = r"""<!DOCTYPE html>
     if (autopassTimeout) autopassTimeout.addEventListener("change", function () { saveSettings(); });
     const awayNote = $("settings-away-note");
     if (awayNote) awayNote.addEventListener("change", function () { saveSettings(); });
+    const noteMaxBox = $("settings-note-max");
+    if (noteMaxBox) noteMaxBox.addEventListener("change", function () { saveSettings(); });
     const newSaveBtn = $("saves-new");
     if (newSaveBtn) newSaveBtn.addEventListener("click", function () { startNewFarm(); });
     const newSaveName = $("saves-new-name");
@@ -6240,6 +6256,7 @@ def api_payload(
     player: str | None = None,
 ) -> dict:
     from autopass import public_autopass, format_away_summary, autopass_of, away_note_of
+    from engine import note_limit
 
     rules = load_rules()
     migrate_state(state, rules)
@@ -6373,6 +6390,7 @@ def api_payload(
             else ""
         ),
         "away_note": away_note_of(state, viewer) if viewer else "",
+        "note_max": note_limit(state),
         "partner_away_notes": _partner_away_notes(state, viewer, rules),
     }
 
@@ -6596,6 +6614,9 @@ class FarmHandler(BaseHTTPRequestHandler):
                     kwargs["timeout_minutes"] = raw_ap.get("timeout_minutes")
                 if kwargs:
                     set_autopass_settings(state, player, **kwargs)
+                if "note_max" in data:
+                    from engine import set_note_limit
+                    set_note_limit(state, data.get("note_max"))
                 if "away_note" in data:
                     from autopass import set_away_note
                     set_away_note(state, player, data.get("away_note"))

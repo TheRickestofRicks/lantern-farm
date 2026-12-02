@@ -764,10 +764,62 @@ class TurnsAndEnergy(unittest.TestCase):
         self.assertEqual(parse_end_turn_command("end turnip"), (False, ""))
         self.assertEqual(parse_end_turn_command("till 1 1"), (False, ""))
 
-    def test_note_is_capped_at_280(self):
-        self.assertEqual(NOTE_MAX, 280)
-        self.assertEqual(len(sanitize_note("a" * 400)), 280)
+    def test_note_default_is_400_and_a_cut_is_marked(self):
+        self.assertEqual(NOTE_MAX, 400)
+        self.assertEqual(sanitize_note("a" * 400), "a" * 400)  # no limit given: only the hard ceiling
+        cut = sanitize_note("a" * 600, NOTE_MAX)
+        self.assertEqual(len(cut), 400)
+        self.assertTrue(cut.endswith("…"))
         self.assertEqual(sanitize_note("  hello   \n world  "), "hello world")
+
+    def test_a_cut_never_ends_mid_word(self):
+        text = "one two three four five six seven eight nine ten"
+        cut = sanitize_note(text, 20)
+        self.assertLessEqual(len(cut), 20)
+        self.assertTrue(cut.endswith("…"))
+        body = cut[:-1]
+        self.assertIn(body, ("one two three four", "one two three four "[:-1]))
+        self.assertTrue(text.startswith(body))
+        self.assertEqual(text[len(body)], " ")
+        # A note that fits is left alone, even with trailing words.
+        self.assertEqual(sanitize_note(text, 200), text)
+        # An exact fit is not marked.
+        self.assertEqual(sanitize_note("abcde", 5), "abcde")
+        # One long word with no spaces is hard-cut but still marked.
+        self.assertEqual(sanitize_note("x" * 50, 10), "x" * 9 + "…")
+
+    def test_note_limit_is_a_farm_setting_with_bounds(self):
+        from engine import note_limit, set_note_limit, NOTE_MIN, NOTE_HARD_MAX
+        crops = load_crops()
+        state = fresh_state(crops, weather_seed=1, rules=load_rules())
+        self.assertEqual(note_limit(state), 400)
+        self.assertEqual(set_note_limit(state, 650), 650)
+        self.assertEqual(note_limit(state), 650)
+        self.assertEqual(set_note_limit(state, 5), NOTE_MIN)
+        self.assertEqual(set_note_limit(state, 99999), NOTE_HARD_MAX)
+        self.assertEqual(set_note_limit(state, "junk"), NOTE_HARD_MAX)  # unchanged on junk
+        state["settings"] = {"note_max": "oops"}
+        self.assertEqual(note_limit(state), 400)
+
+    def test_end_turn_note_honours_the_farm_limit_through_the_cli_path(self):
+        from engine import set_note_limit
+        set_note_limit(self.state, 150)
+        long_note = "water the kabocha and do not forget the strawberries " * 6
+        ok, msg = do_action(self.state, self.crops, "end turn " + long_note, player=P1)
+        self.assertTrue(ok, msg)
+        stored = self.state["last_note"]["text"]
+        self.assertLessEqual(len(stored), 150)
+        self.assertTrue(stored.endswith("…"))
+        self.assertIn("water the kabocha", stored)
+
+    def test_a_400_character_note_survives_end_turn_and_display(self):
+        from describe import format_player_note
+        note = ("w" * 9 + " ") * 39  # 390 characters
+        ok, msg = do_action(self.state, self.crops, "end turn " + note, player=P1)
+        self.assertTrue(ok, msg)
+        stored = self.state["last_note"]["text"]
+        self.assertEqual(stored, note.strip())
+        self.assertIn(stored, format_player_note(self.state["last_note"]))
 
     def test_end_turn_logs_and_stores_a_note(self):
         ok, msg = do_action(self.state, self.crops, "end turn see you in the morning", player=P1)
@@ -11731,6 +11783,20 @@ class Round2SnowPickaxeHomesickAndCombat(unittest.TestCase):
         self.assertIn("formatAutopassCountdown", html)
         self.assertIn("autopass-countdown", html)
         self.assertIn("Autopass in ", html)
+
+    def test_settings_page_has_the_note_length_setting_and_payload_reports_it(self):
+        import web
+        from engine import set_note_limit
+        html = web.render_page(viewer=P1)
+        self.assertIn('id="settings-note-max"', html)
+        self.assertIn("Note length (characters)", html)
+        self.assertIn("note_max: noteMaxBox", html)
+        self.assertNotIn("slice(0, 280)", html)
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        self.assertEqual(payload.get("note_max"), 400)
+        set_note_limit(self.state, 700)
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        self.assertEqual(payload.get("note_max"), 700)
 
 
 class AutopassTurns(unittest.TestCase):

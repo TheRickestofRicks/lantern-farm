@@ -324,7 +324,7 @@ TOOL_SPECS = [
         "name": "farm_end_turn",
         "description": (
             "End the named player's turn, optionally leaving a short note "
-            "(up to 280 characters) for the other player."
+            "(up to the farm's note limit, 400 characters by default; a longer note is shortened with an ellipsis) for the other player."
         ),
         "inputSchema": {
             "type": "object",

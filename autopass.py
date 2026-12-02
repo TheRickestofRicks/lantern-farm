@@ -57,10 +57,9 @@ def normalize_away_note(raw) -> str:
     """Plain free text: trimmed, length-capped, never an unexpected structure."""
     if raw is None:
         return ""
-    text = " ".join(str(raw).split())
-    if len(text) > MAX_AWAY_NOTE:
-        text = text[:MAX_AWAY_NOTE].rstrip()
-    return text
+    from engine import sanitize_note
+
+    return sanitize_note(raw, MAX_AWAY_NOTE)
 
 
 def away_note_of(state: dict, player: str | None) -> str:
