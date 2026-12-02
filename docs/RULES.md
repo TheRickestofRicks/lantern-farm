@@ -40,7 +40,7 @@ Base energy to wake in the cabin is 100. Comfort bonuses can raise that (see Sle
 | Rest at a mine lantern | 0 (restores 25; see The mine) |
 | Enchant (Improved Yield) | 50 |
 | Enchant (Superior Yield or Nimble) | 100 |
-| Enchant (Travel) | 150 |
+| Enchant (Travel) | 100 |
 | Harvest, buy, sell (overnight stall), take, drop, eat, drink, end turn | 0 |
 | Sell now at the stall | 50 |
 
@@ -348,7 +348,7 @@ Enchanting happens only on an aurora night, at the table:
 | Improved Yield | Pickaxe | Mining level 5 | 5 runestones, 50 energy | 25% chance of +1 ore; +5 quartz chance |
 | Superior Yield | Pickaxe | Mining level 10 | 10 runestones, 100 energy | 50% chance of +1 ore; +10 quartz chance. Replaces Improved Yield. |
 | Nimble | Boots you are wearing | Overall level 10 (out of 50) | 10 runestones, 100 energy | Paid steps cost 1 less. Cabin walking stays free. |
-| Travel | Boots you are wearing | Overall level 20 (out of 50) | 15 runestones, 150 energy | Keeps Nimble's energy discount; walking takes 0 minutes (energy is still spent). Replaces Nimble. Shown as Travel Boots. |
+| Travel | Boots you are wearing | Overall level 20 (out of 50) | 15 runestones, 100 energy | Keeps Nimble's energy discount; walking takes 0 minutes (energy is still spent). Replaces Nimble. Shown as Travel Boots. |
 
 Carving rings (also at the table, see Rings and the moon below) needs Pure Runestone Ore.
 

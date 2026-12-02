@@ -16685,7 +16685,7 @@ class TravelEnchantAndCostLabels20261202(unittest.TestCase):
             "enchant boots travel", self.state, self.crops, P1, self.rules
         )
         self.assertIn("15 runestone", travel.lower())
-        self.assertIn("150 energy", travel)
+        self.assertIn("100 energy", travel)
         self.assertRegex(travel, r"\d+ min")
 
         carve = format_legal_action(
@@ -16732,22 +16732,25 @@ class TravelEnchantAndCostLabels20261202(unittest.TestCase):
         self.assertIn("enchant boots travel", legal)
         self.assertIn("enchant boots nimble", legal)
 
-        # Too early: overall 20 is required, already granted. Try energy first.
-        self.state["players"][P1]["energy"] = 100
+        # Too little energy: Travel is a flat 100.
+        self.state["players"][P1]["energy"] = 80
         ok, msg = do_action(self.state, self.crops, "enchant boots travel", player=P1, rules=self.rules)
         self.assertFalse(ok)
-        self.assertIn("150", msg)
+        self.assertIn("100", msg)
 
+        # 100 energy at 2 minutes each is 200 minutes, which fits the 24-hour
+        # awake window if you start early (sunrise 60 + 200 is still before 300).
+        self.state["players"][P1]["woke_at"] = 60
+        self.state["players"][P1]["minute"] = 60
         self.state["players"][P1]["energy"] = 200
         ok, msg = do_action(self.state, self.crops, "enchant boots travel", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
-        # 150 energy at 2 minutes each is 300 minutes, past the 24-hour awake
-        # window, so the work can also pass the carver out. The enchant still lands.
         self.assertEqual(gear_of(self.state, P1, SLOT_BOOTS).get("enchant"), "travel")
         self.assertEqual(boots_enchant_worn_name(self.state, P1, self.rules), "Travel Boots")
         self.assertIn("Travel Boots", msg)
-        self.state["current_player"] = P1
-        self.state["players"][P1]["ended_turn"] = False
+        self.assertEqual(self.state["current_player"], P1)
+        self.assertEqual(int(self.state["players"][P1]["energy"]), 100)
+        self.assertEqual(int(self.state["players"][P1]["minute"]), 260)
         self.state["players"][P1]["energy"] = 200
         self.assertEqual(boots_move_minutes_factor(self.state, P1, self.rules), 0.0)
         self.assertEqual(step_energy_for(self.state, P1, AREA_FARM, self.rules), 4)

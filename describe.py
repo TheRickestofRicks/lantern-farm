@@ -698,7 +698,7 @@ def describe_state(
         "they are already struggling, or after several days out of season. A frost-bitten whole-plant crop (lettuce, spinach, and other single-harvest kinds) can still be harvested once, and the plot is left clear, the same as a normal harvest of that crop. A frost-bitten regrowing or perennial plant can be harvested once, then the spent plant must be cleared. "
         f"The cabin is always top-right (row {CABIN_ROW} col {CABIN_COL}). "
         "The middle cabin tile describes how to build a Crafting Table (5 wood) while the space is empty, only the Creation Table upgrade (2 runestone ore) once the Crafting Table is built, and no build or upgrade text once it is the Creation Table. "
-        "A Travel enchant on boots (overall level 20, 15 runestones, 150 energy, at the Creation Table on an aurora night) replaces Nimble, keeps the 1-energy step discount, makes walking take 0 minutes, and is shown as Travel Boots. "
+        "A Travel enchant on boots (overall level 20, 15 runestones, 100 energy, at the Creation Table on an aurora night) replaces Nimble, keeps the 1-energy step discount, makes walking take 0 minutes, and is shown as Travel Boots. "
         "A planted or tilled plot may sprout a gentle weed at day turn; "
         "pluck it with `pluck <row> <col>` (5 energy, key Q) before the next "
         "day, or the plot grows weedy: weeds slow growth and wear the plant down. "
