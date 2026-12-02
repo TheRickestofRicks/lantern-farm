@@ -107,6 +107,14 @@ def stand(state, player, row=1, col=1):
     return player_where(state, player)
 
 
+def wear_promise_rings(state, day=1):
+    """Both players wear a Promise Ring forged on `day` (the sleep-close bonus needs this)."""
+    for name in engine.known_players():
+        engine.player_slot(state, name)["ring"] = {
+            "item": "promise_ring", "count": 1, "enchant": f"forged_{int(day)}",
+        }
+
+
 def at_town(state, player, feature="entrance"):
     """Place a player on a town tile without charging movement."""
     from hills import set_player_place, AREA_TOWN
@@ -717,6 +725,7 @@ class TurnsAndEnergy(unittest.TestCase):
         self.assertEqual(self.state["players"][P2]["energy"], 90)
 
     def test_both_end_turns_advance_the_day_back_to_the_starting_player(self):
+        wear_promise_rings(self.state)
         stand(self.state, P1, 1, 1)
         ok, _ = do_action(self.state, self.crops, "till 1 1", player=P1)
         self.assertTrue(ok)
@@ -1730,6 +1739,7 @@ class AvatarsSleepAndSnacks(unittest.TestCase):
         )
 
     def test_sleep_in_cabin_and_pass_out_in_the_field(self):
+        wear_promise_rings(self.state)
         self.assertIn("sleep", sleep_outlook(self.state, P1).lower())
         self.assertIn("105", sleep_outlook(self.state, P1))
         self.assertIn("sleeping close tonight", sleep_outlook(self.state, P1))
@@ -3029,6 +3039,7 @@ class ArtPackAndPage(unittest.TestCase):
             "leather_boots", "hiking_boots", "green_hoodie", "blue_sweater",
             "quartz", "runestone_ore", "runestone", "goo", "sleeping_bag",
             "chestnut", "acorn", "maple_seed", "roasted_chestnuts",
+            "pure_runestone_ore", "promise_ring", "ring_of_self_reliance",
         }
         self.assertEqual(set(items), expected)
         for key, rel in items.items():
@@ -4338,6 +4349,7 @@ class ActionDescriptorsUnearthAndShovel(unittest.TestCase):
         self.assertTrue(pack_has(self.state, P1, TOOL_SHOVEL, 1, self.rules))
 
     def test_look_actions_include_deterministic_descriptors_and_crop_seed_names(self):
+        wear_promise_rings(self.state)
         from inventory import add_to_pack, add_to_chest, TOOL_SHOVEL
         from describe import describe_state
         from engine import format_legal_action, legal_actions, strip_action_descriptor
@@ -6242,6 +6254,23 @@ class MinePhaseTwo(unittest.TestCase):
         self.assertTrue(any(t.get("ladder") == "open" for _r, _c, t in iter_mine_tiles(self.state, 5, self.rules)))
         self.assertFalse(any(t.get("ladder") == "open" for _r, _c, t in iter_mine_tiles(self.state, 25, self.rules)))
 
+    def test_lantern_rest_fills_to_the_ring_of_self_reliance_cap(self):
+        from hills import set_player_place, AREA_MINE
+        from mine import iter_mine_tiles, get_floor
+        from inventory import add_to_pack, pack_of
+        self._enter()
+        add_to_pack(self.state, P1, "ring_of_self_reliance", 1, self.rules)
+        idx = next(i for i, s in enumerate(pack_of(self.state, P1, self.rules)) if s and s["item"] == "ring_of_self_reliance") + 1
+        ok, msg = do_action(self.state, self.crops, f"equip pack {idx} ring", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        get_floor(self.state, 5, self.rules)
+        lantern = next(((r, c) for r, c, t in iter_mine_tiles(self.state, 5, self.rules) if t.get("lantern")))
+        set_player_place(self.state, P1, AREA_MINE, *lantern, floor=5)
+        self.state["players"][P1]["energy"] = 100
+        ok, msg = do_action(self.state, self.crops, "rest", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.state["players"][P1]["energy"], 120)
+
     def test_lantern_rest_is_once_per_day(self):
         from hills import set_player_place, AREA_MINE
         from mine import iter_mine_tiles, get_floor
@@ -8048,6 +8077,7 @@ class CabinComfort(unittest.TestCase):
         self.assertIn("fireplace", msg.lower())
 
     def test_fueled_fire_warms_everyone_who_sleeps_in_the_cabin(self):
+        wear_promise_rings(self.state)
         from inventory import add_to_chest, stack_count, chest_of, sync_inventory_view
         from inventory import add_to_pack, pack_of
         add_to_pack(self.state, P1, "wood", 1, self.rules)
@@ -8485,6 +8515,7 @@ class PassTurnAndWalkHome(unittest.TestCase):
         self.assertEqual(int(self.state["day"]), 2)
 
     def test_pass_turn_away_then_walk_home_costs_double_and_sleeps_in_the_cabin(self):
+        wear_promise_rings(self.state)
         from hills import set_player_place, AREA_HILLS, HILLS_GATE, player_area, AREA_FARM
         from inventory import add_to_chest, sync_inventory_view
         # P1 is in the hills at the gate; P2 stays in the cabin with plenty of energy.
@@ -8906,6 +8937,7 @@ class TogetherRest(unittest.TestCase):
         return msg1, msg2
 
     def test_both_in_the_cabin_above_10_get_five_and_the_preview_says_sleeping_close(self):
+        wear_promise_rings(self.state)
         self.assertEqual(
             sleep_outlook(self.state, P1, self.rules),
             "You'll sleep in the cabin — 105 energy tomorrow, sleeping close tonight",
@@ -8948,6 +8980,7 @@ class TogetherRest(unittest.TestCase):
         self.assertEqual(self.state["players"][P2]["energy"], 50)  # first night away is free
 
     def test_carried_player_at_zero_qualifies_if_the_carrier_ends_in_the_cabin_above_10(self):
+        wear_promise_rings(self.state)
         from hills import set_player_place, AREA_HILLS, HILLS_GATE
         set_player_place(self.state, P1, AREA_HILLS, *HILLS_GATE)
         self.state["players"][P1]["energy"] = 0
@@ -9007,6 +9040,7 @@ class TogetherRest(unittest.TestCase):
         self.assertEqual(self.state["players"][P2]["energy"], 100)
 
     def test_fire_fed_tea_and_together_rest_raise_the_cap_to_135(self):
+        wear_promise_rings(self.state)
         from inventory import add_to_pack, add_to_chest, sync_inventory_view
         add_to_pack(self.state, P1, "wood", 1, self.rules)
         sync_inventory_view(self.state, self.rules)
@@ -9262,6 +9296,7 @@ class CabinInterior(unittest.TestCase):
         self.assertNotIn("kitchen", msg.lower())
 
     def test_sleep_and_together_rest_apply_anywhere_inside_or_on_the_farm_tile(self):
+        wear_promise_rings(self.state)
         inside(self.state, P1, "floor")
         inside(self.state, P2, "bed")
         self.state["players"][P1]["energy"] = 40
@@ -14024,3 +14059,591 @@ console.log(JSON.stringify(keys.map(k => { const p = parseSpriteKey(k); return [
             ["cabin_interior", "fireplace", True, "", "maple", "cabin_floor_maple"],
             ["cabin_interior", "chest", False, "gold", "chestnut", "cabin_floor_chestnut"],
         ])
+
+
+class MoonCycle(unittest.TestCase):
+    """5 days a cycle, one phase a day, derived from the absolute day."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = load_rules()
+
+    def test_phase_follows_the_absolute_day_in_five_day_cycles(self):
+        from moon import moon_phase, MOON_PHASES
+        self.assertEqual(MOON_PHASES, ("new_moon", "waxing", "full_moon", "waning", "dark_crescent"))
+        self.assertEqual([moon_phase(d) for d in range(1, 11)], list(MOON_PHASES) * 2)
+        for day in range(1, 200):
+            self.assertEqual(moon_phase(day), moon_phase(day + 5))
+        self.assertEqual(moon_phase(0), "new_moon")  # nonsense days clamp to day 1
+        self.assertEqual(moon_phase(None), "new_moon")
+
+    def test_three_cycles_fit_every_fifteen_day_season(self):
+        from moon import moon_phase
+        from engine import days_per_season
+        self.assertEqual(days_per_season(self.crops), 15)
+        for season_start in range(1, 241, 15):
+            days = range(season_start, season_start + 15)
+            phases = [moon_phase(d) for d in days]
+            for phase in ("new_moon", "waxing", "full_moon", "waning", "dark_crescent"):
+                self.assertEqual(phases.count(phase), 3, (season_start, phase))
+            self.assertEqual(moon_phase(season_start), "new_moon")
+
+    def test_moon_info_names_the_phase_and_the_night(self):
+        from moon import moon_info
+        info = moon_info(3)
+        self.assertEqual(info["phase"], "full_moon")
+        self.assertEqual(info["name"], "full moon")
+        self.assertEqual((info["night"], info["cycle_days"]), (3, 5))
+        self.assertEqual(moon_info(5)["name"], "dark crescent")
+
+    def test_look_and_forecast_show_the_moon(self):
+        from describe import describe_state, forecast_lines
+        state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        text = describe_state(state, self.crops, viewer=P1)
+        self.assertIn("Moon: new moon (night 1 of 5).", text)
+        state["day"] = 3
+        self.assertIn("Moon: full moon (night 3 of 5).", describe_state(state, self.crops, viewer=P1))
+        lines = forecast_lines(state, self.crops)
+        self.assertTrue(lines[1].endswith("waning moon"), lines[1])  # day 4
+        self.assertTrue(lines[2].endswith("dark crescent"), lines[2])  # day 5
+        days = engine.weather_forecast(state, self.crops, self.rules)
+        self.assertEqual([d["moon"] for d in days[:3]], ["waning", "dark_crescent", "new_moon"])
+
+    def test_web_payload_and_page_carry_the_moon(self):
+        import web
+        state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        state["day"] = 2
+        payload = web.api_payload(state, self.crops, player=P1)
+        self.assertEqual(payload["moon"]["phase"], "waxing")
+        self.assertTrue(all("moon" in d for d in payload["forecast"]))
+        html = web.render_page(viewer=P1)
+        self.assertIn("function moonIcon", html)
+        self.assertIn("full_moon", html)
+
+
+class RunestoneDrops(unittest.TestCase):
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=7, rules=self.rules)
+
+    def test_rates_live_in_rules_json(self):
+        cfg = self.rules["mine"]["runestone_drop"]
+        self.assertEqual((cfg["min"], cfg["max"], cfg["pure_chance"]), (1, 3, 10))
+
+    def test_pure_ore_is_an_item_with_art_in_both_styles(self):
+        from inventory import MATERIALS, normalize_item, item_name
+        from packs import PACKS_ROOT, load_manifest
+        from sprites import svg_for_item
+        self.assertIn("pure_runestone_ore", MATERIALS)
+        self.assertEqual(normalize_item("pure runestone ore"), "pure_runestone_ore")
+        self.assertEqual(item_name("pure_runestone_ore", 2, self.crops, self.rules), "2 pure runestone ore")
+        items = load_manifest("storybook").get("items") or {}
+        for key in ("pure_runestone_ore", "promise_ring", "ring_of_self_reliance"):
+            self.assertEqual(items.get(key), f"items/{key}.png", key)
+            self.assertTrue((PACKS_ROOT / "storybook" / items[key]).is_file(), key)
+            svg = svg_for_item(key)
+            self.assertIn("<image", svg, key)
+            self.assertNotIn("<text", svg, key)
+
+    def test_a_rock_gives_one_to_three_ore_or_one_pure_ore_at_about_one_in_ten(self):
+        from mine import runestone_drop
+        tally = {"runestone_ore": {1: 0, 2: 0, 3: 0}, "pure_runestone_ore": {1: 0}}
+        total = 0
+        for floor in range(1, 400):
+            for row in range(1, 4):
+                for col in range(1, 4):
+                    item, n = runestone_drop(self.state, floor, row, col, self.rules)
+                    self.assertIn(item, tally)
+                    self.assertIn(n, tally[item], (item, n))
+                    tally[item][n] += 1
+                    total += 1
+        pure = tally["pure_runestone_ore"][1]
+        self.assertGreater(pure / total, 0.08)
+        self.assertLess(pure / total, 0.12)
+        ordinary = tally["runestone_ore"]
+        for n in (1, 2, 3):
+            self.assertGreater(ordinary[n], 0.2 * (total - pure), n)
+        # Deterministic: the same rock rolls the same drop.
+        self.assertEqual(
+            runestone_drop(self.state, 5, 2, 2, self.rules),
+            runestone_drop(self.state, 5, 2, 2, self.rules),
+        )
+
+    def test_rates_follow_the_rules(self):
+        from mine import runestone_drop
+        rules = copy.deepcopy(self.rules)
+        rules["mine"]["runestone_drop"] = {"min": 2, "max": 2, "pure_chance": 0}
+        for floor in range(1, 60):
+            self.assertEqual(runestone_drop(self.state, floor, 1, 1, rules), ("runestone_ore", 2))
+        rules["mine"]["runestone_drop"] = {"min": 1, "max": 3, "pure_chance": 100}
+        for floor in range(1, 60):
+            self.assertEqual(runestone_drop(self.state, floor, 1, 1, rules), ("pure_runestone_ore", 1))
+
+    def _break_rock_at(self, floor, row, col):
+        from hills import set_player_place, AREA_MINE
+        from mine import ensure_mine, get_mine_tile
+        self.state["current_player"] = P1
+        give_item(self.state, "pickaxe", 1, player=P1, where="pack")
+        self.state["mine_entrance_found"] = True
+        self.state["mine_entrance_open"] = True
+        set_player_place(self.state, P1, AREA_MINE, row, col, floor=floor)
+        self.state["players"][P1]["energy"] = 100
+        ensure_mine(self.state, self.rules)
+        tile = get_mine_tile(self.state, floor, row, col, self.rules)
+        tile["rock"] = "runestone_ore"
+        return do_action(self.state, self.crops, "mine", player=P1, rules=self.rules)
+
+    def test_breaking_a_runestone_rock_packs_the_rolled_drop(self):
+        from inventory import pack_of, stack_count
+        from mine import runestone_drop
+        # Farm seeds that roll each kind of drop on mine floor 2, centre tile.
+        wanted = {}
+        for seed in range(1, 400):
+            state = fresh_state(self.crops, weather_seed=seed, rules=self.rules)
+            drop = runestone_drop(state, 2, 2, 2, self.rules)
+            wanted.setdefault(drop, seed)
+        self.assertIn(("pure_runestone_ore", 1), wanted)
+        for n in (1, 2, 3):
+            self.assertIn(("runestone_ore", n), wanted)
+        for (item, n), seed in wanted.items():
+            self.state = fresh_state(self.crops, weather_seed=seed, rules=self.rules)
+            ok, msg = self._break_rock_at(2, 2, 2)
+            self.assertTrue(ok, msg)
+            pack = pack_of(self.state, P1, self.rules)
+            self.assertEqual(stack_count(pack, item), n, (item, n, msg))
+            other = "pure_runestone_ore" if item == "runestone_ore" else "runestone_ore"
+            self.assertEqual(stack_count(pack, other), 0)
+
+
+class PromiseRingsAndSelfReliance(unittest.TestCase):
+    def setUp(self):
+        from inventory import add_to_pack
+        self.crops = load_crops()
+        self.rules = no_weed_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        self.state["current_player"] = P1
+        self.state["weather"] = "aurora"
+        self.state["day"] = 2  # a waxing moon, so the new-moon ring is shut
+        inside(self.state, P1, "table")
+        inside(self.state, P2, "table")
+        for p in (P1, P2):
+            self.state["players"][p]["energy"] = 100
+        add_to_pack(self.state, P1, "pure_runestone_ore", 2, self.rules)
+
+    def _act(self, cmd, player=P1):
+        return do_action(self.state, self.crops, cmd, player=player, rules=self.rules)
+
+    def _count(self, player, item):
+        from inventory import pack_of, stack_count
+        from gear import gear_item_count
+        return stack_count(pack_of(self.state, player, self.rules), item) + gear_item_count(self.state, player, item)
+
+    def _forge(self):
+        ok, msg = self._act("carve promise ring")
+        self.assertTrue(ok, msg)
+        return msg
+
+    def _wear(self, player, item="promise_ring"):
+        from inventory import pack_of
+        self.state["current_player"] = player
+        pack = pack_of(self.state, player, self.rules)
+        idx = next(i for i, s in enumerate(pack) if s and s["item"] == item) + 1
+        ok, msg = self._act(f"equip pack {idx} ring", player=player)
+        self.assertTrue(ok, msg)
+
+    # -- carving the Promise Ring pair
+
+    def test_the_pair_needs_an_aurora_night(self):
+        self.state["weather"] = "sun"
+        ok, msg = self._act("carve promise ring")
+        self.assertFalse(ok)
+        self.assertIn("aurora", msg)
+        self.assertNotIn("carve promise ring", legal_actions(self.state, self.crops, P1, self.rules))
+        self.assertEqual(self._count(P1, "pure_runestone_ore"), 2)
+
+    def test_both_players_must_stand_on_the_creation_table(self):
+        inside(self.state, P2, "door")
+        ok, msg = self._act("carve promise ring")
+        self.assertFalse(ok)
+        self.assertIn("Both players", msg)
+        self.assertNotIn("carve promise ring", legal_actions(self.state, self.crops, P1, self.rules))
+        inside(self.state, P2, "table")
+        self.assertIn("carve promise ring", legal_actions(self.state, self.crops, P1, self.rules))
+        inside(self.state, P1, "door")
+        ok, msg = self._act("carve promise ring")
+        self.assertFalse(ok)
+
+    def test_the_pair_needs_pure_ore_and_the_energy(self):
+        from inventory import take_available
+        self.state["players"][P1]["energy"] = 39
+        ok, msg = self._act("carve promise ring")
+        self.assertFalse(ok)
+        self.assertIn("40", msg)
+        self.state["players"][P1]["energy"] = 100
+        take_available(self.state, "pure_runestone_ore", 2, P1, pack_only=True, rules=self.rules)
+        ok, msg = self._act("carve promise ring")
+        self.assertFalse(ok)
+        self.assertIn("pure runestone ore", msg)
+
+    def test_carving_forges_a_pair_one_ring_each_with_the_forge_day(self):
+        from rings import ring_forged_day, ring_tooltip
+        from gear import gear_view
+        self.state["day"] = 12
+        before = self.state["players"][P1]["energy"]
+        msg = self._forge()
+        self.assertIn("day 12", msg)
+        self.assertEqual(self.state["players"][P1]["energy"], before - 40)
+        self.assertEqual(self.state["players"][P2]["energy"], 100)  # only the carver pays
+        self.assertEqual(self._count(P1, "pure_runestone_ore"), 1)
+        for p in (P1, P2):
+            self.assertEqual(self._count(p, "promise_ring"), 1)
+        from inventory import pack_of
+        ring = next(s for s in pack_of(self.state, P2, self.rules) if s and s["item"] == "promise_ring")
+        self.assertEqual(ring_forged_day(ring), 12)
+        self.assertEqual(self.state["promise_ring"]["forged"], 12)
+        self.assertIn("Forged on day 12", ring_tooltip(ring, self.state, self.rules))
+        self._wear(P2)
+        view = gear_view(self.state, P2, self.rules)
+        self.assertEqual(view["ring"]["item"], "promise_ring")
+        self.assertIn("Forged on day 12", view["ring"]["tooltip"])
+        # The forge day survives the stack being moved around.
+        ok, msg = self._act("unequip ring", player=P2)
+        self.assertTrue(ok, msg)
+        ring = next(s for s in pack_of(self.state, P2, self.rules) if s and s["item"] == "promise_ring")
+        self.assertEqual(ring_forged_day(ring), 12)
+
+    def test_a_pair_cannot_be_carved_twice(self):
+        from inventory import add_to_pack
+        self._forge()
+        add_to_pack(self.state, P1, "pure_runestone_ore", 1, self.rules)
+        self.state["players"][P1]["energy"] = 100
+        ok, msg = self._act("carve promise ring")
+        self.assertFalse(ok)
+        self.assertIn("already has a Promise Ring", msg)
+
+    def test_a_ring_has_no_stat_bonus(self):
+        from engine import player_energy_cap
+        self._forge()
+        self._wear(P1)
+        self.assertEqual(player_energy_cap(self.state, P1, self.rules), 100)
+        self.assertEqual(engine.ring_energy_bonus(self.state, P1, self.rules), 0)
+
+    # -- the ring of self-reliance
+
+    def test_self_reliance_ring_needs_a_new_moon_night(self):
+        ok, msg = self._act("carve ring of self-reliance")
+        self.assertFalse(ok)
+        self.assertIn("new moon", msg)
+        self.assertNotIn("carve ring of self-reliance", legal_actions(self.state, self.crops, P1, self.rules))
+        self.state["day"] = 6  # day 6 starts the second cycle: new moon
+        self.assertIn("carve ring of self-reliance", legal_actions(self.state, self.crops, P1, self.rules))
+        before = self.state["players"][P1]["energy"]
+        ok, msg = self._act("carve ring of self-reliance")
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.state["players"][P1]["energy"], before - 40)
+        self.assertEqual(self._count(P1, "ring_of_self_reliance"), 1)
+        self.assertEqual(self._count(P1, "pure_runestone_ore"), 1)
+
+    def test_self_reliance_is_carved_alone_but_still_needs_the_table(self):
+        self.state["day"] = 1
+        inside(self.state, P2, "door")  # the partner's place does not matter
+        inside(self.state, P1, "door")
+        ok, msg = self._act("carve ring of self-reliance")
+        self.assertFalse(ok)
+        self.assertIn("Creation Table", msg)
+        inside(self.state, P1, "table")
+        ok, msg = self._act("carve self-reliance ring")
+        self.assertTrue(ok, msg)
+
+    def test_self_reliance_adds_twenty_to_the_energy_cap_only_while_worn(self):
+        from engine import player_energy_cap, preview_wake_energy
+        self.state["day"] = 1
+        ok, msg = self._act("carve ring of self-reliance")
+        self.assertTrue(ok, msg)
+        self.assertEqual(player_energy_cap(self.state, P1, self.rules), 100)
+        self._wear(P1, "ring_of_self_reliance")
+        self.assertEqual(player_energy_cap(self.state, P1, self.rules), 120)
+        self.assertEqual(preview_wake_energy(self.state, P1, self.rules), 120)
+        self.assertEqual(preview_wake_energy(self.state, P2, self.rules), 100)
+        self.state["current_player"] = P1
+        # Food fills up to the new cap, not just to 100.
+        from inventory import add_to_pack
+        self.state["players"][P1]["energy"] = 99
+        add_to_pack(self.state, P1, "carrot", 1, self.rules)
+        ok, msg = self._act("eat carrot")
+        self.assertTrue(ok, msg)
+        self.assertGreater(self.state["players"][P1]["energy"], 100)
+        ok, msg = self._act("unequip ring")
+        self.assertTrue(ok, msg)
+        self.assertEqual(player_energy_cap(self.state, P1, self.rules), 100)
+        self.assertEqual(preview_wake_energy(self.state, P1, self.rules), 110)  # 100 base + 10 fed
+
+    def test_self_reliance_wakes_you_with_the_bigger_cap(self):
+        self.state["day"] = 1
+        self._act("carve ring of self-reliance")
+        self._wear(P1, "ring_of_self_reliance")
+        self.state["day"] = 4
+        _ok, _ = self._act("end turn", player=P1)
+        ok, msg = self._act("end turn", player=P2)
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.state["players"][P1]["energy"], 120)
+        self.assertEqual(self.state["players"][P1]["energy_max"], 120)
+        self.assertEqual(self.state["players"][P2]["energy"], 100)
+
+    # -- mutual exclusion
+
+    def test_the_promise_ring_cannot_be_carved_while_wearing_self_reliance(self):
+        from inventory import add_to_pack
+        self.state["day"] = 1
+        self._act("carve ring of self-reliance")
+        self._wear(P1, "ring_of_self_reliance")
+        self.state["day"] = 2
+        ok, msg = self._act("carve promise ring")
+        self.assertFalse(ok)
+        self.assertIn("self-reliance", msg)
+        # Taking it off any time clears the way.
+        ok, msg = self._act("unequip ring")
+        self.assertTrue(ok, msg)
+        self.state["players"][P1]["energy"] = 100
+        ok, msg = self._act("carve promise ring")
+        self.assertTrue(ok, msg)
+
+    def test_self_reliance_cannot_be_carved_while_wearing_a_promise_ring(self):
+        from inventory import add_to_pack
+        self._forge()
+        self._wear(P1)
+        add_to_pack(self.state, P1, "pure_runestone_ore", 1, self.rules)
+        self.state["day"] = 6
+        self.state["players"][P1]["energy"] = 100
+        ok, msg = self._act("carve ring of self-reliance")
+        self.assertFalse(ok)
+        self.assertIn("Promise Ring", msg)
+
+    def test_the_two_rings_share_one_slot_so_they_are_never_worn_together(self):
+        from gear import gear_item, SLOT_RING
+        from inventory import add_to_pack
+        self._forge()
+        self._wear(P1)
+        add_to_pack(self.state, P1, "ring_of_self_reliance", 1, self.rules)
+        self._wear(P1, "ring_of_self_reliance")
+        self.assertEqual(gear_item(self.state, P1, SLOT_RING), "ring_of_self_reliance")
+        self.assertEqual(self._count(P1, "promise_ring"), 1)  # swapped back into the pack
+        self.assertEqual(engine.ring_energy_bonus(self.state, P1, self.rules), 20)
+        from rings import worn_promise_ring
+        self.assertIsNone(worn_promise_ring(self.state, P1))
+
+    def test_only_rings_fit_the_ring_slot(self):
+        from inventory import add_to_pack
+        add_to_pack(self.state, P1, "carrot", 1, self.rules)
+        from inventory import pack_of
+        idx = next(i for i, s in enumerate(pack_of(self.state, P1, self.rules)) if s and s["item"] == "carrot") + 1
+        ok, msg = self._act(f"equip pack {idx} ring")
+        self.assertFalse(ok)
+        self.assertIn("not a ring", msg)
+
+
+class SleepCloseNeedsPromiseRings(unittest.TestCase):
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        self.state["current_player"] = P1
+        inside(self.state, P1, "bed")
+        inside(self.state, P2, "bed")
+        self.state["players"][P1]["energy"] = 40
+        self.state["players"][P2]["energy"] = 40
+
+    def _ring(self, player, day=1, item="promise_ring"):
+        stack = {"item": item, "count": 1}
+        if item == "promise_ring":
+            stack["enchant"] = f"forged_{day}"
+        self.state["players"][player]["ring"] = stack
+
+    def _both_end(self):
+        ok, msg = do_action(self.state, self.crops, "end turn", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        ok, msg = do_action(self.state, self.crops, "end turn", player=P2, rules=self.rules)
+        self.assertTrue(ok, msg)
+
+    def test_no_rings_no_bonus_even_when_both_sleep_in_the_cabin(self):
+        self.assertFalse(engine.together_rest_applies(self.state, self.rules))
+        self.assertEqual(sleep_outlook(self.state, P1, self.rules), "You'll sleep in the cabin — 100 energy tomorrow")
+        self._both_end()
+        self.assertEqual(self.state["players"][P1]["energy"], 100)
+        self.assertEqual(self.state["players"][P2]["energy"], 100)
+
+    def test_one_ring_is_not_enough(self):
+        self._ring(P1)
+        self.assertFalse(engine.together_rest_applies(self.state, self.rules))
+        self._ring(P2, item="ring_of_self_reliance")
+        self.assertFalse(engine.together_rest_applies(self.state, self.rules))
+
+    def test_rings_from_different_forgings_do_not_pair(self):
+        self._ring(P1, day=3)
+        self._ring(P2, day=9)
+        self.assertFalse(engine.together_rest_applies(self.state, self.rules))
+
+    def test_both_wearing_promise_rings_gets_the_comfort_bonus(self):
+        self._ring(P1, day=4)
+        self._ring(P2, day=4)
+        self.assertTrue(engine.together_rest_applies(self.state, self.rules))
+        self.assertEqual(
+            sleep_outlook(self.state, P1, self.rules),
+            "You'll sleep in the cabin — 105 energy tomorrow, sleeping close tonight",
+        )
+        self._both_end()
+        self.assertEqual(self.state["players"][P1]["energy"], 105)
+        self.assertEqual(self.state["players"][P2]["energy"], 105)
+
+    def test_taking_a_ring_off_stops_the_bonus(self):
+        self._ring(P1)
+        self._ring(P2)
+        self.assertTrue(engine.together_rest_applies(self.state, self.rules))
+        ok, msg = do_action(self.state, self.crops, "unequip ring", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertFalse(engine.together_rest_applies(self.state, self.rules))
+
+    def test_the_bonus_still_needs_both_in_the_cabin_above_the_energy_threshold(self):
+        self._ring(P1)
+        self._ring(P2)
+        self.state["players"][P2]["energy"] = 10
+        self.assertFalse(engine.together_rest_applies(self.state, self.rules))
+
+
+class RingbearersCall(unittest.TestCase):
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        self.state["current_player"] = P1
+        self.state["day"] = 10
+        for p in (P1, P2):
+            self.state["players"][p]["ring"] = {"item": "promise_ring", "count": 1, "enchant": "forged_10"}
+            self.state["players"][p]["energy"] = 50
+        self.state["promise_ring"] = {"forged": 10, "pair": [P1, P2]}
+        inside(self.state, P1, "door")
+        self._p2_in_mine()
+
+    def _p2_in_mine(self, floor=3, row=2, col=3):
+        from hills import set_player_place, AREA_MINE
+        from mine import ensure_mine
+        self.state["mine_entrance_found"] = True
+        self.state["mine_entrance_open"] = True
+        ensure_mine(self.state, self.rules)
+        set_player_place(self.state, P2, AREA_MINE, row, col, floor=floor)
+
+    def _call(self, player=P1):
+        self.state["current_player"] = player
+        return do_action(self.state, self.crops, "call ringbearer", player=player, rules=self.rules)
+
+    def test_the_first_charge_is_ready_at_forging_and_the_action_is_listed(self):
+        from rings import call_status
+        self.assertTrue(call_status(self.state, P1, self.rules)["ready"])
+        self.assertIn("call ringbearer", legal_actions(self.state, self.crops, P1, self.rules))
+        self.assertEqual(
+            format_legal_action("call ringbearer", self.state, self.crops, P1, self.rules),
+            "call ringbearer (free, once a year, to your partner's side)",
+        )
+
+    def test_it_teleports_to_the_partner_even_in_the_mine_and_costs_nothing(self):
+        from hills import player_area, AREA_MINE
+        from mine import player_floor
+        ok, msg = self._call()
+        self.assertTrue(ok, msg)
+        self.assertEqual(player_area(self.state, P1), AREA_MINE)
+        self.assertEqual(player_floor(self.state, P1), 3)
+        self.assertEqual(player_where(self.state, P1), (2, 3))
+        self.assertEqual(self.state["players"][P1]["energy"], 50)
+        self.assertIn("day 70", msg)  # next anniversary: 10 + 60
+
+    def test_it_also_reaches_the_hills_and_the_cabin(self):
+        from hills import set_player_place, AREA_HILLS, HILLS_GATE, player_area
+        set_player_place(self.state, P2, AREA_HILLS, *HILLS_GATE)
+        ok, msg = self._call()
+        self.assertTrue(ok, msg)
+        self.assertEqual(player_area(self.state, P1), AREA_HILLS)
+        self.assertEqual(player_where(self.state, P1), tuple(HILLS_GATE))
+
+    def test_a_used_charge_is_spent_until_the_anniversary(self):
+        ok, msg = self._call()
+        self.assertTrue(ok, msg)
+        inside(self.state, P1, "door")
+        self.assertNotIn("call ringbearer", legal_actions(self.state, self.crops, P1, self.rules))
+        ok, msg = self._call()
+        self.assertFalse(ok)
+        self.assertIn("spent", msg)
+        self.assertIn("day 70", msg)
+        # The partner's own charge is separate.
+        inside(self.state, P2, "door")
+        inside(self.state, P1, "table")
+        ok, msg = self._call(player=P2)
+        self.assertTrue(ok, msg)
+        # Almost a year later it is still spent.
+        self.state["day"] = 69
+        inside(self.state, P1, "door")
+        self.assertFalse(self._call()[0])
+
+    def test_it_refreshes_on_the_anniversary_of_the_forge_date(self):
+        from rings import call_status, call_period
+        self.assertTrue(self._call()[0])
+        self.state["day"] = 70  # 10 + 60, one game year later
+        self.assertEqual(call_period(10, 70), 1)
+        inside(self.state, P1, "door")
+        self.assertTrue(call_status(self.state, P1, self.rules)["ready"])
+        ok, msg = self._call()
+        self.assertTrue(ok, msg)
+        self.assertIn("day 130", msg)
+
+    def test_charges_do_not_stack_when_years_are_missed(self):
+        self.state["day"] = 10 + 60 * 3 + 5  # three anniversaries unused
+        self.assertTrue(self._call()[0])
+        inside(self.state, P1, "door")
+        ok, msg = self._call()
+        self.assertFalse(ok)
+        self.assertIn("spent", msg)
+
+    def test_both_players_must_be_wearing_their_promise_rings(self):
+        from rings import call_status
+        self.state["players"][P2]["ring"] = None
+        ok, msg = self._call()
+        self.assertFalse(ok)
+        self.assertIn("not wearing", msg)
+        self.assertNotIn("call ringbearer", legal_actions(self.state, self.crops, P1, self.rules))
+        self.state["players"][P2]["ring"] = {"item": "promise_ring", "count": 1, "enchant": "forged_10"}
+        self.state["players"][P1]["ring"] = None
+        ok, msg = self._call()
+        self.assertFalse(ok)
+        self.assertIn("Promise Ring", msg)
+        self.assertFalse(call_status(self.state, P1, self.rules)["ready"])
+
+    def test_it_will_not_call_when_already_together(self):
+        from hills import set_player_place, AREA_MINE
+        set_player_place(self.state, P1, AREA_MINE, 2, 3, floor=3)
+        ok, msg = self._call()
+        self.assertFalse(ok)
+        self.assertIn("already", msg)
+
+    def test_the_week_before_the_anniversary_gets_a_gentle_reminder_and_a_forecast_marker(self):
+        from rings import reminder_line
+        from describe import describe_state, forecast_lines
+        self.assertIsNone(reminder_line(self.state, P1, self.rules))
+        self.state["day"] = 66
+        line = reminder_line(self.state, P1, self.rules)
+        self.assertIn("in 4 days", line)
+        self.assertIn("day 70", line)
+        self.assertIn(line, describe_state(self.state, self.crops, viewer=P1))
+        days = engine.weather_forecast(self.state, self.crops, self.rules)
+        self.assertEqual([d["day"] for d in days if d.get("ring_anniversary")], [70])
+        self.assertTrue(any("Promise Ring anniversary" in l for l in forecast_lines(self.state, self.crops)))
+        self.state["day"] = 70
+        self.assertIn("Today is your Promise Ring anniversary", reminder_line(self.state, P1, self.rules))
+
+    def test_the_web_payload_offers_the_call_while_a_charge_is_ready(self):
+        import web
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        self.assertTrue(payload["ring_call"]["ready"])
+        self.assertIn("call ringbearer", payload["actions"])
+        html = web.render_page(viewer=P1)
+        self.assertIn("function renderRingCall", html)
+        self.assertIn("call ringbearer", html)

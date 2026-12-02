@@ -232,6 +232,12 @@ MATERIALS = {
         "sell_price": 20,
         "description": "A finished runestone, cut from runestone ore at the Creation Table. Used to enchant tools and boots on an aurora night.",
     },
+    "pure_runestone_ore": {
+        "name": "pure runestone ore",
+        "name_plural": "pure runestone ore",
+        "sell_price": 150,
+        "description": "A perfectly smooth runestone with no markings at all. Very rare: about one runestone rock in ten gives this instead of ordinary ore. Rings are carved from it at the Creation Table.",
+    },
     "goo": {
         "name": "goo",
         "name_plural": "goo",
@@ -352,6 +358,14 @@ ITEM_ALIASES = {
     "rune stones": "runestone",
     "runestone ore": "runestone_ore",
     "runestone_ore": "runestone_ore",
+    "pure runestone ore": "pure_runestone_ore",
+    "pure runestone": "pure_runestone_ore",
+    "pure_runestone_ore": "pure_runestone_ore",
+    "promise ring": "promise_ring",
+    "promise_ring": "promise_ring",
+    "ring of self reliance": "ring_of_self_reliance",
+    "ring of self-reliance": "ring_of_self_reliance",
+    "ring_of_self_reliance": "ring_of_self_reliance",
     "leather boots": "leather_boots",
     "leather_boots": "leather_boots",
     "hiking boots": "hiking_boots",
@@ -747,9 +761,9 @@ def is_recipe_item(item: str | None, rules: dict | None = None) -> bool:
 
 
 def max_stack_for(item: str, *, in_chest: bool = False, rules: dict | None = None) -> int:
-    from gear import is_clothes, is_boots
+    from gear import is_clothes, is_boots, is_ring
 
-    if is_tool(item) or is_equipment(item) or is_clothes(item) or is_boots(item):
+    if is_tool(item) or is_equipment(item) or is_clothes(item) or is_boots(item) or is_ring(item):
         # Tools, boots, clothes, and the sleeping bag occupy their own pack slot.
         return chest_stack_limit(rules) if in_chest else 1
     return chest_stack_limit(rules) if in_chest else pack_stack_limit(rules)
@@ -953,8 +967,12 @@ def item_name(
         info = equipment_info(item, rules) or EQUIPMENT[item]
         noun = info["name"] if count == 1 else info.get("name_plural") or info["name"]
         return f"{count} {noun}"
-    from gear import CLOTHES, BOOTS, clothes_info, boots_info
+    from gear import CLOTHES, BOOTS, RINGS, clothes_info, boots_info
 
+    if item in RINGS:
+        info = RINGS[item]
+        noun = info["name"] if count == 1 else info.get("name_plural") or info["name"]
+        return f"{count} {noun}"
     if item in CLOTHES:
         info = clothes_info(item) or CLOTHES[item]
         noun = info["name"] if count == 1 else info.get("name_plural") or info["name"]
@@ -2223,9 +2241,11 @@ def transfer_inventory_slot(
         SLOT_BOOTS,
         SLOT_CLOTHES,
         SLOT_HANDS,
+        SLOT_RING,
         gear_of,
         is_boots,
         is_clothes,
+        is_ring,
         set_gear,
     )
 
@@ -2233,7 +2253,7 @@ def transfer_inventory_slot(
     dest = (dest or "").strip().lower()
     allowed = {"pack", *GEAR_SLOTS}
     if src not in allowed or dest not in allowed:
-        return False, "Move a stack between the backpack and clothes, boots, or hands."
+        return False, "Move a stack between the backpack and clothes, boots, hands, or ring."
     if src == "chest" or dest == "chest":
         return False, "Use transfer with chest only at the chest."
 
@@ -2275,6 +2295,8 @@ def transfer_inventory_slot(
             return f"{item_label(item, state=state)} are not boots."
         if store == SLOT_HANDS and not is_tool(item):
             return f"{item_label(item, state=state)} cannot be held in your hands."
+        if store == SLOT_RING and not is_ring(item):
+            return f"{item_label(item, state=state)} is not a ring."
         return None
 
     src_stack, err, src_idx = _read(src, src_i)

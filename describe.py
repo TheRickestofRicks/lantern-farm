@@ -514,14 +514,20 @@ def turn_header_lines(state: dict, crops: dict | None = None, viewer: str | None
             homesick = max(0, int(slot.get("homesickness") or 0))
         except (TypeError, ValueError):
             homesick = 0
-        line = f"{display_name(name)} {energy}/{cap} energy, {hp}/{cap_hp} HP"
+        from engine import player_base_cap
+
+        line = f"{display_name(name)} {energy}/{player_base_cap(state, name, rules)} energy, {hp}/{cap_hp} HP"
         if homesick:
             line += f", homesick −{homesick}"
         bits.append(line)
+    from moon import moon_info
+
+    moon = moon_info(day)
     lines = [
         flavor("title_line") or "Lantern Farm  🏮",
         f"Day {day}  ·  {season.capitalize()} (day {within} of {total})  ·  "
         f"Year {year_for_day(day, crops)}  ·  {sky}  ·  {gold}G",
+        f"Moon: {moon['name']} (night {moon['night']} of {moon['cycle_days']}).",
         f"It's {display_name(current)}'s turn.  " + "  ·  ".join(bits),
     ]
     places = []
@@ -544,6 +550,13 @@ def turn_header_lines(state: dict, crops: dict | None = None, viewer: str | None
         view = normalize_player(viewer)
         if view:
             lines.append(f"Playing as {display_name(view)}.")
+            from rings import reminder_line, call_status
+
+            reminder = reminder_line(state, view, rules)
+            if reminder:
+                lines.append(reminder)
+            elif call_status(state, view, rules)["ready"]:
+                lines.append("Ringbearer's Call is ready: call ringbearer.")
             snacks = int(player_slot(state, view).get("snacks_eaten") or 0)
             if snacks:
                 from engine import snacks_per_turn
@@ -557,10 +570,17 @@ def forecast_lines(state: dict, crops: dict | None = None) -> list[str]:
     if not days:
         return []
     lines = ["Forecast (next 7 days):"]
+    from moon import moon_name
+
     for item in days:
         word = FORECAST_WORDS.get(item["weather"], item["weather"])
         season = str(item.get("season") or "")
-        lines.append(f"  Day {item['day']}, {season} — {word}")
+        line = f"  Day {item['day']}, {season} — {word}"
+        if item.get("moon"):
+            line += f", {moon_name(item['moon'])}"
+        if item.get("ring_anniversary"):
+            line += " (Promise Ring anniversary)"
+        lines.append(line)
     return lines
 
 

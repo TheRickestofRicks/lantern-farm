@@ -208,7 +208,8 @@ def describe_cabin_tile(state: dict, row: int, col: int) -> str:
     elif kind == "table":
         body = (
             f"{place} — the Creation Table. Craft runestones here any day; "
-            "on an aurora night you can enchant a pickaxe or boots."
+            "on an aurora night you can enchant a pickaxe or boots, or carve a Promise Ring pair "
+            "with your partner; on a new moon night you can carve a ring of self-reliance."
         )
     elif kind == "fireplace":
         from engine import fireplace_is_fueled

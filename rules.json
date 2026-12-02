@@ -441,6 +441,11 @@
           3
         ]
       ]
+    },
+    "runestone_drop": {
+      "min": 1,
+      "max": 3,
+      "pure_chance": 10
     }
   },
   "cabin_comfort": {
@@ -586,5 +591,20 @@
       "mine"
     ],
     "hiking_boots": 4
+  },
+  "rings": {
+    "promise": {
+      "ore": 1,
+      "energy": 40
+    },
+    "self_reliance": {
+      "ore": 1,
+      "energy": 40,
+      "energy_cap": 20
+    },
+    "call": {
+      "energy": 0,
+      "reminder_days": 7
+    }
   }
 }

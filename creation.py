@@ -1,4 +1,4 @@
-"""Creation Table: build, craft runestones, and aurora-night enchants."""
+"""Creation Table: build, craft runestones, carve rings, and aurora-night enchants."""
 
 from __future__ import annotations
 
@@ -387,6 +387,14 @@ def legal_table_actions(state: dict, player: str, rules: dict | None = None) -> 
     rec = runestone_recipe(rules)
     if pack_has(state, player, RUNESTONE_ORE, rec["ore"], rules) and energy >= rec["energy"]:
         out.append("craft runestone")
+    from rings import (
+        promise_ring_blocker, self_reliance_ring_blocker, promise_energy, self_reliance_energy,
+    )
+
+    if energy >= self_reliance_energy(rules) and self_reliance_ring_blocker(state, player, rules) is None:
+        out.append("carve ring of self-reliance")
+    if energy >= promise_energy(rules) and promise_ring_blocker(state, player, rules) is None:
+        out.append("carve promise ring")
     if not is_aurora(state):
         return out
     # Enchants only when the player can actually do them.
@@ -425,6 +433,9 @@ def legal_table_actions(state: dict, player: str, rules: dict | None = None) -> 
 
 
 def table_view(state: dict, player: str | None, rules: dict | None = None) -> dict:
+    from moon import is_new_moon, moon_info
+    from rings import promise_energy, self_reliance_energy, self_reliance_cfg
+
     rules = _rules(rules)
     row, col = table_tile(rules)
     rec = runestone_recipe(rules)
@@ -445,6 +456,13 @@ def table_view(state: dict, player: str | None, rules: dict | None = None) -> di
         "row": row,
         "col": col,
         "aurora": is_aurora(state),
+        "new_moon": is_new_moon(state),
+        "moon": moon_info(state.get("day") or 1),
+        "rings": {
+            "promise_energy": promise_energy(rules),
+            "self_reliance_energy": self_reliance_energy(rules),
+            "self_reliance_cap": int(self_reliance_cfg(rules)["energy_cap"]),
+        },
         "at_site": bool(player and player_at_table_site(state, player, rules)),
         "runestone": rec,
         "enchants": enchants,

@@ -148,6 +148,20 @@ def max_energy(rules: dict | None = None) -> int:
     return int(rules.get("max_energy", 100))
 
 
+def ring_energy_bonus(state: dict | None, player: str | None, rules: dict | None = None) -> int:
+    """Flat energy-cap bonus from a worn ring of self-reliance (0 otherwise)."""
+    if not state or not player:
+        return 0
+    from rings import self_reliance_bonus
+
+    return self_reliance_bonus(state, player, rules)
+
+
+def player_base_cap(state: dict | None, player: str | None, rules: dict | None = None) -> int:
+    """The energy cap food and rest fill up to: the base max plus any ring bonus."""
+    return max_energy(rules) + ring_energy_bonus(state, player, rules)
+
+
 def energy_action_label(cost_verb: str, verb: str | None = None) -> str:
     """Player-facing name for an energy-costing action in refusal messages."""
     labels = {
@@ -422,6 +436,12 @@ def together_rest_applies(state: dict, rules: dict | None = None) -> bool:
     names = [n for n in known_players() if n]
     if len(names) < 2:
         return False
+    # Partnership is always possible, but the comfort bonus is made magic by
+    # the aurora: both players must wear a Promise Ring from the same forging.
+    from rings import promise_pair_worn
+
+    if not promise_pair_worn(state, rules):
+        return False
     if not all(is_player_in_cabin(state, n) for n in names):
         return False
     needed = together_rest_energy_needed(rules)
@@ -565,7 +585,7 @@ def preview_wake_energy(state: dict, player: str, rules: dict | None = None) -> 
     """Energy a player would wake with if the day turned right now."""
     rules = rules or load_rules()
     if is_player_in_cabin(state, player):
-        cap = max_energy(rules)
+        cap = player_base_cap(state, player, rules)
         if cabin_fire_will_burn(state, rules):
             cap += comfort_fire_bonus(rules)
         if player_ate_today(state, player, rules):
@@ -576,7 +596,7 @@ def preview_wake_energy(state: dict, player: str, rules: dict | None = None) -> 
             cap += comfort_together_bonus(rules)
         return cap
     if sleeps_in_sleeping_bag(state, player, rules):
-        energy = max_energy(rules)
+        energy = player_base_cap(state, player, rules)
     else:
         energy = pass_out_energy(rules)
     penalty, _stacks, _heart = upcoming_homesickness_penalty(state, player, rules)
@@ -591,9 +611,10 @@ def player_energy_cap(state: dict, player: str, rules: dict | None = None) -> in
         cap = int(slot.get("energy_max") or 0)
     except (TypeError, ValueError):
         cap = 0
+    base = player_base_cap(state, player, rules)
     if cap > 0:
-        return cap
-    return max_energy(rules)
+        return max(cap, base)
+    return base
 
 
 def apply_cabin_comfort(state: dict, rules: dict | None = None) -> dict:
@@ -620,13 +641,14 @@ def apply_cabin_comfort(state: dict, rules: dict | None = None) -> dict:
         if slept:
             wake[name] = (
                 base
+                + ring_energy_bonus(state, name, rules)
                 + (comfort_fire_bonus(rules) if fire else 0)
                 + (comfort_fed_bonus(rules) if ate else 0)
                 + (comfort_tea_bonus(rules) if drank else 0)
                 + (comfort_together_bonus(rules) if together else 0)
             )
         elif player_has_sleeping_bag(state, name, rules):
-            wake[name] = base
+            wake[name] = base + ring_energy_bonus(state, name, rules)
         else:
             wake[name] = faint
     # The fuel was for this night, whether or not anyone slept in the cabin.
@@ -1694,14 +1716,19 @@ def weather_forecast(state: dict, crops: dict | None = None, rules: dict | None 
     for lead in range(1, n + 1):
         target = made_on + lead
         predicted = forecast_weather(target, made_on, seed, crops, rules)
-        out.append(
-            {
-                "day": target,
-                "lead": lead,
-                "season": season_for_day(target, crops),
-                "weather": predicted,
-            }
-        )
+        from moon import moon_phase
+        from rings import is_anniversary_day
+
+        item = {
+            "day": target,
+            "lead": lead,
+            "season": season_for_day(target, crops),
+            "weather": predicted,
+            "moon": moon_phase(target),
+        }
+        if is_anniversary_day(state, target):
+            item["ring_anniversary"] = True
+        out.append(item)
     return out
 
 
@@ -2552,7 +2579,7 @@ def apply_new_day_turns(state: dict, rules: dict | None = None) -> None:
         slot = dict(prev)
         slot.update({
             "energy": wake,
-            "energy_max": wake if slept else cap,
+            "energy_max": wake if slept else cap + ring_energy_bonus(state, key, rules),
             "ended_turn": False,
             "row": row,
             "col": col,
@@ -3048,7 +3075,7 @@ def end_turn(
     state["current_player"] = nxt
     from autopass import mark_turn_started
     mark_turn_started(state)
-    cap = max_energy(rules)
+    cap = player_base_cap(state, nxt, rules)
     msg = (
         f"{ready_line}. {outlook}. "
         f"It is {display_name(nxt)}'s turn, {player_slot(state, nxt)['energy']}/{cap} energy."
@@ -5246,7 +5273,7 @@ def eat(
     from hills import player_hp, heal_hp, max_hp as hills_max_hp
     # Food never fills above the base max (100). Wake bonuses may still
     # put energy above that at dawn; snacks cannot add to it.
-    cap_e = max_energy(rules)
+    cap_e = player_base_cap(state, player, rules)
     energy = int(slot["energy"])
     if energy >= cap_e:
         return False, f"{display_name(player)} is already at full energy. Sell it or save it."
@@ -6407,6 +6434,9 @@ def legal_actions(
 
     if actor:
         actions.extend(legal_table_actions(state, actor, rules))
+        from rings import call_blocker, call_energy
+        if energy >= call_energy(rules) and call_blocker(state, actor, rules) is None:
+            actions.append("call ringbearer")
     if player_at_cabin_tile(state, actor, "chest"):
         from inventory import pack_space_for, ground_counts, player_ground_place, ground_of
         take_counts = dict(_counts_by_item(chest_of(state, rules)))
@@ -6456,7 +6486,7 @@ def legal_actions(
     if actor:
         can_snack = (
             int(player_slot(state, actor).get("snacks_eaten") or 0) < snacks_per_turn(rules)
-            and energy < max_energy(rules)
+            and energy < player_base_cap(state, actor, rules)
         )
         if can_snack:
             for slot in pack_of(state, actor, rules):
@@ -6950,7 +6980,7 @@ def action_descriptor(
         if restore is None:
             return ""
         if actor:
-            cap = max_energy(rules)
+            cap = player_base_cap(state, actor, rules)
             energy = int(player_slot(state, actor)["energy"])
             gained = min(int(restore), max(0, cap - energy))
         else:
@@ -6973,6 +7003,24 @@ def action_descriptor(
             f"{inv_item_name('runestone_ore', rec['ore'], crops, rules, state=state)}, "
             f"{_energy_word(rec['energy'])}"
         )
+    if verb == "carve":
+        from rings import normalize_ring_request, promise_energy, self_reliance_energy
+        from gear import PROMISE_RING
+        from inventory import item_name as inv_item_name
+        which = normalize_ring_request(args)
+        if which == PROMISE_RING:
+            return (
+                f"{inv_item_name('pure_runestone_ore', 1, crops, rules, state=state)}, "
+                f"{_energy_word(promise_energy(rules))}, aurora night, both players at the table"
+            )
+        return (
+            f"{inv_item_name('pure_runestone_ore', 1, crops, rules, state=state)}, "
+            f"{_energy_word(self_reliance_energy(rules))}, new moon night, adds +20 energy cap"
+        )
+    if verb == "call":
+        from rings import call_energy
+        cost = call_energy(rules)
+        return "free, once a year, to your partner's side" if not cost else f"{_energy_word(cost)}, once a year"
     if verb == "enchant":
         from creation import normalize_enchant, enchant_info, enchant_energy, ENCHANT_NIMBLE, PICKAXE_ENCHANTS
         text = " ".join(args).lower()
@@ -7261,6 +7309,39 @@ def do_action(
         if ok and cost:
             player_slot(state, actor)["energy"] = energy - cost
         return ok, msg
+    if verb == "carve":
+        from rings import (
+            normalize_ring_request, carve_promise_ring, carve_self_reliance_ring,
+            promise_energy, self_reliance_energy,
+        )
+        from gear import PROMISE_RING
+        which = normalize_ring_request(args)
+        if which is None:
+            return False, "Usage: carve promise ring   or: carve ring of self-reliance"
+        cost = promise_energy(rules) if which == PROMISE_RING else self_reliance_energy(rules)
+        energy = int(player_slot(state, actor)["energy"])
+        if cost > energy:
+            return False, energy_short_message("carve", cost, energy, verb="carve")
+        if which == PROMISE_RING:
+            ok, msg = carve_promise_ring(state, actor, rules, crops)
+        else:
+            ok, msg = carve_self_reliance_ring(state, actor, rules, crops)
+        if ok and cost:
+            player_slot(state, actor)["energy"] = energy - cost
+        return ok, msg
+    if verb == "call":
+        from rings import call_ringbearer, call_energy
+        text = " ".join(args).lower().replace("'s", "").replace("-", " ")
+        if "ringbearer" not in text and text.strip() not in {"ring", "partner"}:
+            return False, "Usage: call ringbearer"
+        cost = call_energy(rules)
+        energy = int(player_slot(state, actor)["energy"])
+        if cost > energy:
+            return False, energy_short_message("call", cost, energy, verb="call")
+        ok, msg = call_ringbearer(state, actor, rules)
+        if ok and cost:
+            player_slot(state, actor)["energy"] = energy - cost
+        return ok, msg
     if verb == "equip":
         from gear import equip_from_pack, GEAR_SLOTS
         # equip pack 2 hands  /  equip pack 2 boots
@@ -7268,12 +7349,12 @@ def do_action(
         if len(words) >= 3 and words[0] == "pack" and words[2] in GEAR_SLOTS:
             ok, msg = equip_from_pack(state, actor, words[1], words[2], rules)
             return ok, msg
-        return False, "Usage: equip pack <slot> clothes|boots|hands"
+        return False, "Usage: equip pack <slot> clothes|boots|hands|ring"
     if verb == "unequip":
         from gear import unequip_to_pack, GEAR_SLOTS
         kind = (args[0].lower() if args else "")
         if kind not in GEAR_SLOTS:
-            return False, "Usage: unequip clothes|boots|hands"
+            return False, "Usage: unequip clothes|boots|hands|ring"
         ok, msg = unequip_to_pack(state, actor, kind, rules)
         return ok, msg
 
@@ -7559,12 +7640,12 @@ def do_action(
         from chest import move_pack_chest_slot
         from inventory import transfer_inventory_slot
         words = [w.lower() for w in args]
-        stores = {"pack", "chest", "clothes", "boots", "hands"}
+        stores = {"pack", "chest", "clothes", "boots", "hands", "ring"}
         if len(words) != 4 or words[0] not in stores or words[2] not in stores:
             return False, (
                 "Usage: transfer pack <slot> chest <slot>, "
                 "transfer pack <slot> pack <slot>, "
-                "or transfer pack <slot> boots|clothes|hands"
+                "or transfer pack <slot> boots|clothes|hands|ring"
             )
         if "chest" in (words[0], words[2]):
             ok, msg = move_pack_chest_slot(state, actor, words[0], words[1], words[2], words[3], rules)
@@ -7587,7 +7668,7 @@ def do_action(
             False,
             "Unknown action. Try look, move, go cabin, go town, go north, enter cabin, leave cabin, enter mine, climb, mine, rest, "
             "strike, forge, till, plant, water, harvest, pluck, unearth, fertilize, chop, forage, "
-            "eat, buy, sell, sell now, take, drop, craft, recipes, build chest, build table, upgrade chest, lay oak floor (or chestnut / maple), enchant, equip, fuel fireplace, fuel stove, or end turn.",
+            "eat, buy, sell, sell now, take, drop, craft, recipes, build chest, build table, upgrade chest, lay oak floor (or chestnut / maple), enchant, carve, call ringbearer, equip, fuel fireplace, fuel stove, or end turn.",
         )
 
     if ok and cost:

@@ -14,7 +14,11 @@ from typing import Any
 SLOT_CLOTHES = "clothes"
 SLOT_BOOTS = "boots"
 SLOT_HANDS = "hands"
-GEAR_SLOTS = (SLOT_CLOTHES, SLOT_BOOTS, SLOT_HANDS)
+SLOT_RING = "ring"
+GEAR_SLOTS = (SLOT_CLOTHES, SLOT_BOOTS, SLOT_HANDS, SLOT_RING)
+
+PROMISE_RING = "promise_ring"
+SELF_RELIANCE_RING = "ring_of_self_reliance"
 
 LEATHER_BOOTS = "leather_boots"
 HIKING_BOOTS = "hiking_boots"
@@ -58,7 +62,40 @@ BOOTS = {
     },
 }
 
+# Rings are carved at the Creation Table (see rings.py). They have their own
+# worn slot, so wearing one never takes the place of a tool in the hands.
+RINGS = {
+    PROMISE_RING: {
+        "name": "Promise Ring",
+        "name_plural": "Promise Rings",
+        "description": (
+            "A ring carved from Pure Runestone Ore under the aurora, one for each of you. "
+            "It gives no bonus of its own. When both of you wear one, sleeping close in the "
+            "cabin turns magic, and once a year Ringbearer's Call takes you to your partner's side."
+        ),
+    },
+    SELF_RELIANCE_RING: {
+        "name": "ring of self-reliance",
+        "name_plural": "rings of self-reliance",
+        "description": (
+            "A ring carved alone from Pure Runestone Ore on a new moon night. "
+            "Wearing it adds 20 to your energy cap. It cannot be worn together with a Promise Ring."
+        ),
+    },
+}
+
 ENCHANT_NIMBLE = "nimble"
+
+
+def is_ring(item: str | None) -> bool:
+    return (item or "") in RINGS
+
+
+def ring_info(item: str | None) -> dict | None:
+    item = item or ""
+    if item not in RINGS:
+        return None
+    return dict(RINGS[item])
 
 
 def is_clothes(item: str | None) -> bool:
@@ -158,6 +195,8 @@ def gear_of(state: dict, player: str | None, kind: str) -> dict | None:
         stack = _as_stack(raw, allowed=CLOTHES)
     elif kind == SLOT_BOOTS:
         stack = _as_stack(raw, allowed=BOOTS)
+    elif kind == SLOT_RING:
+        stack = _as_stack(raw, allowed=RINGS)
     else:
         from inventory import is_tool
 
@@ -251,6 +290,9 @@ def migrate_player_gear(state: dict, rules: dict | None = None) -> bool:
             changed = True
         if SLOT_HANDS not in slot:
             slot[SLOT_HANDS] = None
+            changed = True
+        if SLOT_RING not in slot:
+            slot[SLOT_RING] = None
             changed = True
         raw_xp = slot.get("xp")
         if not isinstance(raw_xp, dict):
@@ -351,7 +393,7 @@ def equip_from_pack(
 
     dest = str(dest or "").strip().lower()
     if dest not in GEAR_SLOTS:
-        return False, "Equip to clothes, boots, or hands."
+        return False, "Equip to clothes, boots, hands, or ring."
     idx, err = _pack_index(pack_n)
     if err:
         return False, err
@@ -368,6 +410,8 @@ def equip_from_pack(
         return False, f"{item_label(item, state=state)} are not boots."
     if dest == SLOT_HANDS and not is_tool(item):
         return False, f"{item_label(item, state=state)} cannot be held in your hands."
+    if dest == SLOT_RING and not is_ring(item):
+        return False, f"{item_label(item, state=state)} is not a ring."
     worn = gear_of(state, player, dest)
     pack[idx - 1] = worn  # may be None
     set_gear(state, player, dest, src)
@@ -377,6 +421,8 @@ def equip_from_pack(
         return True, f"You take the {label} in your hands."
     if dest == SLOT_BOOTS:
         return True, f"You pull on the {label}."
+    if dest == SLOT_RING:
+        return True, f"You slip the {label} on."
     return True, f"You put on the {label}."
 
 
@@ -391,7 +437,7 @@ def unequip_to_pack(
 
     kind = str(kind or "").strip().lower()
     if kind not in GEAR_SLOTS:
-        return False, "Unequip clothes, boots, or hands."
+        return False, "Unequip clothes, boots, hands, or ring."
     worn = gear_of(state, player, kind)
     if not worn:
         return False, f"Nothing is in your {kind} slot."
@@ -405,6 +451,8 @@ def unequip_to_pack(
     label = item_label(worn.get("item"), state=state)
     if kind == SLOT_HANDS:
         return True, f"You put the {label} away."
+    if kind == SLOT_RING:
+        return True, f"You take off the {label}."
     return True, f"You take off the {label}."
 
 
@@ -417,12 +465,19 @@ def gear_view(state: dict, player: str | None, rules: dict | None = None) -> dic
         if not stack:
             return None
         out = dict(stack)
+        if is_ring(out.get("item")):
+            from rings import ring_tooltip
+
+            tip = ring_tooltip(out, state, rules)
+            if tip:
+                out["tooltip"] = tip
         return out
 
     return {
         "clothes": _copy(gear_of(state, player, SLOT_CLOTHES)),
         "boots": _copy(gear_of(state, player, SLOT_BOOTS)),
         "hands": _copy(gear_of(state, player, SLOT_HANDS)),
+        "ring": _copy(gear_of(state, player, SLOT_RING)),
         "pack": [(_copy(s) if s else None) for s in pack_of(state, player, rules)],
         "xp": xp_view(state, player, rules),
     }

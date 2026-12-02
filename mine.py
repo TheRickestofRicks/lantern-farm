@@ -50,6 +50,7 @@ ORE_LABELS = {
     "iron_ore": "iron ore",
     "gold_ore": "gold ore",
     "runestone_ore": "runestone ore",
+    "pure_runestone_ore": "pure runestone ore",
     "stone": "stone",
     "quartz": "quartz",
 }
@@ -226,6 +227,41 @@ def runestone_chance(floor: int, rules: dict | None = None) -> int:
         if lo <= f <= hi:
             return max(0, chance)
     return 0
+
+
+def runestone_drop_rules(rules: dict | None = None) -> dict:
+    """{min, max, pure_chance}: ordinary ore per runestone rock, and the percent
+    chance a rock gives 1 Pure Runestone Ore instead."""
+    cfg = mine_rules(rules).get("runestone_drop") if mine_rules(rules) else None
+    out = {"min": 1, "max": 3, "pure_chance": 10}
+    if isinstance(cfg, dict):
+        for key in out:
+            try:
+                out[key] = int(cfg.get(key, out[key]))
+            except (TypeError, ValueError):
+                pass
+    out["min"] = max(1, out["min"])
+    out["max"] = max(out["min"], out["max"])
+    out["pure_chance"] = max(0, min(100, out["pure_chance"]))
+    return out
+
+
+def runestone_drop(state: dict, floor: int, row: int, col: int, rules: dict | None = None) -> tuple[str, int]:
+    """What breaking a runestone rock gives, before any pickaxe yield enchant.
+
+    On a pure_chance in 100 roll it is 1 pure_runestone_ore; otherwise it is
+    min..max runestone_ore. Rolled from the farm seed and the rock's tile, like
+    the quartz roll, so it is deterministic.
+    """
+    cfg = runestone_drop_rules(rules)
+    season, year = _season_key(state)
+    seed = int(state.get("weather_seed") or 0)
+    pure = mine_hash(seed, season, year, floor, row, col, 6603) % 100
+    if pure < cfg["pure_chance"]:
+        return "pure_runestone_ore", 1
+    span = cfg["max"] - cfg["min"] + 1
+    n = cfg["min"] + mine_hash(seed, season, year, floor, row, col, 6604) % span
+    return "runestone_ore", n
 
 
 def quartz_chance(rules: dict | None = None) -> int:
@@ -842,8 +878,14 @@ def mine_rock(state: dict, player: str, rules: dict | None = None) -> tuple[bool
             f"{display_name(player)} needs {indefinite(item_label(TOOL_PICKAXE, state=state))} in their backpack to break rock. "
             "Buy one from the shop after finding the mine entrance."
         )
-    got = yield_with_upgrade(state, TOOL_PICKAXE, 1, rules, player=player)
     item = rock
+    base_got = 1
+    if rock == "runestone_ore":
+        item, base_got = runestone_drop(state, floor, row, col, rules)
+    # Pure ore is always exactly 1; the yield enchant only helps ordinary drops.
+    got = base_got if item == "pure_runestone_ore" else yield_with_upgrade(
+        state, TOOL_PICKAXE, base_got, rules, player=player
+    )
     if rock == "stone" and 1 <= int(floor) <= 4:
         season, year = _season_key(state)
         seed = int(state.get("weather_seed") or 0)
@@ -912,7 +954,7 @@ def _splash_mine(state: dict, player: str, floor: int, row: int, col: int, rules
 
 
 def rest_at_lantern(state: dict, player: str, rules: dict | None = None) -> tuple[bool, str]:
-    from engine import player_where, player_slot, display_name, log_append, max_energy, load_rules
+    from engine import player_where, player_slot, display_name, log_append, max_energy, player_base_cap, load_rules
 
     rules = rules or load_rules()
     if player_area(state, player) != AREA_MINE:
@@ -931,7 +973,7 @@ def rest_at_lantern(state: dict, player: str, rules: dict | None = None) -> tupl
     rests = mine.setdefault("rests", {})
     if rests.get(key):
         return False, f"{display_name(player)} has already rested at this lantern today."
-    cap = max_energy(rules)
+    cap = player_base_cap(state, player, rules)
     energy = int(slot.get("energy") or 0)
     if energy >= cap:
         return False, f"{display_name(player)} is already at full energy."
