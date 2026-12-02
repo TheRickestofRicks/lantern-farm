@@ -7258,9 +7258,10 @@ def do_action(
 ) -> tuple[bool, str]:
     """Apply one command, then charge the actor's clock for it (see daytime.py).
 
-    An action takes as many game minutes as it costs energy (walking: one per
-    tile), doubled outdoors at night. Staying awake for 24 hours passes you
-    out where you stand for 12 hours.
+    An action takes minutes_per_energy (2) game minutes per energy spent
+    (walking is derived the same way: one tile is 5 energy, so 10 minutes),
+    doubled outdoors at night. Staying awake for 24 hours passes you out
+    where you stand for 12 hours.
     """
     rules = rules or load_rules()
     import daytime

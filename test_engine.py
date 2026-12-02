@@ -15112,20 +15112,24 @@ class TimeMechanics(unittest.TestCase):
         self.assertTrue(ok, msg)
         spent = before - self.slot1["energy"]
         self.assertGreater(spent, 0)
-        self.assertEqual(self.slot1["minute"], 60 + spent)
+        rate = self.dt.minutes_per_energy(self.rules)
+        self.assertEqual(rate, 2)
+        self.assertEqual(self.slot1["minute"], 60 + spent * rate)
         self.assertEqual(self.slot2["minute"], 60)
 
     def test_free_actions_cost_no_minutes(self):
         self._act("look")
         self.assertEqual(self.slot1["minute"], 60)
 
-    def test_walking_is_one_minute_per_tile(self):
+    def test_walking_is_ten_minutes_per_tile(self):
         stand(self.state, P1, 2, 1)
         before = self.slot1["energy"]
         ok, msg = self._act("move right")
         self.assertTrue(ok, msg)
-        self.assertGreater(before - self.slot1["energy"], 0)
-        self.assertEqual(self.slot1["minute"], 61)
+        step = engine.step_energy(self.rules)
+        self.assertEqual(before - self.slot1["energy"], step)
+        rate = self.dt.minutes_per_energy(self.rules)
+        self.assertEqual(self.slot1["minute"], 60 + step * rate)
 
     def test_night_doubles_outdoor_minutes_but_not_energy(self):
         self._till_ready()
@@ -15136,7 +15140,8 @@ class TimeMechanics(unittest.TestCase):
         ok, msg = self._act("till 3 3")
         self.assertTrue(ok, msg)
         spent = before - self.slot1["energy"]
-        self.assertEqual(self.slot1["minute"], 190 + 2 * spent)
+        rate = self.dt.minutes_per_energy(self.rules)
+        self.assertEqual(self.slot1["minute"], 190 + 2 * spent * rate)
 
     def test_early_morning_before_sunrise_is_night_too(self):
         self.slot1["minute"] = 30
@@ -15147,16 +15152,18 @@ class TimeMechanics(unittest.TestCase):
     def test_indoors_and_the_mine_never_double(self):
         night = 200
         args = (self.state, P1, "till", 10, night)
-        self.assertEqual(self.dt.action_minutes(*args, "farm", self.rules), 20)
-        self.assertEqual(self.dt.action_minutes(*args, "hills", self.rules), 20)
-        self.assertEqual(self.dt.action_minutes(*args, "town", self.rules), 20)
-        self.assertEqual(self.dt.action_minutes(*args, "cabin", self.rules), 10)
-        self.assertEqual(self.dt.action_minutes(*args, "mine", self.rules), 10)
-        self.assertEqual(self.dt.action_minutes(self.state, P1, "till", 10, 100, "farm", self.rules), 10)
+        rate = self.dt.minutes_per_energy(self.rules)
+        self.assertEqual(self.dt.action_minutes(*args, "farm", self.rules), 10 * rate * 2)
+        self.assertEqual(self.dt.action_minutes(*args, "hills", self.rules), 10 * rate * 2)
+        self.assertEqual(self.dt.action_minutes(*args, "town", self.rules), 10 * rate * 2)
+        self.assertEqual(self.dt.action_minutes(*args, "cabin", self.rules), 10 * rate)
+        self.assertEqual(self.dt.action_minutes(*args, "mine", self.rules), 10 * rate)
+        self.assertEqual(self.dt.action_minutes(self.state, P1, "till", 10, 100, "farm", self.rules), 10 * rate)
 
     def test_hooks_default_to_no_change(self):
         self.assertEqual(self.dt.tool_minute_factor(self.state, P1, "till", self.rules), 1.0)
         self.assertFalse(self.dt.lantern_removes_night_penalty(self.state, P1))
+        self.assertEqual(self.dt.minutes_per_energy(self.rules), 2)
 
     def test_sleep_projection_and_penalty_maths(self):
         # Spring: the next sunrise is minute 60, so sleep = minutes left + 60.
@@ -15266,7 +15273,8 @@ class TimeMechanics(unittest.TestCase):
         self.assertNotIn("falls asleep where they stand", msg)
         self.assertEqual(self.state["current_player"], P1)
         clock = self.dt.format_clock(self.slot1["minute"], self.rules)
-        self.assertTrue(clock.startswith("00:") or clock.startswith("01:"), clock)
+        # A 10-energy till at night is 40 minutes, so 239 becomes 03:54.
+        self.assertRegex(clock, r"^0[0-3]:")
         self.assertTrue(self.dt.is_night(self.state, P1, self.rules))
 
     def test_staying_up_past_midnight_still_gets_cabin_comforts(self):

@@ -94,7 +94,7 @@ First version (LUM-76). Every number is in `rules.json` under `time`.
 
 **Your clock.** Each player has their own clock. A day is 240 game minutes, shown as a 24-hour clock (one game minute is 6 real minutes, so minute 60 is 06:00 and minute 120 is 12:00). You can stay up past minute 240: those extra minutes are already on the next morning's clock (minute 260 is 02:00), and that stretch of morning is gone. Both of you still end the day together: it turns when you have both ended your turn or passed out. Each of you can wake at a different time the next day.
 
-**Actions cost minutes.** An action takes as many minutes as it costs energy (1 energy = 1 minute). Walking is 1 minute per tile. Free actions (eating, looking, ending your turn) cost no minutes. Better tools will later cut the minutes without changing the energy cost (not built yet).
+**Actions cost minutes.** An action takes 2 game minutes per energy it spends (`time.minutes_per_energy` in `rules.json`). Walking is derived the same way: one tile costs 5 energy, so 10 minutes. Free actions (eating, looking, ending your turn) cost no minutes. Outdoor actions at night still take double the minutes (4 minutes per energy). 120 energy fills a 240-minute day; summer daylight is about 80 energy and winter about 43, so time is the gentle limit, and tools that later save minutes (without changing energy) are the upgrade. That hook is in place but not built yet.
 
 **Daylight.** Every season is centred on midday (minute 120).
 

@@ -629,6 +629,7 @@
   "time": {
     "day_minutes": 240,
     "real_minutes_per_minute": 6,
+    "minutes_per_energy": 2,
     "daylight": {
       "spring": [60, 180],
       "summer": [40, 200],

@@ -7,8 +7,10 @@ morning's clock (260 is 02:00). Both players' days still turn together, when
 both have ended their turn or passed out.
 
 
-- Actions cost minutes equal to the energy they spend (1 energy = 1 minute).
-  Walking is 1 minute per tile. Free actions cost 0. Hooks: tool_minute_factor
+- Actions cost minutes_per_energy (2) minutes per energy spent. Walking is
+  derived the same way (1 tile is 5 energy, so 10 minutes). Free actions cost
+  0. Night doubling still applies (4 minutes per energy outdoors at night).
+  Hooks: tool_minute_factor
   (later, better tools shave minutes without changing energy) and
   lantern_removes_night_penalty (later, a carried lantern).
 - Outdoor actions between sunset and sunrise take double minutes (not energy).
@@ -73,6 +75,11 @@ def day_minutes(rules: dict | None = None) -> int:
 
 def real_minutes_per_minute(rules: dict | None = None) -> int:
     return max(1, _int(time_cfg(rules), "real_minutes_per_minute", 6))
+
+
+def minutes_per_energy(rules: dict | None = None) -> int:
+    """Game minutes charged per energy spent (walking: per tile times step energy)."""
+    return max(1, _int(time_cfg(rules), "minutes_per_energy", 2))
 
 
 def _sleep_cfg(rules: dict | None = None) -> dict:
@@ -236,17 +243,23 @@ def action_minutes(
     area: str | None,
     rules: dict | None = None,
 ) -> int:
-    """Minutes an action takes: its energy (walking: tiles), doubled outdoors at night."""
+    """Minutes an action takes: energy times minutes_per_energy, doubled outdoors at night.
+
+    Walking is derived the same way: tiles times step energy, then times the
+    minutes-per-energy rate (one tile is 5 energy, so 10 minutes).
+    """
     spent = max(0, int(energy_spent))
     if spent <= 0:
         return 0
+    rate = minutes_per_energy(rules)
     if verb in MOVE_VERBS:
         from engine import step_energy
 
         step = max(1, int(step_energy(rules)))
-        base = max(1, -(-spent // step))
+        tiles = max(1, -(-spent // step))
+        base = tiles * step * rate
     else:
-        base = spent
+        base = spent * rate
     factor = tool_minute_factor(state, player, verb, rules)
     minutes = max(1, int(round(base * factor)))
     if (
