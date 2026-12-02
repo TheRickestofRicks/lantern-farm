@@ -43,6 +43,8 @@ Verified against the git log. Details live in "In (2026-12-02)" and in the Fixed
 - Ring of self-reliance: carved alone on a new moon night (1 pure ore, 40 energy); worn, it adds a flat +20 to the energy cap. It shares the ring slot with the Promise Ring, so the two can never be worn together.
 - Art for pure runestone ore, Promise Ring and ring of self-reliance in Storybook (image-generated) and Classic (drawn in code).
 - Also in today (morning): per-tool forge tiers (including the shovel); tree species, honour-store tree seeds, autumn chestnut drop / roasting / sprouting; streamer mode (Privacy toggle in Settings).
+- Two-stage cabin table (Rick, 2026-12-02): a new farm starts with an empty tile at row 2 col 2. `build table` there costs 5 wood and 25 energy (same energy as the chest) and places a Crafting Table. `upgrade table` costs 2 runestone ore and 5 energy and turns it into the Creation Table, which keeps all the existing runestone, enchant and ring-carving work. The plain Crafting Table has no crafting of its own yet (kitchen recipes stay at the kitchen). Existing saves that already have the Creation Table keep it as the upgraded stage. Storybook art for the Crafting Table is Rick's (no runestones on the table); Classic is the existing table drawing without the runestone decorations. The existing Creation Table art (with the two runestones) is kept for stage 2.
+- Dark crescent sides: the dark crescent icon is lit on the left on odd moon cycles and on the right on even cycles. The name stays "dark crescent"; the tooltip can say left or right.
 
 ### In progress
 
@@ -171,7 +173,7 @@ High means it goes in next; medium means it's wanted soon but waits on something
 | Low | Cabin cellar (casks, drying racks, mushroom logs, root bins, spoilage) | Big system. Spoilage needs care so it stays gentle. |
 | Low | Fireplace fuel storage, propane stove, well-rested bed | Comfort upgrades; the current loop works without them. |
 | Low | Seed maker and seed potatoes | Wait until money gets tight enough that seeds matter. |
-| Low | Basic crafting table first | Only changes new games. |
+| In | Basic crafting table first | In (2026-12-02): new games build a Crafting Table (5 wood, 25 energy), then upgrade to the Creation Table (2 runestone ore, 5 energy). Existing saves keep the Creation Table. |
 | Low | Magic system, rune altars, befriending slimes, more runestones | Big, interlinked, and "play with the current rate first" still stands. Scope them together later. |
 | Low | Rings, jewellery and the moon cycle | Lovely, but needs aurora nights in play and the magic groundwork. |
 | Low | Hill orchard and hanami | Needs a full year of seasons to be worth it. |
@@ -183,7 +185,7 @@ High means it goes in next; medium means it's wanted soon but waits on something
 
 ## In (2026-12-02)
 
-- Moon cycle (Rick and Lumen, agreed 2026-11-27, built 2026-12-02): five phases, one a day, so three cycles per 15-day season; deterministic from the absolute day (day 1 is a new moon). Phase shows in `look` ("Moon: ..."), the forecast lines and tiles, and the web status bar. The moon indicator uses small inline SVG icons that work in both art styles. New and full moons can gate more crafts and events later (night foraging, mushroom flushes).
+- Moon cycle (Rick and Lumen, agreed 2026-11-27, built 2026-12-02): five phases, one a day, so three cycles per 15-day season; deterministic from the absolute day (day 1 is a new moon). Phase shows in `look` ("Moon: ..."), the forecast lines and tiles, and the web status bar. The moon indicator uses small inline SVG icons that work in both art styles. The dark crescent is lit on the left on odd cycles and on the right on even cycles (the name stays "dark crescent"; the tooltip can say which side). New and full moons can gate more crafts and events later (night foraging, mushroom flushes).
 - Runestone drops (Rick, 2026-11-28; built 2026-12-02): a runestone rock gives 1-3 runestone ore, or on a 1-in-10 roll 1 Pure Runestone Ore instead. Rates are in `rules.json` (`mine.runestone_drop`: min 1, max 3, pure_chance 10). The pickaxe yield enchant only adds to ordinary ore. The depth tally was not needed to pick 1-3.
 - Pure Runestone Ore: new item `pure_runestone_ore`, sells for 150G. Perfectly smooth, no markings.
 - Promise Rings (Rick and Lumen, decided 2026-11-28 and 2026-12-02; built 2026-12-02): `carve promise ring` at the Creation Table, aurora night only, both players on the table tile, 1 Pure Runestone Ore and 40 energy from the carver (`rules.json` `rings.promise`). Each player gets one ring, which waits in their backpack until put on; the rings are stamped with the forge day (shown in the tooltip). They give no stat bonus. The game has no vow text or ceremony; the vows stay between the players. Neither player may already own a Promise Ring or be wearing the ring of self-reliance.
@@ -215,9 +217,12 @@ High means it goes in next; medium means it's wanted soon but waits on something
 - Chestnut harvest: a grown chestnut tree drops one chestnut each autumn. Forage it, roast it at the kitchen (roasted chestnuts), or plant it. A callback to Rick and Lumen's chestnut date.
 - Unique tools: every hoe, watering can, axe, shovel and pickaxe carries its own forge tier on the item. The forge only upgrades a tool you carry (hands or backpack), and it upgrades the copy you would use (hands first, then your best one in the backpack). Ore can still come from the chest. The shovel can now be forged too: unearthing costs 5 / 4 / 3 / 2 energy by tier (a hills stump 20 / 16 / 12 / 8). Old saves move the farm-wide tiers onto the tools they already have.
 
+- Two-stage cabin table (Rick, decided 2026-12-02): new games start with an empty tile at cabin row 2 col 2. Standing there, `build table` spends 5 wood and 25 energy (`rules.json` `creation.table.build`, `action_energy.build_table`) and places a Crafting Table. Standing there again, `upgrade table` spends 2 runestone ore and 5 energy (`creation.table.upgrade`, `action_energy.upgrade_table`) and turns it into the Creation Table. Runestone crafting, enchants and ring carving stay locked until that upgrade. The Crafting Table is only the base stage for now (no separate basic recipes). Existing saves that already have `table_built` keep the Creation Table. Art: Storybook Crafting Table is Rick's painted table without the two runestones; Classic is the same SVG table without those decorations; stage 2 keeps the existing Creation Table art in both packs.
+- Dark crescent sides (Rick, 2026-12-02): odd cycles show the crescent lit on the left, even cycles on the right.
+
 ## In (2026-11-27)
 
-- Creation Table at cabin row 2 col 2, free to build. Craft runestones from runestone ore any day (1 ore, 5 energy).
+- Creation Table at cabin row 2 col 2, free to build. Craft runestones from runestone ore any day (1 ore, 5 energy). Replaced on 2026-12-02 by the two-stage Crafting Table / Creation Table (see In (2026-12-02)); existing saves that already had it keep the Creation Table.
 - Inventory window (I, and a button left of Chest): clothes, boots, and hands plus the four general backpack slots. Art style lives in Settings. Leather boots are equipped on migrate so walking still costs 5. The cabin chest now costs 5 wood and 25 energy to build.
 - Hiking boots (50G at the honour store) cost 4 energy in the hills and the mine. Nimble (overall level 10, 10 runestones, 100 energy, Creation Table on an aurora night) subtracts 1 from a paid step; cabin walking stays free.
 - Cosmetic clothes via `starting_clothes` in the player config. Lumen starts in a blue sweater; the other farm player can start in a green hoodie the same way.
@@ -302,8 +307,8 @@ Needs time of day first. Food gives two kinds of energy: fast energy arrives rig
 - Open question: a 30-minute nap in bed gives +15, so the chair needs its own niche (usable while the bed is taken, or a cozy bonus by the fire) or becomes decoration only.
 - The table is now the small dining table, a kitchen upgrade (see Cabin cellar).
 
-## Idea: basic crafting table first (Rick, 2026-11-27)
-- Today the creation table is free from the start. Later, start with a plain basic crafting table instead, and unlock the creation table as an upgrade to it.
+## Idea: basic crafting table first (Rick, 2026-11-27; In 2026-12-02)
+- ~~Today the creation table is free from the start. Later, start with a plain basic crafting table instead, and unlock the creation table as an upgrade to it.~~ In (2026-12-02): new games build a Crafting Table, then upgrade it to the Creation Table. Existing saves keep the Creation Table.
 - Sprite idea: `docs/art-ideas/basic_crafting_table.png`, a wooden bench with a hammer-and-chisel tool box, a lantern and a small copper nugget. It hints that ore exists but shows nothing magic, so enchanting stays a surprise.
 
 ## Idea: seed potatoes (Rick, 2026-11-27)

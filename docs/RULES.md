@@ -305,7 +305,7 @@ Grey slimes appear from floor 6 on, never on safe floors. A slime has 20 HP and 
 
 ## Runestones and enchanting
 
-The Creation Table sits in the middle of the cabin (row 2, column 2). It is free to build if it is not already there. Craft runestones here any day: 1 runestone ore becomes 1 runestone, for 5 energy.
+A Crafting Table can be built in the middle of the cabin (row 2, column 2) by standing on that tile and using `build table` (5 wood, 25 energy). Upgrade it with `upgrade table` (2 runestone ore, 5 energy) to make the Creation Table. Until it is upgraded, the table has no runestone, enchant or ring-carving work. Craft runestones at the Creation Table any day: 1 runestone ore becomes 1 runestone, for 5 energy. Farms that already have the Creation Table keep it.
 
 Enchanting happens only on an aurora night, at the table:
 
@@ -321,7 +321,7 @@ Carving rings (also at the table, see Rings and the moon below) needs Pure Runes
 
 ## Rings and the moon
 
-**The moon.** Every day has a moon phase, five days to a cycle: new moon, waxing moon, full moon, waning moon, dark crescent. Day 1 is a new moon, so a 15-day season holds three cycles. It is worked out from the day number, so it needs no saving. `look` shows it ("Moon: full moon (night 3 of 5)."), and so do the forecast and the web status bar.
+**The moon.** Every day has a moon phase, five days to a cycle: new moon, waxing moon, full moon, waning moon, dark crescent. Day 1 is a new moon, so a 15-day season holds three cycles. It is worked out from the day number, so it needs no saving. `look` shows it ("Moon: full moon (night 3 of 5)."), and so do the forecast and the web status bar. The dark crescent is lit on the left on odd cycles and on the right on even cycles; the name stays "dark crescent".
 
 **Pure Runestone Ore.** A runestone rock gives 1 to 3 runestone ore. On a 1 in 10 roll it gives 1 Pure Runestone Ore instead (a perfectly smooth stone with no markings; the stall pays 150G, but rings are what it is for). The pickaxe yield enchant adds to ordinary ore only. The rates are in `rules.json` under `mine.runestone_drop`.
 
@@ -372,7 +372,7 @@ The cabin is its own 3×3 room. Enter from the farm cabin tile; you arrive at th
 ```
       col 1          col 2              col 3
 row 1 double bed     chest              floor (reserved for a display case)
-row 2 floor          Creation Table     fireplace
+row 2 floor          Crafting Table / Creation Table     fireplace
 row 3 door           kitchen            floor
 ```
 
