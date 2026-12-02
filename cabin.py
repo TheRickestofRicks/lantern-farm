@@ -3,13 +3,14 @@
 See docs/plan-hills-and-mine.md. Layout (rows top to bottom, columns left
 to right):
 
-    (1,1) double bed    (1,2) chest         (1,3) empty floor
-    (2,1) free floor    (2,2) Creation Table (2,3) fireplace
-    (3,1) door          (3,2) kitchen       (3,3) free floor
+    (1,1) single beds or a double bed    (1,2) chest         (1,3) empty floor
+    (2,1) free floor    (2,2) Crafting / Creation Table      (2,3) fireplace
+    (3,1) door          (3,2) kitchen                        (3,3) free floor
 
 The top-right floor tile is reserved for a buildable display case later.
 Movement inside costs no energy. Being anywhere in the interior counts as
-"in the cabin" for sleep and together rest.
+"in the cabin" for sleep. Sleeping close also needs a double bed and both
+players on that tile (and Promise Rings).
 """
 
 from __future__ import annotations
@@ -80,7 +81,7 @@ def lay_floor(state: dict, player: str, kind: str | None, rules: dict | None = N
 
 
 KIND_LABEL = {
-    "bed": "double bed",
+    "bed": "bed",
     "chest": "chest",
     "table": "Creation Table",
     "fireplace": "fireplace",
@@ -146,6 +147,9 @@ def get_cabin_tile(state: dict, row: int, col: int) -> dict:
     elif kind == "table":
         from creation import table_stage
         tile["table_stage"] = table_stage(state)
+    elif kind == "bed":
+        from beds import bed_kind
+        tile["bed_kind"] = bed_kind(state)
     return tile
 
 
@@ -183,6 +187,9 @@ def _cabin_kind_label(kind: str, state: dict | None = None) -> str:
         from creation import table_display_name, table_is_built
         if table_is_built(state):
             return table_display_name(state)
+    if kind == "bed":
+        from beds import bed_display_name
+        return bed_display_name(state)
     return KIND_LABEL.get(kind, "floor")
 
 
@@ -217,7 +224,21 @@ def describe_cabin_tile(state: dict, row: int, col: int) -> str:
     kind = cabin_tile_kind(row, col, state)
     place = describe_cabin_place(row, col, state)
     if kind == "bed":
-        body = f"{place} — a double bed. Ending your turn anywhere inside is still cabin sleep."
+        from beds import bed_is_double, bed_is_single
+        if bed_is_single(state):
+            body = (
+                f"{place} — two single beds side by side. Ending your turn anywhere "
+                "inside is still cabin sleep. Upgrade to a double bed (15 wood) to sleep close."
+            )
+        elif bed_is_double(state):
+            body = (
+                f"{place} — a double bed. Ending your turn anywhere inside is still cabin sleep. "
+                "Sleeping close needs Promise Rings and both of you in this bed."
+            )
+        else:
+            body = (
+                f"{place} — a clear space for beds (build single beds here for 5 wood)."
+            )
     elif kind == "chest":
         body = f"{place} — the cabin chest. Open it from this tile."
     elif kind == "table":
@@ -289,7 +310,7 @@ def cabin_summary(state: dict) -> str:
     for name in known_players():
         if player_area(state, name) == AREA_CABIN:
             row, col = player_where(state, name)
-            who.append(f"{display_name(name)} is {describe_cabin_where(row, col)}")
+            who.append(f"{display_name(name)} is {describe_cabin_where(row, col, state)}")
     if who:
         bits.append("; ".join(who) + ".")
     return " ".join(bits)

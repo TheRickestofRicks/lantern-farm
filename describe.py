@@ -58,7 +58,7 @@ WEATHER_WORDS = {
     "cloud": "overcast",
     "rain": "rain (every plot is watered this morning)",
     "storm": "a storm (every plot is watered this morning)",
-    "snow": "snow (soil stays wet, but crops don't grow today)",
+    "snow": "snow",
 }
 
 FORECAST_WORDS = {
@@ -66,7 +66,7 @@ FORECAST_WORDS = {
     "cloud": "overcast",
     "rain": "rain",
     "storm": "storm",
-    "snow": "snow (soil stays wet, but crops don't grow)",
+    "snow": "snow",
 }
 
 INVENTORY_ORDER = [
@@ -533,7 +533,7 @@ def turn_header_lines(state: dict, crops: dict | None = None, viewer: str | None
     places = []
     for name in known_players():
         prow, pcol = player_where(state, name)
-        places.append(f"{display_name(name)} is {describe_area_where(player_area(state, name), prow, pcol)}")
+        places.append(f"{display_name(name)} is {describe_area_where(player_area(state, name), prow, pcol, state=state)}")
     if places:
         lines.append(", ".join(places) + ".")
     lines.extend(ready_status_lines(state))

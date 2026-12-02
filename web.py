@@ -1517,8 +1517,8 @@ PAGE = r"""<!DOCTYPE html>
     </div>
   </div>
   <script>
-    const weatherWord = {sun: "clear and sunny", cloud: "overcast", rain: "rain", storm: "a storm", snow: "snow (soil stays wet, but crops don't grow today)", aurora: "an aurora night (clear)"};
-    const forecastWord = {sun: "clear", cloud: "overcast", rain: "rain", storm: "storm", snow: "snow (soil stays wet, but crops don't grow)", aurora: "aurora night"};
+    const weatherWord = {sun: "clear and sunny", cloud: "overcast", rain: "rain", storm: "a storm", snow: "snow", aurora: "an aurora night (clear)"};
+    const forecastWord = {sun: "clear", cloud: "overcast", rain: "rain", storm: "storm", snow: "snow", aurora: "aurora night"};
     const PLAYERS = __PLAYERS_JSON__;
     const ROWS = __ROWS__;
     const COLS = __COLS__;
@@ -1756,8 +1756,19 @@ PAGE = r"""<!DOCTYPE html>
           tier = tierMatch[1];
           rest = "chest";
         }
+        let stage = "";
+        if (rest.slice(-9) === "_crafting") {
+          rest = rest.slice(0, -9);
+          stage = "crafting";
+        } else if (rest.slice(-6) === "_basic") {
+          rest = rest.slice(0, -6);
+          stage = "crafting";
+        } else if (rest.slice(-7) === "_single") {
+          rest = rest.slice(0, -7);
+          stage = "single";
+        }
         const tiles = {floor: 1, bed: 1, chest: 1, table: 1, fireplace: 1, door: 1, kitchen: 1};
-        if (tiles[rest]) return {kind: "cabin_interior", tile: rest, fire: fire, tier: tier, floorKind: floorKind};
+        if (tiles[rest]) return {kind: "cabin_interior", tile: rest, fire: fire, tier: tier, stage: stage, floorKind: floorKind};
       }
       if (key === "cabin" || key.indexOf("cabin_") === 0) {
         let weather = "sun";
@@ -1908,11 +1919,17 @@ PAGE = r"""<!DOCTYPE html>
         const tile = parsed.tile || "floor";
         if (tile !== "floor") {
           const ov = pack.overlays || {};
-          const name = (parsed.fire && (tile === "fireplace" || tile === "kitchen"))
+          let name = (parsed.fire && (tile === "fireplace" || tile === "kitchen"))
             ? ("cabin_" + tile + "_lit")
             : ("cabin_" + tile);
           const tierName = (tile === "chest" && parsed.tier) ? ("cabin_chest_" + parsed.tier) : "";
-          const f = (tierName && ov[tierName]) || ov[name];
+          if (tile === "table" && (parsed.stage === "crafting" || parsed.stage === "basic" || parsed.stage === "plain")) {
+            name = "cabin_table_basic";
+          }
+          if (tile === "bed" && (parsed.stage === "single" || parsed.stage === "singles")) {
+            name = "cabin_bed_single";
+          }
+          const f = (tierName && ov[tierName]) || ov[name] || ov["cabin_" + tile];
           if (!f) return null;
           layers.push("/static/packs/" + pack.id + "/" + f);
         }
@@ -2254,7 +2271,9 @@ PAGE = r"""<!DOCTYPE html>
       area = area || (data && data.view_area) || "farm";
       const cabin = cabinPos(data);
       if (area === "cabin") {
-        const kinds = {"1,1":"the double bed","1,2":"the chest","2,3":"the fireplace","3,1":"the door","3,2":"the kitchen"};
+        const bedKind = (data && data.bed && data.bed.kind) || "double";
+        const bedLabel = (bedKind === "single") ? "the single beds" : "the double bed";
+        const kinds = {"1,1": bedLabel,"1,2":"the chest","2,3":"the fireplace","3,1":"the door","3,2":"the kitchen"};
         const label = kinds[r + "," + c];
         const plot = "row " + r + " col " + c;
         return label ? ("at " + label + " (" + plot + " in the cabin)") : ("at " + plot + " in the cabin");
@@ -2524,7 +2543,11 @@ PAGE = r"""<!DOCTYPE html>
       }
       if (String(tile.type || "").indexOf("cabin_") === 0) {
         const labels = {
-          cabin_bed: "a double bed. Ending your turn anywhere inside is still cabin sleep.",
+          cabin_bed: (tile.bed_kind === "single"
+            ? "two single beds side by side. Ending your turn anywhere inside is still cabin sleep. Upgrade to a double bed (15 wood) to sleep close."
+            : (tile.bed_kind === "double"
+              ? "a double bed. Ending your turn anywhere inside is still cabin sleep. Sleeping close needs Promise Rings and both of you in this bed."
+              : "a clear space for beds. Build single beds here for 5 wood.")),
           cabin_chest: "the cabin chest. Open it from this tile.",
           cabin_fireplace: tile.fire ? "the fireplace, already fueled for tonight." : "the fireplace. Fuel it from this tile.",
           cabin_door: "the door back out to the farm. Press E to leave.",
@@ -6447,7 +6470,7 @@ def api_payload(
         prow = int(slot.get("row") or 0)
         pcol = int(slot.get("col") or 0)
         floor = player_floor(state, name)
-        places[name] = describe_area_where(player_area(state, name), prow, pcol, floor=floor)
+        places[name] = describe_area_where(player_area(state, name), prow, pcol, floor=floor, state=state)
         hp_map[name] = list(player_hp(state, name, rules))
     homesick_map = {}
     for name, slot in (state.get("players") or {}).items():
@@ -6506,6 +6529,7 @@ def api_payload(
         "inventory": __import__("gear").gear_view(state, viewer, rules) if viewer else {},
         "at_fireplace": bool(viewer and player_at_cabin_tile(state, viewer, "fireplace")),
         "at_bed": bool(viewer and player_at_cabin_tile(state, viewer, "bed")),
+        "bed": __import__("beds").bed_view(state, viewer, rules),
         "at_stall": bool(viewer and is_player_at_stall(state, viewer)),
         "at_store": bool(viewer and is_player_at_store(state, viewer)),
         "at_forge": bool(viewer and is_player_at_forge(state, viewer)),

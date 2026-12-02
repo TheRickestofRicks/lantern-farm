@@ -36,7 +36,9 @@
     "upgrade_table": 5,
     "lay_floor": 10,
     "craft_runestone": 5,
-    "enchant": 0
+    "enchant": 0,
+    "build_bed": 25,
+    "upgrade_bed": 25
   },
   "weeds": {
     "min_new_per_day": 1,
@@ -612,6 +614,16 @@
     "call": {
       "energy": 0,
       "reminder_days": 7
+    }
+  },
+  "beds": {
+    "row": 1,
+    "col": 1,
+    "build": {
+      "wood": 5
+    },
+    "upgrade": {
+      "wood": 15
     }
   }
 }

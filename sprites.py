@@ -162,6 +162,10 @@ def sprite_key(tile: dict, weather: str | None = None, row: int | None = None, c
             stage = str(tile.get("table_stage") or "").strip().lower()
             if stage in {"crafting", "basic", "plain"}:
                 return f"cabin_interior_table_crafting{on}"
+        if typ == "cabin_bed":
+            bed = str(tile.get("bed_kind") or "").strip().lower()
+            if bed in {"single", "singles"}:
+                return f"cabin_interior_bed_single{on}"
         return f"cabin_interior_{kind}{on}"
     if typ in {"grass", "hillside", "mine_entrance"}:
         if typ == "mine_entrance":
@@ -1677,6 +1681,9 @@ def _parse_cabin_interior_sprite_key(key: str) -> dict | None:
         else:
             rest = rest[: -len("_basic")]
         stage = "crafting"
+    if rest.endswith("_single"):
+        rest = rest[: -len("_single")]
+        stage = "single"
     if rest not in {"floor", "bed", "chest", "fireplace", "door", "kitchen", "table"}:
         return None
     info = {"kind": "cabin_interior", "tile": rest, "fire": fire}
@@ -1714,6 +1721,16 @@ def _cabin_floor_ground() -> str:
 
 def _cabin_interior_overlay(tile: str, fire: bool = False, tier: str | None = None, stage: str | None = None) -> str:
     if tile == "bed":
+        if str(stage or "").strip().lower() in {"single", "singles"}:
+            def _single(x: int) -> str:
+                return f"""
+  <rect x="{x}" y="16" width="62" height="126" rx="7" fill="#6b3a28" stroke="#3a1c12" stroke-width="2"/>
+  <rect x="{x + 5}" y="40" width="52" height="94" rx="5" fill="#7a8eae"/>
+  <rect x="{x + 5}" y="40" width="52" height="16" fill="#efe4d0"/>
+  <rect x="{x + 9}" y="22" width="44" height="16" rx="5" fill="#f4ece0" stroke="#c8b89a" stroke-width="1"/>
+  <path d="M{x + 5},112 q26,12 52,0" fill="none" stroke="#5a6a86" stroke-width="2"/>
+"""
+            return _single(14) + _single(84)
         return """
   <rect x="14" y="18" width="132" height="100" rx="8" fill="#6b3a28" stroke="#3a1c12" stroke-width="2"/>
   <rect x="20" y="36" width="120" height="76" rx="6" fill="#c45a5a"/>

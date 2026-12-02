@@ -1029,13 +1029,13 @@ def describe_place(area: str, row: int, col: int, floor: int | None = None) -> s
     return here
 
 
-def describe_where(area: str, row: int, col: int, floor: int | None = None) -> str:
+def describe_where(area: str, row: int, col: int, floor: int | None = None, state: dict | None = None) -> str:
     from engine import position_name
 
     area = normalize_area(area)
     if area == AREA_CABIN:
         from cabin import describe_cabin_where
-        return describe_cabin_where(row, col)
+        return describe_cabin_where(row, col, state)
     if is_cabin_place(area, row, col):
         return f"in the cabin, row {int(row)} col {int(col)}"
     here = position_name(row, col)
@@ -1287,7 +1287,7 @@ def elsewhere_lines(state: dict, viewer: str | None, crops: dict | None = None) 
         area = player_area(state, name)
         row, col = player_where(state, name)
         floor = player_floor(state, name) if area == AREA_MINE else None
-        lines.append(f"  {display_name(name)} is {describe_where(area, row, col, floor=floor)}.")
+        lines.append(f"  {display_name(name)} is {describe_where(area, row, col, floor=floor, state=state)}.")
     return lines
 
 

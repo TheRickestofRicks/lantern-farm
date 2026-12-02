@@ -228,6 +228,8 @@ def layers_for_key(key: str, manifest: dict | None) -> list[dict] | None:
                 name = f"cabin_chest_{tier}"
             if tile == "table" and str(parsed.get("stage") or "").strip().lower() in {"crafting", "basic", "plain"}:
                 name = "cabin_table_basic"
+            if tile == "bed" and str(parsed.get("stage") or "").strip().lower() in {"single", "singles"}:
+                name = "cabin_bed_single"
             ffile = _pack_file(manifest, overlays.get(name) or overlays.get(f"cabin_{tile}") or "")
             if not ffile:
                 return None

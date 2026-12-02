@@ -426,23 +426,28 @@ def player_drank_herbal_tea(state: dict, player: str) -> bool:
 
 
 def together_rest_applies(state: dict, rules: dict | None = None) -> bool:
-    """True if both players would get +5 together rest were the day to turn now.
+    """True if both players would get +5 sleeping close were the day to turn now.
 
-    A player carried home always qualifies (even at 0 energy) if the carrier
-    ends in the cabin with more than 10 energy — then both get +5. Otherwise
-    both must be in the cabin with more than 10 energy, and neither passed out.
+    Sleeping close needs Promise Rings from the same forging, a double bed,
+    and both players on that bed tile. Single beds never give the bonus.
+    Being elsewhere in the cabin is still cabin sleep (fire, fed, tea) but
+    not sleeping close. A player carried home always qualifies for the energy
+    check (even at 0) if the carrier has more than 10 energy — carry already
+    tucks both onto the bed.
     """
     rules = rules or load_rules()
     names = [n for n in known_players() if n]
     if len(names) < 2:
         return False
-    # Partnership is always possible, but the comfort bonus is made magic by
-    # the aurora: both players must wear a Promise Ring from the same forging.
     from rings import promise_pair_worn
+    from beds import bed_is_double
+    from cabin import player_at_cabin_tile
 
     if not promise_pair_worn(state, rules):
         return False
-    if not all(is_player_in_cabin(state, n) for n in names):
+    if not bed_is_double(state):
+        return False
+    if not all(player_at_cabin_tile(state, n, "bed") for n in names):
         return False
     needed = together_rest_energy_needed(rules)
     carried = {n: player_was_carried_home(state, n) for n in names}
@@ -2297,6 +2302,7 @@ def fresh_state(crops: dict | None = None, weather_seed: int | None = None, rule
         "discovered_recipes": ["strawberry_jam", "kabocha_soup"],
         "chest_built": False,
         "starting_goods_placed": False,
+        "bed_kind": "single",
     }
     apply_new_day_turns(state, rules)
     from inventory import migrate_inventory
@@ -2784,6 +2790,9 @@ def migrate_state(state: dict, rules: dict | None = None) -> bool:
         changed = True
     from creation import migrate_table
     if migrate_table(state):
+        changed = True
+    from beds import migrate_bed
+    if migrate_bed(state):
         changed = True
     if ensure_discovered_recipes(state, rules):
         changed = True
@@ -6437,9 +6446,11 @@ def legal_actions(
         if next_tier(state, rules) and energy >= energy_cost("upgrade_chest", rules):
             actions.append("upgrade chest")
     from creation import legal_table_actions
+    from beds import legal_bed_actions
 
     if actor:
         actions.extend(legal_table_actions(state, actor, rules))
+        actions.extend(legal_bed_actions(state, actor, rules))
         from rings import call_blocker, call_energy
         if energy >= call_energy(rules) and call_blocker(state, actor, rules) is None:
             actions.append("call ringbearer")
@@ -7004,6 +7015,21 @@ def action_descriptor(
         from inventory import item_name as inv_item_name
         parts = " and ".join(inv_item_name(k, v, crops, rules, state=state) for k, v in build_cost(rules).items()) or "materials"
         return f"{parts}, {_energy_word(energy_cost('build_chest', rules))}"
+    if verb == "build" and args and " ".join(args).lower() in {"bed", "single bed", "single beds"}:
+        from beds import bed_build_cost
+        from inventory import item_name as inv_item_name
+        parts = " and ".join(inv_item_name(k, v, crops, rules, state=state) for k, v in bed_build_cost(rules).items()) or "materials"
+        return f"{parts}, {_energy_word(energy_cost('build_bed', rules))}"
+    if verb == "build" and args and " ".join(args).lower() in {"double bed", "bed double"}:
+        from beds import bed_upgrade_cost
+        from inventory import item_name as inv_item_name
+        parts = " and ".join(inv_item_name(k, v, crops, rules, state=state) for k, v in bed_upgrade_cost(rules).items()) or "materials"
+        return f"{parts}, {_energy_word(energy_cost('upgrade_bed', rules))}"
+    if verb == "upgrade" and args and " ".join(args).lower() in {"bed", "double bed"}:
+        from beds import bed_upgrade_cost
+        from inventory import item_name as inv_item_name
+        parts = " and ".join(inv_item_name(k, v, crops, rules, state=state) for k, v in bed_upgrade_cost(rules).items()) or "materials"
+        return f"{parts}, {_energy_word(energy_cost('upgrade_bed', rules))}"
     if verb == "upgrade" and args and args[0].lower() == "table":
         from creation import table_upgrade_cost
         from inventory import item_name as inv_item_name
@@ -7478,11 +7504,23 @@ def do_action(
     elif verb == "flee":
         cost_verb = "flee"
     elif verb == "build":
-        what = (args[0].lower() if args else "")
-        cost_verb = "build_table" if what == "table" else "build_chest"
+        what = " ".join(args).lower()
+        if what == "table":
+            cost_verb = "build_table"
+        elif what in {"double bed", "bed double"}:
+            cost_verb = "upgrade_bed"
+        elif what in {"bed", "single bed", "single beds"}:
+            cost_verb = "build_bed"
+        else:
+            cost_verb = "build_chest"
     elif verb == "upgrade":
-        what = (args[0].lower() if args else "")
-        cost_verb = "upgrade_table" if what == "table" else "upgrade_chest"
+        what = " ".join(args).lower()
+        if what == "table":
+            cost_verb = "upgrade_table"
+        elif what in {"bed", "double bed"}:
+            cost_verb = "upgrade_bed"
+        else:
+            cost_verb = "upgrade_chest"
     elif verb == "lay":
         cost_verb = "lay_floor"
     if cost_verb in {"enter_cabin", "leave_cabin"}:
@@ -7633,28 +7671,37 @@ def do_action(
         else:
             return False, "Usage: fuel fireplace  or  fuel stove"
     elif verb == "build":
-        what = (args[0].lower() if args else "")
+        what = " ".join(args).lower()
         if what == "table":
             from creation import build_table
             ok, msg = build_table(state, actor, rules, crops)
         elif what == "chest":
             from chest import build_chest
             ok, msg = build_chest(state, actor, rules, crops)
+        elif what in {"double bed", "bed double"}:
+            from beds import upgrade_bed
+            ok, msg = upgrade_bed(state, actor, rules, crops)
+        elif what in {"bed", "single bed", "single beds"}:
+            from beds import build_bed
+            ok, msg = build_bed(state, actor, rules, crops)
         else:
-            return False, "Usage: build chest   or: build table"
+            return False, "Usage: build chest, build table, build bed, or build double bed"
     elif verb == "lay":
         from cabin import lay_floor, parse_floor_kind
         ok, msg = lay_floor(state, actor, parse_floor_kind(args), rules)
     elif verb == "upgrade":
-        what = (args[0].lower() if args else "")
+        what = " ".join(args).lower()
         if what == "table":
             from creation import upgrade_table
             ok, msg = upgrade_table(state, actor, rules, crops)
         elif what == "chest":
             from chest import upgrade_chest
             ok, msg = upgrade_chest(state, actor, rules, crops)
+        elif what in {"bed", "double bed"}:
+            from beds import upgrade_bed
+            ok, msg = upgrade_bed(state, actor, rules, crops)
         else:
-            return False, "Usage: upgrade chest   or: upgrade table"
+            return False, "Usage: upgrade chest, upgrade table, or upgrade bed"
     elif verb == "transfer":
         # transfer pack 2 chest 5  /  transfer pack 1 boots  /  transfer boots 1 pack 2
         from chest import move_pack_chest_slot
@@ -7688,7 +7735,7 @@ def do_action(
             False,
             "Unknown action. Try look, move, go cabin, go town, go north, enter cabin, leave cabin, enter mine, climb, mine, rest, "
             "strike, forge, till, plant, water, harvest, pluck, unearth, fertilize, chop, forage, "
-            "eat, buy, sell, sell now, take, drop, craft, recipes, build chest, build table, upgrade chest, upgrade table, lay oak floor (or chestnut / maple), enchant, carve, call ringbearer, equip, fuel fireplace, fuel stove, or end turn.",
+            "eat, buy, sell, sell now, take, drop, craft, recipes, build chest, build table, build bed, build double bed, upgrade chest, upgrade table, upgrade bed, lay oak floor (or chestnut / maple), enchant, carve, call ringbearer, equip, fuel fireplace, fuel stove, or end turn.",
         )
 
     if ok and cost:
