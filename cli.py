@@ -89,7 +89,7 @@ Each step costs 5 energy, including diagonals. Harvest, buy, sell, eat,
 take and drop are free; crafting costs 5 energy. Eat from the backpack (up to 3 meals a day).
 Food gives fast energy now, slow energy as you work, or both; sugary food (strawberries, jams,
 jam toast, strawberry milk) brings a sugar crash and can't be eaten at full energy. Raw fish is
-made into sashimi at the kitchen first (no fire needed). Examples (fast / slow / crash):
+prepared by tier at the kitchen first (small, protein or fatty fish sashimi needs no fire). Examples (fast / slow / crash):
 strawberry 22/0/8, potato 2/10/0, kabocha soup 10/45/0, root stew 8/42/0, jam toast 50/0/15.
 `recipes` and each eat button show every split.
 

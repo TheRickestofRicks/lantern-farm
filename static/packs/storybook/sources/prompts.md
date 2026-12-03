@@ -244,6 +244,28 @@ New files only; no existing art was changed.
   <fish>, side view, soft warm paper colours, fine ink outline, gentle
   shading, centred, on a flat solid magenta (#FF00FF) background, no text."
 
+## Fish tier dishes (2026-12-03)
+
+New files only; Rick's `grilled_fish.png` and `fish_chowder.png` were not touched.
+Nine dishes, one per fish tier and kind: `small_fish_sashimi`, `protein_fish_sashimi`,
+`fatty_fish_sashimi`, `grilled_small_fish`, `grilled_protein_fish`,
+`grilled_fatty_fish`, `small_fish_chowder`, `protein_fish_chowder`,
+`fatty_fish_chowder`. Each was image-generated with the earlier dish art as a
+style reference, in the same storybook ink-and-watercolour look on a flat magenta
+(#FF00FF) background, three-quarter top view. The tiers differ on purpose:
+
+- small: a few tiny whole silvery fish (grilled), tiny fish in a pale broth
+  (chowder), little thin silvery slices (sashimi);
+- protein: one plain tan-and-white fillet (grilled), a creamy white chowder,
+  the classic pink sashimi slices (this is the earlier `sashimi` sprite, renamed);
+- fatty: a rich marbled pink/orange fillet (grilled), an orange chowder with pink
+  chunks, vivid marbled pink/orange slices (sashimi).
+
+`fish_tiers_key.py` keys all nine to RGBA 512px (edge flood fill from the
+magenta, crop to the sprite, square with an 8% margin). The generated originals
+are in `originals/fishing_<id>.jpg`. The classic versions are drawn in code by
+`static/classic/sources/draw_fish_tiers.py`.
+
 ## Forage chestnut, painted (2026-12-03)
 
 `overlays/forage_chestnut.png` was a flat vector-style sprite that did not match

@@ -74,12 +74,6 @@ def public_packs() -> list[dict]:
         man = load_manifest(child.name)
         if not man:
             continue
-        items = dict(man.get("items") or {})
-        # Every per-fish dish (sashimi, grilled, chowder) shares one sprite per kind.
-        from inventory import FISH_DISH_ICON
-        for dish, base in FISH_DISH_ICON.items():
-            if dish not in items and items.get(base):
-                items[dish] = items[base]
         packs.append({
             "id": man["id"],
             "name": man.get("name") or man["id"],
@@ -87,7 +81,7 @@ def public_packs() -> list[dict]:
             "grounds": man.get("grounds") or {},
             "overlays": man.get("overlays") or {},
             "cabins": man.get("cabins") or {},
-            "items": items,
+            "items": man.get("items") or {},
         })
         seen.add(man["id"])
     return packs

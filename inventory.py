@@ -359,22 +359,60 @@ for _key, _info in _FISH.items():
         "description": _info["description"],
     }
 
-# A recipe ingredient "fish" means any one fish; the cheapest is cooked first.
+# A recipe ingredient "fish" means any one fish; "fish_small", "fish_protein" and
+# "fish_fatty" mean any one fish of that cooking tier (see fishing.FISH_TIER_OF).
+# The cheapest matching fish is cooked first, so a rare catch is kept.
 FISH_GROUP = "fish"
 COOK_FISH_ORDER = tuple(sorted(_FISH, key=lambda k: (int(_FISH[k]["sell_price"]), k)))
+from fishing import FISH_TIER_ORDER, FISH_TIER_NAMES, FISH_TIER_OF  # noqa: E402
 
-# Every per-fish dish (sashimi, grilled, chowder) shares one sprite for its kind.
-# Maps the dish item id to the shared sprite's item id; art can split them later.
-FISH_DISH_ICON: dict[str, str] = {}
-for _fish_key in _FISH:
-    FISH_DISH_ICON[f"{_fish_key}_sashimi"] = "sashimi"
-    FISH_DISH_ICON[f"grilled_{_fish_key}"] = "grilled_fish"
-    FISH_DISH_ICON[f"{_fish_key}_chowder"] = "fish_chowder"
+FISH_GROUPS: dict[str, tuple[str, ...]] = {FISH_GROUP: COOK_FISH_ORDER}
+for _tier in FISH_TIER_ORDER:
+    FISH_GROUPS[f"fish_{_tier}"] = tuple(k for k in COOK_FISH_ORDER if FISH_TIER_OF[k] == _tier)
 
 
-def item_icon_base(item: str | None) -> str | None:
-    """The shared sprite id for a per-fish dish, or None for any other item."""
-    return FISH_DISH_ICON.get(item or "")
+def fish_group_items(item: str | None) -> tuple[str, ...] | None:
+    """The fish an ingredient group accepts, cheapest first, or None if it is not a fish group."""
+    return FISH_GROUPS.get(str(item or "").strip().lower())
+
+
+def fish_group_label(item: str, need: int) -> str:
+    """Have/need text for a fish group ingredient."""
+    key = str(item).strip().lower()
+    tier = key[len("fish_"):] if key.startswith("fish_") else ""
+    if tier in FISH_TIER_NAMES:
+        names = ", ".join(_FISH[k]["name"] for k in FISH_GROUPS[key])
+        noun = FISH_TIER_NAMES[tier]
+        return f"a {noun} ({names})" if need == 1 else f"{need} {noun} ({names})"
+    return "a fish (any kind)" if need == 1 else f"{need} fish (any kind)"
+
+
+# The nine tier dishes: sashimi, grilled fish and chowder for each cooking tier.
+# Every dish has its own sprite named after its id.
+FISH_DISH_KINDS = ("sashimi", "grilled", "chowder")
+TIER_DISH: dict[str, dict[str, str]] = {
+    tier: {
+        "sashimi": f"{tier}_fish_sashimi",
+        "grilled": f"grilled_{tier}_fish",
+        "chowder": f"{tier}_fish_chowder",
+    }
+    for tier in FISH_TIER_ORDER
+}
+TIER_DISH_IDS = tuple(d for tier in FISH_TIER_ORDER for d in TIER_DISH[tier].values())
+
+# Older saves held one dish per fish (sunfish sashimi, grilled sunfish, sunfish
+# chowder) and, before that, a generic grilled fish and fish chowder. This is
+# where each old item id goes; engine.migrate_fish_dishes applies it to a save.
+LEGACY_FISH_DISH: dict[str, str] = {}
+for _fish_key, _fish_tier in FISH_TIER_OF.items():
+    LEGACY_FISH_DISH[f"{_fish_key}_sashimi"] = TIER_DISH[_fish_tier]["sashimi"]
+    LEGACY_FISH_DISH[f"grilled_{_fish_key}"] = TIER_DISH[_fish_tier]["grilled"]
+    LEGACY_FISH_DISH[f"{_fish_key}_chowder"] = TIER_DISH[_fish_tier]["chowder"]
+# The generic dishes came from any fish, so they map to the middle tier, whose
+# numbers are closest to the old 7/30 and 21/45.
+LEGACY_FISH_DISH["grilled_fish"] = TIER_DISH["protein"]["grilled"]
+LEGACY_FISH_DISH["fish_chowder"] = TIER_DISH["protein"]["chowder"]
+LEGACY_FISH_DISH["sashimi"] = TIER_DISH["protein"]["sashimi"]
 
 
 # Cultivated strawberries that can stand in for strawberry_jam's `berries`
@@ -611,21 +649,19 @@ ITEM_ALIASES.update({
     "bait": "dough_bait",
     "worm": "worm",
     "worms": "worm",
-    "grilled fish": "grilled_fish",
-    "grilled_fish": "grilled_fish",
-    "fish chowder": "fish_chowder",
-    "fish_chowder": "fish_chowder",
-    "chowder": "fish_chowder",
-    "bowls of fish chowder": "fish_chowder",
 })
 for _key, _info in _FISH.items():
     ITEM_ALIASES.setdefault(_key, _key)
     ITEM_ALIASES.setdefault(_info["name"], _key)
     ITEM_ALIASES.setdefault(_info["name_plural"], _key)
-    # Per-fish dishes: "sunfish sashimi", "grilled sunfish", "sunfish chowder".
-    for _dish in (f"{_key}_sashimi", f"grilled_{_key}", f"{_key}_chowder"):
+for _tier_name, _dishes in TIER_DISH.items():
+    # "small fish sashimi", "grilled protein fish", "fatty fish chowder", and the short forms.
+    for _kind, _dish in _dishes.items():
         ITEM_ALIASES.setdefault(_dish, _dish)
         ITEM_ALIASES.setdefault(_dish.replace("_", " "), _dish)
+    ITEM_ALIASES.setdefault(f"{_tier_name} sashimi", _dishes["sashimi"])
+    ITEM_ALIASES.setdefault(f"grilled {_tier_name}", _dishes["grilled"])
+    ITEM_ALIASES.setdefault(f"{_tier_name} chowder", _dishes["chowder"])
 
 
 def pack_slots(rules: dict | None = None) -> int:
@@ -686,7 +722,7 @@ def recipes(rules: dict | None = None) -> dict:
             base = dict(rec)
             if "ingredients" in rec and isinstance(rec["ingredients"], dict):
                 base["ingredients"] = {
-                    (k if str(k).strip().lower() == FISH_GROUP else (normalize_item(k) or k)): int(v)
+                    (k if fish_group_items(k) else (normalize_item(k) or k)): int(v)
                     for k, v in rec["ingredients"].items()
                 }
             data[item] = base

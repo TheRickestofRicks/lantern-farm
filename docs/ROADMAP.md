@@ -232,7 +232,7 @@ Shipped in two small passes, then this roadmap cleanup.
   - A crash is negative slow energy (floor -20) and is harsh: it ticks energy off as you work. A sugar crash never takes energy below 5 (crash ticks stop at 5, and if you are already below 5 the crash does not lower you). Jam toast crash 15, jams 10 to 12, strawberries 6 to 8, strawberry milk 10.
   - Food with a crash cannot be eaten at full energy (at or above the base cap). Slow food with no crash still can, to bank it, until the bar is full.
   - Slow and crash clear at dawn. 3 meals a day (was 2 snacks), shown as `Meals eaten today: n/3`.
-  - Raw fish is not eaten raw. Each fish has its own sashimi (made at the kitchen with no stove wood, 5 energy), grilled fish and chowder (+8 fast on every chowder). All sashimi share one sprite, all grilled one, all chowder one (per-fish art is a later option). The generic Grilled fish and Fish chowder are retired but still edible.
+  - Raw fish is not eaten raw. Fish dishes are per tier (small, protein, fatty fish): a sashimi (made at the kitchen with no stove wood, 5 energy), a grilled fish and a chowder for each, nine in all, with +8 fast on every chowder. Each has its own sprite in both styles. Old per-fish and generic dishes migrate to the tier dish (see RULES.md, Fish tiers).
   - Buttered kabocha is 22 fast + 34 slow. Orphan crops stay for the recipe pass; the dining table stays out for now.
   - Shown in the Text View, the HUD (a softer slow bar, or `crash -n`), and each Eat button and the recipe book.
 - **Still open and agreed, ranked High:** sprinklers (copper own plot, iron a row of three, gold a 3×3); Alternating turn order that truly swaps who starts each dawn.
@@ -343,7 +343,7 @@ Priority: tracked in the Priorities table.
 
 Priority: In (2026-12-03). Built after time of day. Food gives two kinds of energy: fast energy arrives right away (jam toast, sweets), slow energy drains into your energy bar over the day (potatoes, stews, hearty meals). Slow energy is capped at 50 and shown as a second, softer bar. The limit went from 2 snacks to 3 meals a day. It gives every cooked dish a job and fixes the "most dishes are traps" finding from the minmax audit.
 
-As built: see "Fast and slow energy" in RULES.md and the In (2026-12-03) entry above. Both fast and slow stop at the base cap, the trickle is energy-based (1 point per 2 energy spent, so Travel boots still trickle), a crash ticks energy off but never below 5, crash foods cannot be eaten at full energy, and raw fish becomes sashimi first. Left for later: per-fish art for the dishes, and a use for slow energy in the recipe pass.
+As built: see "Fast and slow energy" in RULES.md and the In (2026-12-03) entry above. Both fast and slow stop at the base cap, the trickle is energy-based (1 point per 2 energy spent, so Travel boots still trickle), a crash ticks energy off but never below 5, crash foods cannot be eaten at full energy, and raw fish becomes sashimi or a cooked dish first, by fish tier (small, protein, fatty). Left for later: a use for slow energy in the recipe pass.
 
 ## Idea: snow days pause plant growth (Rick, 2026-11-26; In, confirmed 2026-12-03)
 Priority: tracked in the Priorities table.

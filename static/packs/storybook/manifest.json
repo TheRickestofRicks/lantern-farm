@@ -393,7 +393,15 @@
     "aurora_char": "items/aurora_char.png",
     "grilled_fish": "items/grilled_fish.png",
     "fish_chowder": "items/fish_chowder.png",
-    "sashimi": "items/sashimi.png"
+    "small_fish_sashimi": "items/small_fish_sashimi.png",
+    "protein_fish_sashimi": "items/protein_fish_sashimi.png",
+    "fatty_fish_sashimi": "items/fatty_fish_sashimi.png",
+    "grilled_small_fish": "items/grilled_small_fish.png",
+    "grilled_protein_fish": "items/grilled_protein_fish.png",
+    "grilled_fatty_fish": "items/grilled_fatty_fish.png",
+    "small_fish_chowder": "items/small_fish_chowder.png",
+    "protein_fish_chowder": "items/protein_fish_chowder.png",
+    "fatty_fish_chowder": "items/fatty_fish_chowder.png"
   },
   "sprites": {
     "vine_leaf": "sprites/vine_leaf.png",

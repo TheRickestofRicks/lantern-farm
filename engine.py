@@ -2647,6 +2647,10 @@ def fresh_state(crops: dict | None = None, weather_seed: int | None = None, rule
     migrate_hills(state, rules)
     from town import migrate_town
     migrate_town(state, rules)
+    # A new farm has nothing from before the Magic skill to catch up, so it starts marked as
+    # migrated. Otherwise the first read (web payload) would add the flag to the save.
+    from xp import migrate_magic
+    migrate_magic(state, rules)
     if is_wet_weather(weather):
         dawn_water(state, rules)
         log_append(state, weather_arrive_message(weather))
@@ -3158,10 +3162,65 @@ def migrate_runner_from(state: dict) -> bool:
     return True
 
 
+def migrate_fish_dishes(state: dict, rules: dict | None = None) -> bool:
+    """Turn old fish dishes into the matching tier dish. Idempotent; returns True if anything moved.
+
+    Saves from before the fish tiers hold one dish per fish (sunfish sashimi, grilled
+    sunfish, sunfish chowder) and, from before that, the generic grilled fish and fish
+    chowder. Every such item in a backpack, the chest, the ground, the stall, a legacy
+    count map or an old hand-off becomes its tier dish (inventory.LEGACY_FISH_DISH), and the
+    same goes for the learned recipes. Counts and enchant fields are kept as they are.
+    """
+    from inventory import LEGACY_FISH_DISH
+
+    changed = False
+
+    def walk(node) -> None:
+        nonlocal changed
+        if isinstance(node, dict):
+            item = node.get("item")
+            if isinstance(item, str) and item in LEGACY_FISH_DISH:
+                node["item"] = LEGACY_FISH_DISH[item]
+                changed = True
+            for key in [k for k in node if k in LEGACY_FISH_DISH]:
+                value = node[key]
+                if isinstance(value, bool) or not isinstance(value, (int, str)):
+                    continue
+                try:
+                    count = int(value)
+                except (TypeError, ValueError):
+                    continue
+                new_key = LEGACY_FISH_DISH[key]
+                node.pop(key)
+                node[new_key] = int(node.get(new_key) or 0) + count
+                changed = True
+            for key, value in list(node.items()):
+                if key == "discovered_recipes" and isinstance(value, list):
+                    mapped: list = []
+                    for rec_id in value:
+                        rec_id = LEGACY_FISH_DISH.get(rec_id, rec_id) if isinstance(rec_id, str) else rec_id
+                        if rec_id not in mapped:
+                            mapped.append(rec_id)
+                    if mapped != value:
+                        node[key] = mapped
+                        changed = True
+                else:
+                    walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(state)
+    return changed
+
+
 def migrate_state(state: dict, rules: dict | None = None) -> bool:
     """Add turn/energy/weed fields to older saves. Returns True if the state changed."""
     rules = rules or load_rules()
-    changed = migrate_tile_fields(state)
+    # Fish dishes first: the inventory passes below drop ids they do not know.
+    changed = migrate_fish_dishes(state, rules)
+    if migrate_tile_fields(state):
+        changed = True
     if migrate_runner_from(state):
         changed = True
     # Inventory first: recipe discovery must not invent an empty chest
@@ -5774,7 +5833,12 @@ def eat(
         label = item_label(item, crops, rules) if item else str(kind)
         from fishing import is_fish
         if is_fish(item):
-            return False, f"{label} isn't eaten raw. Slice it into sashimi at the kitchen (no fire needed), or cook it."
+            from fishing import fish_tier, FISH_TIER_NAMES
+            from inventory import TIER_DISH, recipes
+            tier = fish_tier(item)
+            sashimi = (recipes(rules).get(TIER_DISH[tier]["sashimi"]) or {}).get("name") if tier else None
+            hint = f" It is a {FISH_TIER_NAMES[tier]}: make {sashimi} (no fire needed), grill it, or cook a chowder." if sashimi else ""
+            return False, f"{label} isn't eaten raw.{hint}"
         if crop_info(crops, item) or is_forage_item(item):
             return False, f"{label} isn't edible raw."
         return False, f"Unknown snack '{kind}'. Eat a harvested crop or a crafted food."
@@ -6539,13 +6603,14 @@ def recipe_ingredients_met(rec: dict, counts: dict[str, int]) -> bool:
             if sum(counts.get(b, 0) for b in JAM_BERRY_ITEMS) < n:
                 return False
             continue
-        from inventory import SOUP_MUSHROOM_ITEMS, FISH_GROUP, FISH_ITEMS
+        from inventory import SOUP_MUSHROOM_ITEMS, fish_group_items
         if item in SOUP_MUSHROOM_ITEMS:
             if sum(counts.get(m, 0) for m in SOUP_MUSHROOM_ITEMS) < n:
                 return False
             continue
-        if item == FISH_GROUP:
-            if sum(counts.get(f, 0) for f in FISH_ITEMS) < n:
+        group = fish_group_items(item)
+        if group:
+            if sum(counts.get(f, 0) for f in group) < n:
                 return False
             continue
         if counts.get(item, 0) < n:
@@ -6584,11 +6649,11 @@ def recipe_ingredient_rows(
             label = "a mushroom (wild or oyster)" if need == 1 else f"{need} mushrooms (wild or oyster)"
             rows.append({"item": "mushroom", "need": need, "have": have, "label": label})
             continue
-        from inventory import FISH_GROUP, FISH_ITEMS
-        if item == FISH_GROUP:
-            have = sum(int(counts.get(f, 0) or 0) for f in FISH_ITEMS)
-            label = "a fish (any kind)" if need == 1 else f"{need} fish (any kind)"
-            rows.append({"item": "fish", "need": need, "have": have, "label": label})
+        from inventory import fish_group_items, fish_group_label
+        group = fish_group_items(item)
+        if group:
+            have = sum(int(counts.get(f, 0) or 0) for f in group)
+            rows.append({"item": item, "need": need, "have": have, "label": fish_group_label(item, need)})
             continue
         have = int(counts.get(item, 0) or 0)
         label = item_name(item, need, crops, rules)
@@ -6636,12 +6701,35 @@ def recipe_is_craftable(
     return recipe_ingredients_met(rec, pack_item_counts(state, player, rules))
 
 
-def recipe_is_retired(rec: dict | None) -> bool:
-    """A retired recipe is a dish that can still be eaten and held, but is no longer cooked.
+def fish_dish_hint(text: str, rules: dict | None = None) -> str | None:
+    """Help for 'craft grilled fish' or 'craft grilled sunfish': dishes are made per fish tier."""
+    from fishing import FISH, FISH_TIER_OF, FISH_TIER_NAMES
+    from inventory import TIER_DISH, recipes
+    recs = recipes(rules)
 
-    The old any-fish grilled fish and fish chowder are retired: each fish now has
-    its own dishes, and backpacks from before still hold valid food."""
-    return bool(rec and rec.get("retired"))
+    def dish_names(kind: str) -> str:
+        return ", ".join(recs[TIER_DISH[t][kind]].get("name") or TIER_DISH[t][kind] for t in TIER_DISH if TIER_DISH[t][kind] in recs)
+
+    words = " ".join(text.lower().replace("_", " ").split())
+    kind = None
+    fish_key = None
+    if words in {"grilled fish", "fish chowder", "chowder", "sashimi", "fish sashimi", "grilled"}:
+        kind = "grilled" if "grilled" in words else ("chowder" if "chowder" in words else "sashimi")
+    else:
+        for key in FISH:
+            name = FISH[key]["name"]
+            for k, form in (("grilled", f"grilled {name}"), ("sashimi", f"{name} sashimi"), ("chowder", f"{name} chowder")):
+                if words == form:
+                    kind, fish_key = k, key
+    if kind is None:
+        return None
+    if fish_key:
+        tier = FISH_TIER_OF[fish_key]
+        return (
+            f"Fish dishes are made by fish tier, not by species. A {FISH[fish_key]['name']} is a {FISH_TIER_NAMES[tier]}: "
+            f"craft {recs[TIER_DISH[tier][kind]].get('name') or TIER_DISH[tier][kind]}."
+        )
+    return f"Fish dishes are made by fish tier. Try one of: {dish_names(kind)}."
 
 
 def recipe_needs_stove(rec: dict | None) -> bool:
@@ -6657,10 +6745,10 @@ def discovered_recipe_ids(state: dict, rules: dict | None = None) -> list[str]:
     if isinstance(raw, list):
         for item in raw:
             key = str(item)
-            if key in recs and key not in found and not recipe_is_retired(recs[key]):
+            if key in recs and key not in found:
                 found.append(key)
     for item in STARTING_DISCOVERED_RECIPES:
-        if item in recs and item not in found and not recipe_is_retired(recs[item]):
+        if item in recs and item not in found:
             found.append(item)
     return found
 
@@ -6689,7 +6777,7 @@ def ensure_discovered_recipes(state: dict, rules: dict | None = None) -> bool:
     changed = before != found
     counts = _cabin_item_counts(state, rules)
     for rec_id, rec in recs.items():
-        if rec_id in found or recipe_is_retired(rec):
+        if rec_id in found:
             continue
         if recipe_ingredients_met(rec, counts):
             found.append(rec_id)
@@ -6785,10 +6873,12 @@ def craft(state: dict, recipe, player: str, rules: dict | None = None, crops: di
     key = normalize_item(str(recipe)) or str(recipe or "").strip().lower().replace(" ", "_")
     recs = recipes(rules)
     rec = recs.get(key)
+    if rec is None:
+        hint = fish_dish_hint(str(recipe or ""), rules)
+        if hint:
+            return False, hint
     if recipe_needs_stove(rec) and not stove_is_fueled(state):
         return False, "Load wood into the stove first. Take wood from the chest into your backpack, then stand at the kitchen and use: fuel stove"
-    if recipe_is_retired(rec):
-        return False, "That dish isn't cooked any more. Make a dish for each fish by name, like: craft grilled sunfish"
     ensure_discovered_recipes(state, rules)
     if not rec:
         names = ", ".join(
@@ -6812,15 +6902,15 @@ def craft(state: dict, recipe, player: str, rules: dict | None = None, crops: di
     needed = dict(rec.get("ingredients") or {})
     berry_need = int(rec.get("berries") or 0)
     from inventory import SOUP_MUSHROOM_ITEMS, JAM_BERRY_ITEMS, add_to_pack
-    from inventory import FISH_GROUP, COOK_FISH_ORDER
+    from inventory import fish_group_items, fish_group_label
     mushroom_need = 0
-    fish_need = 0
+    fish_needs: list[tuple[str, int]] = []
     for raw in list(needed):
         item = normalize_item(raw) or raw
         if item in SOUP_MUSHROOM_ITEMS:
             mushroom_need += int(needed.pop(raw))
-        elif item == FISH_GROUP:
-            fish_need += int(needed.pop(raw))
+        elif fish_group_items(raw):
+            fish_needs.append((str(raw).strip().lower(), int(needed.pop(raw))))
     taken: list[tuple[str, int]] = []
 
     def take(item: str, n: int) -> int:
@@ -6869,10 +6959,10 @@ def craft(state: dict, recipe, player: str, rules: dict | None = None, crops: di
                 f"{mushroom_need} mushrooms (wild or oyster). "
                 "Take them from the chest first."
             )
-    if fish_need:
-        # The cheapest fish goes in the pan first, so a rare catch is kept.
+    for group_key, fish_need in fish_needs:
+        # The cheapest matching fish goes in the pan first, so a rare catch is kept.
         left = fish_need
-        for fish_item in COOK_FISH_ORDER:
+        for fish_item in fish_group_items(group_key):
             if left <= 0:
                 break
             left -= take(fish_item, left)
@@ -6880,7 +6970,7 @@ def craft(state: dict, recipe, player: str, rules: dict | None = None, crops: di
             restore_taken()
             return False, (
                 f"Can't cook {name}. Missing from the backpack: "
-                f"{fish_need} fish (any kind). Take them from the chest first."
+                f"{fish_group_label(group_key, fish_need)}. Take them from the chest first."
             )
     # Result.
     leftover = store_item(state, key, 1, player, prefer="pack", rules=rules)

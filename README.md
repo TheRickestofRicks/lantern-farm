@@ -83,7 +83,7 @@ on a farm plot with a shovel (10 energy, 80% in rain, none in winter).
 Minnows are a catch and a bait; pike and sturgeon want one. Rain brings more
 bites, storms bring rare fish, and clear days favour commons. Each season has
 3 to 5 fish; in winter the pond freezes and you ice fish for a separate winter
-set. Fish sell at the stall, or are sliced into sashimi (no stove needed), grilled, or made into chowder at the kitchen. Each fish has its own three dishes.
+set. Fish sell at the stall, or are sliced into sashimi (no stove needed), grilled, or made into chowder at the kitchen. Fish are small, protein or fatty fish, and each tier has its own three dishes (nine in all).
 Fishing is a skill, and so is Magic (the seventh, see below), so overall
 level is out of 70. In the web, **F** fishes at the pond (and fertilizes on
 the farm); the button reads `Fish with worm (…, F)`. The Magic
@@ -143,7 +143,7 @@ editing the engine.
   (strawberries, jams, jam toast, strawberry milk) bring a crash that takes
   energy off as you work, never below 5, and cannot be eaten at full energy.
   Fast and slow both stop at your base cap (100, or 120 with a Ring of
-  Self-Reliance). Raw fish cannot be eaten; make sashimi at the kitchen first.
+  Self-Reliance). Raw fish cannot be eaten; make sashimi (or cook it) at the kitchen first, by fish tier.
   See docs/RULES.md, "Fast and slow energy". Eating spends the crop instead
   of selling it.
 - If `notify` is set in `config.local.json`, a short ping is sent on the

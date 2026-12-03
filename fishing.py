@@ -128,6 +128,35 @@ FISH = {
     },
 }
 
+# Cooking tiers. The kitchen does not cook fish one species at a time: every fish
+# belongs to one of three tiers, and sashimi, grilled fish and chowder are made
+# per tier (any fish of that tier goes in, the cheapest first).
+#   small    little lean fish. A few bites each, so fast energy leads and the
+#            slow part is modest.
+#   protein  the firm white-fleshed "meat" fish (trout, bass, pike, catfish,
+#            burbot, lake trout, carp). Balanced, mid totals.
+#   fatty    oily, rich fish (salmon, golden carp, sturgeon, aurora char). Big,
+#            slow meals.
+# The tier is a fixed fact of the fish (like its name), so it lives here and is
+# not tuned in rules.json; the dish numbers per tier are in rules.json recipes.
+FISH_TIER_ORDER = ("small", "protein", "fatty")
+FISH_TIER_NAMES = {"small": "small fish", "protein": "protein fish", "fatty": "fatty fish"}
+FISH_TIER_OF = {
+    "minnow": "small", "smelt": "small", "sunfish": "small", "bluegill": "small", "perch": "small",
+    "rainbow_trout": "protein", "largemouth_bass": "protein", "pike": "protein", "catfish": "protein",
+    "burbot": "protein", "lake_trout": "protein", "carp": "protein",
+    "salmon": "fatty", "golden_carp": "fatty", "sturgeon": "fatty", "aurora_char": "fatty",
+}
+for _k, _t in FISH_TIER_OF.items():
+    FISH[_k]["tier"] = _t
+assert set(FISH_TIER_OF) == set(FISH), "every fish needs a cooking tier"
+
+
+def fish_tier(item: str | None) -> str | None:
+    """The cooking tier ("small", "protein" or "fatty") of a fish, or None."""
+    return FISH_TIER_OF.get(str(item or ""))
+
+
 BAIT_ITEMS = {
     DOUGH_BAIT: {
         "name": "dough bait", "name_plural": "dough bait",
@@ -659,6 +688,7 @@ def book_pages(state: dict, rules: dict | None = None) -> list[dict]:
             "seasons": seasons,
             "season_text": season_txt,
             "rarity": info.get("rarity") or "common",
+            "tier": FISH_TIER_OF.get(key, ""),
         }
         if page:
             first_by = page.get("first_by")
@@ -689,6 +719,7 @@ def page_text(p: dict) -> str:
         f"likes {' and '.join(p['likes'])}" if p["likes"] else "",
         f"bait: {', '.join(p['baits'])}",
         f"sells for {p['sell_price']}G" if p.get("sell_price") else "",
+        f"cooks as {FISH_TIER_NAMES.get(p.get('tier'), 'a fish')}" if p.get("tier") else "",
         f"caught {p['count']}",
         f"first on day {p['first_day']}" + (f" by {p['first_by']}" if p.get("first_by") else ""),
         f"seen in {', '.join(p['weathers_seen'])}" if p["weathers_seen"] else "",

@@ -3075,7 +3075,10 @@ class ArtPackAndPage(unittest.TestCase):
             "quartz", "runestone_ore", "runestone", "goo", "sleeping_bag",
             "chestnut", "acorn", "maple_seed", "roasted_chestnuts",
             "pure_runestone_ore", "promise_ring", "ring_of_self_reliance",
-            "fishing_rod", "worm", "dough_bait", "grilled_fish", "fish_chowder", "sashimi",
+            "fishing_rod", "worm", "dough_bait", "grilled_fish", "fish_chowder",
+            "small_fish_sashimi", "protein_fish_sashimi", "fatty_fish_sashimi",
+            "grilled_small_fish", "grilled_protein_fish", "grilled_fatty_fish",
+            "small_fish_chowder", "protein_fish_chowder", "fatty_fish_chowder",
             "minnow", "sunfish", "rainbow_trout", "golden_carp", "bluegill", "catfish",
             "largemouth_bass", "sturgeon", "perch", "carp", "pike", "salmon",
             "smelt", "burbot", "lake_trout", "aurora_char",
@@ -3161,9 +3164,7 @@ class ArtPackAndPage(unittest.TestCase):
         for kind, info in (crops.get("crops") or {}).items():
             keys.append(kind)
             keys.append(stock_key(kind, info))
-        from inventory import item_icon_base
-        # Per-fish dishes (sashimi, grilled, chowder) share one sprite per kind.
-        missing = sorted({k for k in keys if (item_icon_base(k) or k) not in items})
+        missing = sorted({k for k in keys if k not in items})
         self.assertEqual(
             missing,
             [],
@@ -10073,7 +10074,8 @@ class TreeSeedsAndChestnuts(unittest.TestCase):
         for (r, c), seed, cmd, species in (
             ((3, 1), "chestnut", "plant chestnut", "chestnut"),
             ((3, 2), "acorn", "plant acorn", "oak"),
-            ((2, 2), "maple_seed", "plant maple seed", "maple"),
+            # (2, 2) is the pond, which is not plantable, so the maple goes on the grass beside it.
+            ((2, 1), "maple_seed", "plant maple seed", "maple"),
         ):
             give_item(self.state, seed, 1, player=P1)
             self._in_hills(r, c)
@@ -17974,16 +17976,19 @@ class Fishing20261203(unittest.TestCase):
         stoke_stove(self.state)
         add_to_pack(self.state, P1, "pike", 1, self.rules)
         add_to_pack(self.state, P1, "minnow", 1, self.rules)
-        # The generic dish is retired: every fish is cooked by name.
+        add_to_pack(self.state, P1, "sunfish", 1, self.rules)
+        # Dishes are made per fish tier: the generic name only points at the tier dishes.
         ok, msg = do_action(self.state, self.crops, "craft grilled fish", player=P1, rules=self.rules)
         self.assertFalse(ok)
-        self.assertIn("by name", msg)
-        ok, msg = do_action(self.state, self.crops, "craft grilled minnow", player=P1, rules=self.rules)
+        self.assertIn("by fish tier", msg)
+        # A small fish dish takes the cheapest small fish and leaves the pike alone.
+        ok, msg = do_action(self.state, self.crops, "craft grilled small fish", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
         pack = pack_of(self.state, P1, self.rules)
         self.assertEqual(stack_count(pack, "minnow"), 0)
+        self.assertEqual(stack_count(pack, "sunfish"), 1)
         self.assertEqual(stack_count(pack, "pike"), 1)
-        self.assertEqual(stack_count(pack, "grilled_minnow"), 1)
+        self.assertEqual(stack_count(pack, "grilled_small_fish"), 1)
 
     def test_old_saves_get_the_pond_without_losing_the_centre_tree(self):
         from hills import get_hills_tile, ensure_pond, make_tree, hills_tiles, AREA_HILLS
@@ -18098,6 +18103,7 @@ class MagicSkill20261203(unittest.TestCase):
 
     def test_migration_gives_worn_rings_and_logged_enchants_their_xp_once(self):
         from xp import migrate_magic, player_xp_map
+        self.state.pop("magic_migrated", None)  # a save from before the Magic skill (new farms start marked)
         self.state["players"][P1]["ring"] = self._ring(55)
         self.state["players"][P2]["pack"] = [self._ring(55), None, None, None]  # in a pack: not worn yet
         self.state["event_log"] = [
@@ -18239,7 +18245,7 @@ class FastSlowEnergy20261203(unittest.TestCase):
         keys = [k for k in self.crops["crops"] if k != "rhubarb"]
         keys += [k for k, r in recipes(self.rules).items() if r.get("eat_energy") is not None]
         keys += [k for k in list(STAPLES) + list(FORAGE_ITEMS) if item_eat_energy(k, self.crops, self.rules)]
-        self.assertGreater(len(keys), 60)
+        self.assertGreater(len(keys), 45)
         for key in keys:
             sat = item_satiety(key, self.crops, self.rules)
             self.assertIsNotNone(sat, key)
@@ -18265,25 +18271,10 @@ class FastSlowEnergy20261203(unittest.TestCase):
         self.assertEqual(sat("buttered_kabocha"), (22, 34, 0))
         self.assertEqual(sat("strawberry_milk"), (32, 13, 10))
         self.assertEqual(sat("kabocha_soup"), (10, 45, 0))
-        self.assertEqual(sat("minnow_sashimi"), (1, 6, 0))
-        self.assertEqual(sat("pike_sashimi"), (4, 22, 0))
-        self.assertEqual(sat("grilled_pike"), (7, 32, 0))
-        self.assertEqual(sat("minnow_chowder"), (18, 31, 0))
-        self.assertEqual(sat("aurora_char_chowder"), (34, 50, 0))
-        self.assertEqual(sat("grilled_fish"), (7, 30, 0))  # retired generic dish, still edible
-        self.assertEqual(sat("fish_chowder"), (21, 45, 0))
-
-    def test_every_chowder_has_the_extra_eight_fast(self):
-        from inventory import item_satiety, FISH_DISH_ICON
-        chowders = [k for k, base in FISH_DISH_ICON.items() if base == "fish_chowder"]
-        self.assertEqual(len(chowders), 16)
-        for dish in chowders:
-            fish = dish[: -len("_chowder")]
-            grilled = item_satiety(f"grilled_{fish}", self.crops, self.rules)
-            chow = item_satiety(dish, self.crops, self.rules)
-            self.assertGreaterEqual(chow[0], grilled[0] + 6 + 8, dish)
-            self.assertLessEqual(chow[1], 50, dish)
-            self.assertEqual(chow[2], 0)
+        # The fish tier dishes (see FishTiers20261203 for all nine).
+        self.assertEqual(sat("small_fish_sashimi"), (4, 10, 0))
+        self.assertEqual(sat("grilled_protein_fish"), (7, 29, 0))
+        self.assertEqual(sat("fatty_fish_chowder"), (30, 50, 0))
 
     # --- eating ---
 
@@ -18570,74 +18561,23 @@ class FastSlowEnergy20261203(unittest.TestCase):
         inside(self.state, P1, "kitchen")
         self.state["stove_fueled"] = False
         self.slot["energy"] = 50
-        self.assertIn("craft sunfish_sashimi", legal_actions(self.state, self.crops, P1, self.rules))
-        self.assertNotIn("craft grilled_sunfish", legal_actions(self.state, self.crops, P1, self.rules))
-        ok, msg = do_action(self.state, self.crops, "craft sunfish sashimi", player=P1, rules=self.rules)
+        self.assertIn("craft small_fish_sashimi", legal_actions(self.state, self.crops, P1, self.rules))
+        self.assertNotIn("craft grilled_small_fish", legal_actions(self.state, self.crops, P1, self.rules))
+        ok, msg = do_action(self.state, self.crops, "craft small fish sashimi", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
-        self.assertTrue(pack_has(self.state, P1, "sunfish_sashimi", 1, self.rules))
+        self.assertTrue(pack_has(self.state, P1, "small_fish_sashimi", 1, self.rules))
         self.assertTrue(pack_has(self.state, P1, "sunfish", 1, self.rules))
         self.assertEqual(self.slot["energy"], 45)  # the normal crafting cost
         # Cooking still needs the stove.
-        ok, msg = do_action(self.state, self.crops, "craft grilled sunfish", player=P1, rules=self.rules)
+        ok, msg = do_action(self.state, self.crops, "craft grilled small fish", player=P1, rules=self.rules)
         self.assertFalse(ok)
         self.assertIn("stove", msg.lower())
-        # And the sashimi is edible with its own numbers (3 fast, 12 slow).
+        # And the sashimi is edible with its own numbers (4 fast, 10 slow).
         self.slot["energy"] = 50
-        ok, msg = self._eat("sunfish sashimi")
+        ok, msg = self._eat("small fish sashimi")
         self.assertTrue(ok, msg)
-        self.assertEqual(self.slot["energy"], 53)
-        self.assertEqual(self._pool(), 12)
-
-    def test_each_fish_has_its_own_sashimi_grilled_and_chowder(self):
-        from inventory import recipes
-        import fishing
-        recs = recipes(self.rules)
-        fish = [k for k in fishing.FISH] if hasattr(fishing, "FISH") else []
-        self.assertEqual(len(fish), 16)
-        for name in fish:
-            for dish in (f"{name}_sashimi", f"grilled_{name}", f"{name}_chowder"):
-                self.assertIn(dish, recs)
-                self.assertFalse(recs[dish].get("retired"), dish)
-            self.assertTrue(recs[f"{name}_sashimi"].get("no_stove"))
-            self.assertFalse(recs[f"grilled_{name}"].get("no_stove"))
-            self.assertEqual(recs[f"{name}_sashimi"]["ingredients"], {name: 1})
-
-    def test_the_generic_grilled_fish_and_chowder_are_retired_but_still_edible(self):
-        from engine import discovered_recipe_ids
-        from inventory import pack_has
-        self.assertNotIn("grilled_fish", discovered_recipe_ids(self.state, self.rules))
-        self.assertNotIn("fish_chowder", discovered_recipe_ids(self.state, self.rules))
-        give_item(self.state, "pike", 1, player=P1)
-        inside(self.state, P1, "kitchen")
-        self.state["stove_fueled"] = True
-        ok, msg = do_action(self.state, self.crops, "craft grilled fish", player=P1, rules=self.rules)
-        self.assertFalse(ok)
-        self.assertIn("by name", msg)
-        give_item(self.state, "grilled_fish", 1, player=P1)
-        self.slot["energy"] = 40
-        ok, msg = self._eat("grilled_fish")
-        self.assertTrue(ok, msg)
-        self.assertEqual(self.slot["energy"], 47)
-        self.assertEqual(self._pool(), 30)
-
-    # --- art ---
-
-    def test_per_fish_dishes_share_one_sprite_per_kind(self):
-        from inventory import item_icon_base
-        from sprites import svg_for_item
-        import packs
-        self.assertEqual(item_icon_base("grilled_pike"), "grilled_fish")
-        self.assertEqual(item_icon_base("aurora_char_chowder"), "fish_chowder")
-        self.assertEqual(item_icon_base("sunfish_sashimi"), "sashimi")
-        self.assertIsNone(item_icon_base("carrot"))
-        items = next(p for p in packs.public_packs() if p["id"] == "storybook")["items"]
-        self.assertEqual(items["grilled_pike"], items["grilled_fish"])
-        self.assertEqual(items["minnow_chowder"], items["fish_chowder"])
-        self.assertEqual(items["catfish_sashimi"], "items/sashimi.png")
-        root = Path(__file__).resolve().parent / "static"
-        self.assertTrue((root / "packs/storybook/items/sashimi.png").is_file())
-        self.assertTrue((root / "classic/fishing/sashimi.png").is_file())
-        self.assertIn("data:image/png", svg_for_item("burbot_sashimi"))
+        self.assertEqual(self.slot["energy"], 54)
+        self.assertEqual(self._pool(), 10)
 
     # --- the page ---
 
@@ -18656,3 +18596,307 @@ class FastSlowEnergy20261203(unittest.TestCase):
         self.assertIn("slowbar", page)
         self.assertIn("function eatBlockedAtFull(", page)
         self.assertIn("Food with a sugar crash can't be eaten at full energy.", page)
+
+
+class FishTiers20261203(unittest.TestCase):
+    """Fish dishes are per tier (small, protein, fatty), not per fish (2026-12-03)."""
+
+    TIERS = {
+        "small": ["minnow", "smelt", "sunfish", "bluegill", "perch"],
+        "protein": ["rainbow_trout", "largemouth_bass", "pike", "catfish", "burbot", "lake_trout", "carp"],
+        "fatty": ["salmon", "golden_carp", "sturgeon", "aurora_char"],
+    }
+    NUMBERS = {  # tier: (sashimi, grilled, chowder) as (fast, slow)
+        "small": ((4, 10), (8, 19), (22, 34)),
+        "protein": ((4, 19), (7, 29), (21, 44)),
+        "fatty": ((4, 34), (7, 44), (30, 50)),
+    }
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = no_weed_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        self.state["current_player"] = P1
+        stand(self.state, P1, 1, 1)
+        self.slot = self.state["players"][P1]
+        self.slot["energy"] = 80
+
+    # --- the tiers ---
+
+    def test_every_fish_has_exactly_one_tier(self):
+        import fishing
+        seen = {}
+        for tier, names in self.TIERS.items():
+            for name in names:
+                seen[name] = tier
+                self.assertEqual(fishing.fish_tier(name), tier, name)
+                self.assertEqual(fishing.FISH[name]["tier"], tier, name)
+        self.assertEqual(set(seen), set(fishing.FISH))
+        self.assertEqual(len(seen), 16)
+        self.assertIsNone(fishing.fish_tier("carrot"))
+        self.assertEqual(fishing.FISH_TIER_ORDER, ("small", "protein", "fatty"))
+
+    def test_the_fish_book_says_which_tier_a_fish_cooks_as(self):
+        import fishing
+        self.state["fish_book"] = {
+            name: {"caught": 1, "first_day": 1, "first_by": None, "weathers": []} for name in fishing.FISH
+        }
+        pages = {p["id"]: p for p in fishing.book_pages(self.state, self.rules)}
+        for tier, names in self.TIERS.items():
+            for name in names:
+                self.assertEqual(pages[name]["tier"], tier)
+                self.assertIn(f"cooks as {fishing.FISH_TIER_NAMES[tier]}", fishing.page_text(pages[name]))
+        self.assertIn("cooks as fatty fish", fishing.format_fish_book(self.state, self.rules))
+
+    # --- the recipes ---
+
+    def test_nine_tier_recipes_with_the_tier_numbers(self):
+        from inventory import recipes, TIER_DISH, TIER_DISH_IDS, item_satiety
+        recs = recipes(self.rules)
+        self.assertEqual(len(TIER_DISH_IDS), 9)
+        for tier, (sashimi, grilled, chowder) in self.NUMBERS.items():
+            for kind, (fast, slow) in zip(("sashimi", "grilled", "chowder"), (sashimi, grilled, chowder)):
+                dish = TIER_DISH[tier][kind]
+                self.assertIn(dish, recs)
+                rec = recs[dish]
+                self.assertEqual(item_satiety(dish, self.crops, self.rules), (fast, slow, 0), dish)
+                self.assertEqual(rec["eat_energy"], fast + slow, dish)
+                self.assertEqual(bool(rec.get("no_stove")), kind == "sashimi", dish)
+                self.assertNotIn("retired", rec)
+                self.assertEqual(rec["ingredients"][f"fish_{tier}"], 1)
+            self.assertEqual(recs[TIER_DISH[tier]["chowder"]]["ingredients"], {f"fish_{tier}": 1, "potato": 1, "milk": 1})
+            self.assertEqual(recs[TIER_DISH[tier]["sashimi"]]["ingredients"], {f"fish_{tier}": 1})
+        # No per-fish or generic dish is left in the rules.
+        import fishing
+        for name in fishing.FISH:
+            for dish in (f"{name}_sashimi", f"grilled_{name}", f"{name}_chowder"):
+                self.assertNotIn(dish, recs)
+        for dish in ("grilled_fish", "fish_chowder", "sashimi"):
+            self.assertNotIn(dish, recs)
+
+    def test_tier_flavour_small_is_lean_fast_and_fatty_is_slow(self):
+        from inventory import TIER_DISH, item_satiety
+        sat = lambda tier, kind: item_satiety(TIER_DISH[tier][kind], self.crops, self.rules)
+        for kind in ("sashimi", "grilled", "chowder"):
+            small, protein, fatty = (sat(t, kind) for t in ("small", "protein", "fatty"))
+            self.assertLess(sum(small[:2]), sum(protein[:2]), kind)
+            self.assertLess(sum(protein[:2]), sum(fatty[:2]), kind)
+            self.assertGreater(small[0] / sum(small[:2]), fatty[0] / sum(fatty[:2]) if kind != "chowder" else 0, kind)
+            self.assertLess(small[1], protein[1], kind)
+            self.assertLess(protein[1], fatty[1], kind)
+
+    def test_chowder_keeps_the_extra_eight_fast_and_slow_stops_at_the_cap(self):
+        from inventory import TIER_DISH, item_satiety
+        for tier in self.TIERS:
+            grilled = item_satiety(TIER_DISH[tier]["grilled"], self.crops, self.rules)
+            chow = item_satiety(TIER_DISH[tier]["chowder"], self.crops, self.rules)
+            self.assertGreaterEqual(chow[0], grilled[0] + 6 + 8, tier)
+            self.assertLessEqual(chow[1], 50, tier)
+            self.assertEqual(chow[2], 0)
+
+    def test_cooking_takes_any_fish_of_the_tier_cheapest_first(self):
+        from inventory import add_to_pack, pack_of, stack_count
+        inside(self.state, P1, "kitchen")
+        stoke_stove(self.state)
+        for name in ("salmon", "sturgeon", "golden_carp", "minnow"):
+            add_to_pack(self.state, P1, name, 1, self.rules)
+        ok, msg = do_action(self.state, self.crops, "craft grilled fatty fish", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        pack = pack_of(self.state, P1, self.rules)
+        self.assertEqual(stack_count(pack, "grilled_fatty_fish"), 1)
+        self.assertEqual(stack_count(pack, "minnow"), 1)  # a small fish is not a fatty fish
+        left = [n for n in ("salmon", "sturgeon", "golden_carp") if stack_count(pack, n)]
+        self.assertEqual(len(left), 2)
+        from inventory import item_sell_price
+        prices = {n: item_sell_price(n, self.rules) for n in ("salmon", "sturgeon", "golden_carp")}
+        gone = next(n for n in ("salmon", "sturgeon", "golden_carp") if n not in left)
+        self.assertEqual(prices[gone], min(prices.values()))
+
+    def test_each_tier_dish_needs_a_fish_of_its_own_tier(self):
+        from inventory import add_to_pack
+        inside(self.state, P1, "kitchen")
+        stoke_stove(self.state)
+        add_to_pack(self.state, P1, "pike", 1, self.rules)
+        self.state["discovered_recipes"] = ["grilled_small_fish", "grilled_protein_fish"]
+        ok, msg = do_action(self.state, self.crops, "craft grilled small fish", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("a small fish (minnow, smelt", msg)
+        legal = legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertIn("craft grilled_protein_fish", legal)
+        self.assertNotIn("craft grilled_small_fish", legal)
+        self.assertNotIn("craft grilled_fatty_fish", legal)
+
+    def test_chowder_takes_a_fish_a_potato_and_milk(self):
+        from inventory import add_to_pack, pack_has
+        inside(self.state, P1, "kitchen")
+        stoke_stove(self.state)
+        add_to_pack(self.state, P1, "salmon", 1, self.rules)
+        add_to_pack(self.state, P1, "potato", 1, self.rules)
+        add_to_pack(self.state, P1, "milk", 1, self.rules)
+        ok, msg = do_action(self.state, self.crops, "craft fatty fish chowder", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertTrue(pack_has(self.state, P1, "fatty_fish_chowder", 1, self.rules))
+        self.assertFalse(pack_has(self.state, P1, "salmon", 1, self.rules))
+
+    def test_recipe_book_finds_a_tier_dish_when_you_hold_that_tier(self):
+        from engine import discovered_recipe_ids, ensure_discovered_recipes
+        give_item(self.state, "perch", 1, player=P1)
+        self.state["discovered_recipes"] = []
+        ensure_discovered_recipes(self.state, self.rules)
+        found = discovered_recipe_ids(self.state, self.rules)
+        self.assertIn("small_fish_sashimi", found)
+        self.assertIn("grilled_small_fish", found)
+        self.assertNotIn("grilled_fatty_fish", found)
+
+    def test_recipe_rows_label_the_tier(self):
+        from engine import recipe_ingredient_rows
+        from inventory import recipes
+        recs = recipes(self.rules)
+        rows = recipe_ingredient_rows(recs["fatty_fish_chowder"], {"sturgeon": 2, "potato": 1}, self.crops, self.rules)
+        fish = next(r for r in rows if r["item"] == "fish_fatty")
+        self.assertEqual((fish["need"], fish["have"]), (1, 2))
+        self.assertEqual(fish["label"], "a fatty fish (salmon, golden carp, sturgeon, aurora char)")
+        milk = next(r for r in rows if r["item"] == "milk")
+        self.assertEqual(milk["have"], 0)
+
+    def test_the_old_names_point_at_the_tier_dishes(self):
+        inside(self.state, P1, "kitchen")
+        stoke_stove(self.state)
+        for words in ("craft grilled fish", "craft fish chowder", "craft chowder", "craft sashimi", "craft grilled_minnow"):
+            ok, msg = do_action(self.state, self.crops, words, player=P1, rules=self.rules)
+            self.assertFalse(ok, words)
+            self.assertIn("by fish tier", msg, words)
+        ok, msg = do_action(self.state, self.crops, "craft sunfish sashimi", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("A sunfish is a small fish", msg)
+        self.assertIn("small fish sashimi", msg)
+
+    # --- the crash and full-energy rules are unchanged ---
+
+    def test_eating_a_tier_dish_banks_slow_up_to_the_cap(self):
+        give_item(self.state, "fatty_fish_chowder", 1, player=P1)
+        self.slot["energy"] = 50
+        ok, msg = do_action(self.state, self.crops, "eat fatty fish chowder", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.slot["energy"], 80)
+        self.assertEqual(self.slot["slow_energy"], 50)
+
+    def test_fish_dishes_can_be_eaten_at_full_energy_to_bank_slow(self):
+        give_item(self.state, "grilled_fatty_fish", 1, player=P1)
+        self.slot["energy"] = 100
+        ok, msg = do_action(self.state, self.crops, "eat grilled fatty fish", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.slot["energy"], 100)
+        self.assertEqual(self.slot["slow_energy"], 44)
+
+    # --- migration ---
+
+    def _old_state(self):
+        st = copy.deepcopy(self.state)
+        slot = st["players"][P1]
+        pack = slot["pack"]
+        pack[0] = {"item": "grilled_sunfish", "count": 2}
+        pack[1] = {"item": "aurora_char_chowder", "count": 1}
+        pack[2] = {"item": "pike_sashimi", "count": 3}
+        pack[3] = {"item": "grilled_fish", "count": 1}
+        st["ground"]["cabin:1:2"] = list(st["ground"].get("cabin:1:2") or []) + [
+            {"item": "minnow_chowder", "count": 2}, {"item": "burbot_sashimi", "count": 1},
+            {"item": "fish_chowder", "count": 1}, {"item": "sashimi", "count": 1},
+            {"item": "grilled_salmon", "count": 1}, {"item": "grilled_perch", "count": 4},
+        ]
+        st["discovered_recipes"] = list(st.get("discovered_recipes") or []) + [
+            "grilled_sunfish", "grilled_perch", "pike_sashimi", "grilled_fish", "fish_chowder", "aurora_char_chowder",
+        ]
+        st["inventory"] = dict(st.get("inventory") or {}, grilled_pike=2, catfish_chowder=1)
+        return st
+
+    def test_migration_turns_every_old_dish_into_its_tier_dish(self):
+        from inventory import stack_count, pack_of
+        st = self._old_state()
+        self.assertTrue(migrate_state(st, self.rules))
+        pack = pack_of(st, P1, self.rules)
+        self.assertEqual(stack_count(pack, "grilled_small_fish"), 2)
+        self.assertEqual(stack_count(pack, "fatty_fish_chowder"), 1)
+        self.assertEqual(stack_count(pack, "protein_fish_sashimi"), 3)
+        self.assertEqual(stack_count(pack, "grilled_protein_fish"), 1)  # the generic grilled fish
+        for old in ("grilled_sunfish", "aurora_char_chowder", "pike_sashimi", "grilled_fish"):
+            self.assertEqual(stack_count(pack, old), 0, old)
+        counts = {}
+        for g in st["ground"]["cabin:1:2"]:
+            counts[g["item"]] = counts.get(g["item"], 0) + g["count"]
+        for dish, n in (
+            ("small_fish_chowder", 2), ("protein_fish_sashimi", 2),  # burbot sashimi + the old generic sashimi
+            ("protein_fish_chowder", 1),  # the generic fish chowder
+            ("grilled_fatty_fish", 1), ("grilled_small_fish", 4),
+        ):
+            self.assertEqual(counts.get(dish), n, dish)
+        for old in ("minnow_chowder", "burbot_sashimi", "fish_chowder", "sashimi", "grilled_salmon", "grilled_perch"):
+            self.assertNotIn(old, counts)
+        self.assertNotIn("grilled_pike", st["inventory"])  # the inventory view is rebuilt from the real stores
+
+    def test_migration_merges_legacy_count_maps_and_keeps_extra_fields(self):
+        from engine import migrate_fish_dishes
+        old = {
+            "inventory": {"grilled_pike": 2, "grilled_catfish": 1, "catfish_chowder": 1, "carrot": 5},
+            "stall": [{"item": "grilled_salmon", "count": 1, "price": 9}],
+        }
+        self.assertTrue(migrate_fish_dishes(old, self.rules))
+        self.assertEqual(old["inventory"], {"carrot": 5, "grilled_protein_fish": 3, "protein_fish_chowder": 1})
+        self.assertEqual(old["stall"], [{"item": "grilled_fatty_fish", "count": 1, "price": 9}])
+
+    def test_migration_maps_and_dedupes_learned_recipes(self):
+        st = self._old_state()
+        migrate_state(st, self.rules)
+        found = st["discovered_recipes"]
+        self.assertEqual(len(found), len(set(found)))
+        for dish in ("grilled_small_fish", "protein_fish_sashimi", "grilled_protein_fish", "protein_fish_chowder", "fatty_fish_chowder"):
+            self.assertIn(dish, found)
+        for old in ("grilled_sunfish", "grilled_perch", "pike_sashimi", "grilled_fish", "fish_chowder", "aurora_char_chowder"):
+            self.assertNotIn(old, found)
+
+    def test_migration_is_idempotent_and_leaves_new_saves_alone(self):
+        st = self._old_state()
+        migrate_state(st, self.rules)
+        again = copy.deepcopy(st)
+        migrate_state(again, self.rules)
+        self.assertEqual(again, st)
+        fresh = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        before = copy.deepcopy(fresh)
+        from engine import migrate_fish_dishes
+        self.assertFalse(migrate_fish_dishes(fresh, self.rules))
+        self.assertEqual(fresh, before)
+
+    def test_migrated_dishes_can_be_eaten(self):
+        st = self._old_state()
+        migrate_state(st, self.rules)
+        st["current_player"] = P1
+        st["players"][P1]["energy"] = 40
+        ok, msg = do_action(st, self.crops, "eat grilled small fish", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(st["players"][P1]["slow_energy"], 19)
+        self.assertEqual(st["players"][P1]["energy"], 48)
+
+    # --- art ---
+
+    def test_each_tier_dish_has_its_own_sprite_in_both_styles(self):
+        from inventory import TIER_DISH_IDS
+        from sprites import svg_for_item, FISHING_ICON_ITEMS
+        import packs
+        root = Path(__file__).resolve().parent / "static"
+        items = next(p for p in packs.public_packs() if p["id"] == "storybook")["items"]
+        self.assertEqual(len(set(TIER_DISH_IDS)), 9)
+        for dish in TIER_DISH_IDS:
+            self.assertIn(dish, FISHING_ICON_ITEMS)
+            self.assertEqual(items[dish], f"items/{dish}.png")
+            self.assertTrue((root / "packs/storybook/items" / f"{dish}.png").is_file(), dish)
+            self.assertTrue((root / "classic/fishing" / f"{dish}.png").is_file(), dish)
+            self.assertIn("data:image/png", svg_for_item(dish))
+        # The nine sprites are all different drawings.
+        import hashlib
+        for sub, ext in (("packs/storybook/items", "png"), ("classic/fishing", "png")):
+            digests = {hashlib.sha1((root / sub / f"{d}.{ext}").read_bytes()).hexdigest() for d in TIER_DISH_IDS}
+            self.assertEqual(len(digests), 9, sub)
+        # Rick's earlier art is left where it was, just unused by new dishes.
+        for old in ("grilled_fish", "fish_chowder"):
+            self.assertTrue((root / "packs/storybook/items" / f"{old}.png").is_file(), old)
+            self.assertTrue((root / "classic/fishing" / f"{old}.png").is_file(), old)

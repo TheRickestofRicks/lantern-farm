@@ -65,7 +65,7 @@ Every food gives **fast energy**, **slow energy**, or both, and a few sugary foo
 - **Eating at full energy.** At full energy (at or above your base cap: 100, or 120 with the ring) any food with a crash cannot be eaten, and is refused with a message. Food with no slow energy cannot be eaten either, since it would do nothing. Food with slow energy and no crash can still be eaten at full to bank it, until the slow bar is full.
 - **Dawn.** Leftover slow energy and any crash clear when the day turns.
 - **Meals.** You can eat 3 meals a day (`Meals eaten today: n/3`). HP is healed by the food's total (fast + slow), and the Fed bonus counts that total too.
-- **Raw fish** is not eaten raw; slice it into sashimi first (see Cooking).
+- **Raw fish** is not eaten raw; make sashimi (or cook it) at the kitchen first (see Cooking).
 
 ---
 
@@ -363,7 +363,7 @@ The centre hills tile (row 2, column 2) is a pond. Older farms get it on load: a
 | Autumn | perch (common, dough or worm, cloudy, 14G), carp (common, dough or worm, rain, 15G), pike (uncommon, minnow, storm or cloudy, 40G), salmon (rare, worm or minnow, rain, 85G) |
 | Winter (ice) | smelt (common, dough or worm, snow, 10G), burbot (uncommon, worm or minnow, snow, 34G), lake trout (uncommon, minnow or worm, clear, 38G), aurora char (rare, worm or minnow, aurora, 120G) |
 
-**Selling and cooking.** Fish sell at the stall for the prices above. At the kitchen each fish becomes sashimi (no stove needed), grilled fish, or chowder with a potato and milk (see Cooking). Raw fish cannot be eaten.
+**Selling and cooking.** Fish sell at the stall for the prices above. At the kitchen any fish of a tier becomes that tier's sashimi (no stove needed), grilled fish, or chowder with a potato and milk (see Cooking and the fish tiers). Raw fish cannot be eaten.
 
 **The Magic Fishing Rod** is earned, not bought. Enchant the rod at the Creation Table on an aurora night (`enchant rod magic`). It needs fishing level 7, 10 runestones, and 100 energy. It is shown as Magic Fishing Rod.
 
@@ -458,29 +458,29 @@ Strawberry jam can be made with June-bearing strawberries or everbearing strawbe
 | Roasted chestnuts | 1 chestnut | 8 fast + 27 slow | no |
 | Garden salad | 1 lettuce, 1 tomato, 1 cucumber | 22 fast + 14 slow | no |
 | Roasted potatoes | 2 potatoes, 1 butter | 6 fast + 36 slow | no |
-| Sashimi (per fish) | 1 fish | see below | no |
-| Grilled fish (per fish) | 1 fish | see below | no |
-| Fish chowder (per fish) | 1 fish, 1 potato, 1 milk | see below | no |
+| Small fish sashimi | 1 small fish | 4 fast + 10 slow | no |
+| Protein fish sashimi | 1 protein fish | 4 fast + 19 slow | no |
+| Fatty fish sashimi | 1 fatty fish | 4 fast + 34 slow | no |
+| Grilled small fish | 1 small fish | 8 fast + 19 slow | no |
+| Grilled protein fish | 1 protein fish | 7 fast + 29 slow | no |
+| Grilled fatty fish | 1 fatty fish | 7 fast + 44 slow | no |
+| Small fish chowder | 1 small fish, 1 potato, 1 milk | 22 fast + 34 slow | no |
+| Protein fish chowder | 1 protein fish, 1 potato, 1 milk | 21 fast + 44 slow | no |
+| Fatty fish chowder | 1 fatty fish, 1 potato, 1 milk | 30 fast + 50 slow | no |
 
-**Fish dishes.** Raw fish cannot be eaten. Every fish has its own three dishes, named after it (`craft sunfish sashimi`, `craft grilled sunfish`, `craft sunfish chowder`), so a rare catch is never cooked by accident. **Sashimi** is sliced raw at the kitchen and needs no fuelled stove (no wood); grilled fish and chowder still need the stove. Each costs 5 energy to craft. All sashimi share one picture, all grilled fish another, and all chowders another. The old generic Grilled fish and Fish chowder are retired: they cannot be crafted or learned any more, but ones already in a backpack or chest can still be eaten (grilled fish 7 fast + 30 slow, chowder 21 fast + 45 slow).
+**Fish tiers.** Dishes are made per tier, not per fish, so there are nine fish dishes instead of forty-eight. Any fish of the tier goes in, and the cheapest one is used first (a rare catch is kept). Every fish has one tier, set in `fishing.py` (`FISH_TIER_OF`) and shown in the fish book as "cooks as ...":
 
-Chowder is the grilled numbers plus 6 fast and 15 slow, then +8 fast on every chowder (slow stops at 50, and any overflow goes to fast).
+| Tier | Fish | Why |
+|---|---|---|
+| Small fish | minnow, smelt, sunfish, bluegill, perch | Lean, few-bite fish. A light meal, with more of it as fast energy. |
+| Protein fish | rainbow trout, largemouth bass, pike, catfish, burbot, lake trout, carp | Firm, white-fleshed meat fish. A balanced mid-sized meal. |
+| Fatty fish | salmon, golden carp, sturgeon, aurora char | Oily, rich fish. Big meals that are mostly slow energy. |
 
-| Fish | Sashimi | Grilled | Chowder |
-|---|---|---|---|
-| Minnow | 1 + 6 | 4 + 16 | 18 + 31 |
-| Sunfish, bluegill | 3 + 12 | 6 + 22 | 20 + 37 |
-| Perch | 3 + 13 | 6 + 23 | 20 + 38 |
-| Carp | 3 + 14 | 6 + 24 | 20 + 39 |
-| Smelt | 3 + 10 | 6 + 20 | 20 + 35 |
-| Rainbow trout | 4 + 18 | 7 + 28 | 21 + 43 |
-| Catfish | 4 + 19 | 7 + 29 | 21 + 44 |
-| Largemouth bass, burbot | 4 + 20 | 7 + 30 | 21 + 45 |
-| Pike | 4 + 22 | 7 + 32 | 21 + 47 |
-| Lake trout | 4 + 21 | 7 + 31 | 21 + 46 |
-| Golden carp, salmon | 5 + 30 | 8 + 40 | 27 + 50 |
-| Sturgeon | 5 + 34 | 8 + 44 | 31 + 50 |
-| Aurora char | 6 + 36 | 9 + 46 | 34 + 50 |
+Each dish's numbers are roughly the average of the old per-fish dishes in its tier, nudged for flavour (small a little faster, fatty a little slower). **Sashimi** is sliced raw at the kitchen and needs no fuelled stove (no wood); grilled fish and chowder still need the stove. Each costs 5 energy to craft. Each tier has its own picture for each dish (nine pictures, in both art styles). Typing an old name (`craft grilled fish`, `craft sunfish sashimi`) is refused with a hint naming the tier dish.
+
+Chowder is the grilled numbers plus 6 fast and 15 slow, then +8 fast on every chowder (slow stops at 50, and any overflow goes to fast; fatty chowder is 21 + 59 before the cap, so 30 + 50).
+
+Saves from before the tiers are migrated by `migrate_state`: old per-fish dishes and the older generic grilled fish, fish chowder and sashimi in a backpack, the chest, the ground, the stall or the recipe book become the matching tier dish (the generic ones become the protein tier). Nothing is edited by hand.
 
 Crafting a meal costs 5 energy.
 

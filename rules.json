@@ -336,755 +336,138 @@
       "eat_slow": 42,
       "eat_crash": 0
     },
-    "grilled_fish": {
-      "name": "grilled fish",
-      "name_plural": "grilled fish",
+    "small_fish_sashimi": {
+      "name": "small fish sashimi",
+      "name_plural": "plates of small fish sashimi",
       "ingredients": {
-        "fish": 1
-      },
-      "eat_energy": 37,
-      "sell_price": 0,
-      "sellable": false,
-      "description": "An older grilled fish, from before each fish was cooked on its own. Still good to eat; the kitchen now grills each fish by name.",
-      "retired": true,
-      "eat_fast": 7,
-      "eat_slow": 30,
-      "eat_crash": 0
-    },
-    "fish_chowder": {
-      "name": "fish chowder",
-      "name_plural": "bowls of fish chowder",
-      "ingredients": {
-        "fish": 1,
-        "potato": 1,
-        "milk": 1
-      },
-      "eat_energy": 66,
-      "sell_price": 0,
-      "sellable": false,
-      "description": "An older fish chowder, from before each fish had its own bowl. Still good to eat; the kitchen now makes a chowder per fish.",
-      "retired": true,
-      "eat_fast": 21,
-      "eat_slow": 45,
-      "eat_crash": 0
-    },
-    "minnow_sashimi": {
-      "name": "minnow sashimi",
-      "name_plural": "plates of minnow sashimi",
-      "ingredients": {
-        "minnow": 1
+        "fish_small": 1
       },
       "sell_price": 0,
       "sellable": false,
       "no_stove": true,
-      "description": "Thin slices of fresh minnow, cut at the kitchen with no fire needed. Raw fish is only safe to eat this way.",
-      "eat_energy": 7,
-      "eat_fast": 1,
-      "eat_slow": 6,
-      "eat_crash": 0
-    },
-    "grilled_minnow": {
-      "name": "grilled minnow",
-      "name_plural": "grilled minnow",
-      "ingredients": {
-        "minnow": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "One minnow grilled on the stove. Plated the same as every grilled fish.",
-      "eat_energy": 20,
+      "description": "Thin slices of any small fish (minnow, smelt, sunfish, bluegill or perch), cut at the kitchen with no fire needed. Raw fish is only safe to eat this way. Little lean fish: a few bites each, so the fast energy leads.",
+      "eat_energy": 14,
       "eat_fast": 4,
-      "eat_slow": 16,
+      "eat_slow": 10,
       "eat_crash": 0
     },
-    "minnow_chowder": {
-      "name": "minnow chowder",
-      "name_plural": "bowls of minnow chowder",
+    "protein_fish_sashimi": {
+      "name": "protein fish sashimi",
+      "name_plural": "plates of protein fish sashimi",
       "ingredients": {
-        "minnow": 1,
-        "potato": 1,
-        "milk": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "A minnow, a potato, and milk simmered into a thick chowder. Served in the same bowl as every chowder.",
-      "eat_energy": 49,
-      "eat_fast": 18,
-      "eat_slow": 31,
-      "eat_crash": 0
-    },
-    "sunfish_sashimi": {
-      "name": "sunfish sashimi",
-      "name_plural": "plates of sunfish sashimi",
-      "ingredients": {
-        "sunfish": 1
+        "fish_protein": 1
       },
       "sell_price": 0,
       "sellable": false,
       "no_stove": true,
-      "description": "Thin slices of fresh sunfish, cut at the kitchen with no fire needed. Raw fish is only safe to eat this way.",
-      "eat_energy": 15,
-      "eat_fast": 3,
-      "eat_slow": 12,
-      "eat_crash": 0
-    },
-    "grilled_sunfish": {
-      "name": "grilled sunfish",
-      "name_plural": "grilled sunfish",
-      "ingredients": {
-        "sunfish": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "One sunfish grilled on the stove. Plated the same as every grilled fish.",
-      "eat_energy": 28,
-      "eat_fast": 6,
-      "eat_slow": 22,
-      "eat_crash": 0
-    },
-    "sunfish_chowder": {
-      "name": "sunfish chowder",
-      "name_plural": "bowls of sunfish chowder",
-      "ingredients": {
-        "sunfish": 1,
-        "potato": 1,
-        "milk": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "A sunfish, a potato, and milk simmered into a thick chowder. Served in the same bowl as every chowder.",
-      "eat_energy": 57,
-      "eat_fast": 20,
-      "eat_slow": 37,
-      "eat_crash": 0
-    },
-    "rainbow_trout_sashimi": {
-      "name": "rainbow trout sashimi",
-      "name_plural": "plates of rainbow trout sashimi",
-      "ingredients": {
-        "rainbow_trout": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "no_stove": true,
-      "description": "Thin slices of fresh rainbow trout, cut at the kitchen with no fire needed. Raw fish is only safe to eat this way.",
-      "eat_energy": 22,
-      "eat_fast": 4,
-      "eat_slow": 18,
-      "eat_crash": 0
-    },
-    "grilled_rainbow_trout": {
-      "name": "grilled rainbow trout",
-      "name_plural": "grilled rainbow trout",
-      "ingredients": {
-        "rainbow_trout": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "One rainbow trout grilled on the stove. Plated the same as every grilled fish.",
-      "eat_energy": 35,
-      "eat_fast": 7,
-      "eat_slow": 28,
-      "eat_crash": 0
-    },
-    "rainbow_trout_chowder": {
-      "name": "rainbow trout chowder",
-      "name_plural": "bowls of rainbow trout chowder",
-      "ingredients": {
-        "rainbow_trout": 1,
-        "potato": 1,
-        "milk": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "A rainbow trout, a potato, and milk simmered into a thick chowder. Served in the same bowl as every chowder.",
-      "eat_energy": 64,
-      "eat_fast": 21,
-      "eat_slow": 43,
-      "eat_crash": 0
-    },
-    "golden_carp_sashimi": {
-      "name": "golden carp sashimi",
-      "name_plural": "plates of golden carp sashimi",
-      "ingredients": {
-        "golden_carp": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "no_stove": true,
-      "description": "Thin slices of fresh golden carp, cut at the kitchen with no fire needed. Raw fish is only safe to eat this way.",
-      "eat_energy": 35,
-      "eat_fast": 5,
-      "eat_slow": 30,
-      "eat_crash": 0
-    },
-    "grilled_golden_carp": {
-      "name": "grilled golden carp",
-      "name_plural": "grilled golden carp",
-      "ingredients": {
-        "golden_carp": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "One golden carp grilled on the stove. Plated the same as every grilled fish.",
-      "eat_energy": 48,
-      "eat_fast": 8,
-      "eat_slow": 40,
-      "eat_crash": 0
-    },
-    "golden_carp_chowder": {
-      "name": "golden carp chowder",
-      "name_plural": "bowls of golden carp chowder",
-      "ingredients": {
-        "golden_carp": 1,
-        "potato": 1,
-        "milk": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "A golden carp, a potato, and milk simmered into a thick chowder. Served in the same bowl as every chowder.",
-      "eat_energy": 77,
-      "eat_fast": 27,
-      "eat_slow": 50,
-      "eat_crash": 0
-    },
-    "bluegill_sashimi": {
-      "name": "bluegill sashimi",
-      "name_plural": "plates of bluegill sashimi",
-      "ingredients": {
-        "bluegill": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "no_stove": true,
-      "description": "Thin slices of fresh bluegill, cut at the kitchen with no fire needed. Raw fish is only safe to eat this way.",
-      "eat_energy": 15,
-      "eat_fast": 3,
-      "eat_slow": 12,
-      "eat_crash": 0
-    },
-    "grilled_bluegill": {
-      "name": "grilled bluegill",
-      "name_plural": "grilled bluegill",
-      "ingredients": {
-        "bluegill": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "One bluegill grilled on the stove. Plated the same as every grilled fish.",
-      "eat_energy": 28,
-      "eat_fast": 6,
-      "eat_slow": 22,
-      "eat_crash": 0
-    },
-    "bluegill_chowder": {
-      "name": "bluegill chowder",
-      "name_plural": "bowls of bluegill chowder",
-      "ingredients": {
-        "bluegill": 1,
-        "potato": 1,
-        "milk": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "A bluegill, a potato, and milk simmered into a thick chowder. Served in the same bowl as every chowder.",
-      "eat_energy": 57,
-      "eat_fast": 20,
-      "eat_slow": 37,
-      "eat_crash": 0
-    },
-    "catfish_sashimi": {
-      "name": "catfish sashimi",
-      "name_plural": "plates of catfish sashimi",
-      "ingredients": {
-        "catfish": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "no_stove": true,
-      "description": "Thin slices of fresh catfish, cut at the kitchen with no fire needed. Raw fish is only safe to eat this way.",
+      "description": "Thin slices of any protein fish (trout, bass, pike, catfish, burbot, lake trout or carp), cut at the kitchen with no fire needed. Raw fish is only safe to eat this way. Firm white-fleshed fish: a balanced meal.",
       "eat_energy": 23,
       "eat_fast": 4,
       "eat_slow": 19,
       "eat_crash": 0
     },
-    "grilled_catfish": {
-      "name": "grilled catfish",
-      "name_plural": "grilled catfish",
+    "fatty_fish_sashimi": {
+      "name": "fatty fish sashimi",
+      "name_plural": "plates of fatty fish sashimi",
       "ingredients": {
-        "catfish": 1
+        "fish_fatty": 1
       },
       "sell_price": 0,
       "sellable": false,
-      "description": "One catfish grilled on the stove. Plated the same as every grilled fish.",
+      "no_stove": true,
+      "description": "Thin slices of any fatty fish (salmon, golden carp, sturgeon or aurora char), cut at the kitchen with no fire needed. Raw fish is only safe to eat this way. Oily, rich fish: a big, slow meal.",
+      "eat_energy": 38,
+      "eat_fast": 4,
+      "eat_slow": 34,
+      "eat_crash": 0
+    },
+    "grilled_small_fish": {
+      "name": "grilled small fish",
+      "name_plural": "grilled small fish",
+      "ingredients": {
+        "fish_small": 1
+      },
+      "sell_price": 0,
+      "sellable": false,
+      "description": "Any small fish (minnow, smelt, sunfish, bluegill or perch) grilled on the stove. Little lean fish: a few bites each, so the fast energy leads.",
+      "eat_energy": 27,
+      "eat_fast": 8,
+      "eat_slow": 19,
+      "eat_crash": 0
+    },
+    "grilled_protein_fish": {
+      "name": "grilled protein fish",
+      "name_plural": "grilled protein fish",
+      "ingredients": {
+        "fish_protein": 1
+      },
+      "sell_price": 0,
+      "sellable": false,
+      "description": "Any protein fish (trout, bass, pike, catfish, burbot, lake trout or carp) grilled on the stove. Firm white-fleshed fish: a balanced meal.",
       "eat_energy": 36,
       "eat_fast": 7,
       "eat_slow": 29,
       "eat_crash": 0
     },
-    "catfish_chowder": {
-      "name": "catfish chowder",
-      "name_plural": "bowls of catfish chowder",
+    "grilled_fatty_fish": {
+      "name": "grilled fatty fish",
+      "name_plural": "grilled fatty fish",
       "ingredients": {
-        "catfish": 1,
+        "fish_fatty": 1
+      },
+      "sell_price": 0,
+      "sellable": false,
+      "description": "Any fatty fish (salmon, golden carp, sturgeon or aurora char) grilled on the stove. Oily, rich fish: a big, slow meal.",
+      "eat_energy": 51,
+      "eat_fast": 7,
+      "eat_slow": 44,
+      "eat_crash": 0
+    },
+    "small_fish_chowder": {
+      "name": "small fish chowder",
+      "name_plural": "bowls of small fish chowder",
+      "ingredients": {
+        "fish_small": 1,
         "potato": 1,
         "milk": 1
       },
       "sell_price": 0,
       "sellable": false,
-      "description": "A catfish, a potato, and milk simmered into a thick chowder. Served in the same bowl as every chowder.",
+      "description": "Any small fish (minnow, smelt, sunfish, bluegill or perch), a potato, and milk simmered into a chowder. Little lean fish: a few bites each, so the fast energy leads.",
+      "eat_energy": 56,
+      "eat_fast": 22,
+      "eat_slow": 34,
+      "eat_crash": 0
+    },
+    "protein_fish_chowder": {
+      "name": "protein fish chowder",
+      "name_plural": "bowls of protein fish chowder",
+      "ingredients": {
+        "fish_protein": 1,
+        "potato": 1,
+        "milk": 1
+      },
+      "sell_price": 0,
+      "sellable": false,
+      "description": "Any protein fish (trout, bass, pike, catfish, burbot, lake trout or carp), a potato, and milk simmered into a chowder. Firm white-fleshed fish: a balanced meal.",
       "eat_energy": 65,
       "eat_fast": 21,
       "eat_slow": 44,
       "eat_crash": 0
     },
-    "largemouth_bass_sashimi": {
-      "name": "largemouth bass sashimi",
-      "name_plural": "plates of largemouth bass sashimi",
+    "fatty_fish_chowder": {
+      "name": "fatty fish chowder",
+      "name_plural": "bowls of fatty fish chowder",
       "ingredients": {
-        "largemouth_bass": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "no_stove": true,
-      "description": "Thin slices of fresh largemouth bass, cut at the kitchen with no fire needed. Raw fish is only safe to eat this way.",
-      "eat_energy": 24,
-      "eat_fast": 4,
-      "eat_slow": 20,
-      "eat_crash": 0
-    },
-    "grilled_largemouth_bass": {
-      "name": "grilled largemouth bass",
-      "name_plural": "grilled largemouth bass",
-      "ingredients": {
-        "largemouth_bass": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "One largemouth bass grilled on the stove. Plated the same as every grilled fish.",
-      "eat_energy": 37,
-      "eat_fast": 7,
-      "eat_slow": 30,
-      "eat_crash": 0
-    },
-    "largemouth_bass_chowder": {
-      "name": "largemouth bass chowder",
-      "name_plural": "bowls of largemouth bass chowder",
-      "ingredients": {
-        "largemouth_bass": 1,
+        "fish_fatty": 1,
         "potato": 1,
         "milk": 1
       },
       "sell_price": 0,
       "sellable": false,
-      "description": "A largemouth bass, a potato, and milk simmered into a thick chowder. Served in the same bowl as every chowder.",
-      "eat_energy": 66,
-      "eat_fast": 21,
-      "eat_slow": 45,
-      "eat_crash": 0
-    },
-    "sturgeon_sashimi": {
-      "name": "sturgeon sashimi",
-      "name_plural": "plates of sturgeon sashimi",
-      "ingredients": {
-        "sturgeon": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "no_stove": true,
-      "description": "Thin slices of fresh sturgeon, cut at the kitchen with no fire needed. Raw fish is only safe to eat this way.",
-      "eat_energy": 39,
-      "eat_fast": 5,
-      "eat_slow": 34,
-      "eat_crash": 0
-    },
-    "grilled_sturgeon": {
-      "name": "grilled sturgeon",
-      "name_plural": "grilled sturgeon",
-      "ingredients": {
-        "sturgeon": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "One sturgeon grilled on the stove. Plated the same as every grilled fish.",
-      "eat_energy": 52,
-      "eat_fast": 8,
-      "eat_slow": 44,
-      "eat_crash": 0
-    },
-    "sturgeon_chowder": {
-      "name": "sturgeon chowder",
-      "name_plural": "bowls of sturgeon chowder",
-      "ingredients": {
-        "sturgeon": 1,
-        "potato": 1,
-        "milk": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "A sturgeon, a potato, and milk simmered into a thick chowder. Served in the same bowl as every chowder.",
-      "eat_energy": 81,
-      "eat_fast": 31,
-      "eat_slow": 50,
-      "eat_crash": 0
-    },
-    "perch_sashimi": {
-      "name": "perch sashimi",
-      "name_plural": "plates of perch sashimi",
-      "ingredients": {
-        "perch": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "no_stove": true,
-      "description": "Thin slices of fresh perch, cut at the kitchen with no fire needed. Raw fish is only safe to eat this way.",
-      "eat_energy": 16,
-      "eat_fast": 3,
-      "eat_slow": 13,
-      "eat_crash": 0
-    },
-    "grilled_perch": {
-      "name": "grilled perch",
-      "name_plural": "grilled perch",
-      "ingredients": {
-        "perch": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "One perch grilled on the stove. Plated the same as every grilled fish.",
-      "eat_energy": 29,
-      "eat_fast": 6,
-      "eat_slow": 23,
-      "eat_crash": 0
-    },
-    "perch_chowder": {
-      "name": "perch chowder",
-      "name_plural": "bowls of perch chowder",
-      "ingredients": {
-        "perch": 1,
-        "potato": 1,
-        "milk": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "A perch, a potato, and milk simmered into a thick chowder. Served in the same bowl as every chowder.",
-      "eat_energy": 58,
-      "eat_fast": 20,
-      "eat_slow": 38,
-      "eat_crash": 0
-    },
-    "carp_sashimi": {
-      "name": "carp sashimi",
-      "name_plural": "plates of carp sashimi",
-      "ingredients": {
-        "carp": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "no_stove": true,
-      "description": "Thin slices of fresh carp, cut at the kitchen with no fire needed. Raw fish is only safe to eat this way.",
-      "eat_energy": 17,
-      "eat_fast": 3,
-      "eat_slow": 14,
-      "eat_crash": 0
-    },
-    "grilled_carp": {
-      "name": "grilled carp",
-      "name_plural": "grilled carp",
-      "ingredients": {
-        "carp": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "One carp grilled on the stove. Plated the same as every grilled fish.",
-      "eat_energy": 30,
-      "eat_fast": 6,
-      "eat_slow": 24,
-      "eat_crash": 0
-    },
-    "carp_chowder": {
-      "name": "carp chowder",
-      "name_plural": "bowls of carp chowder",
-      "ingredients": {
-        "carp": 1,
-        "potato": 1,
-        "milk": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "A carp, a potato, and milk simmered into a thick chowder. Served in the same bowl as every chowder.",
-      "eat_energy": 59,
-      "eat_fast": 20,
-      "eat_slow": 39,
-      "eat_crash": 0
-    },
-    "pike_sashimi": {
-      "name": "pike sashimi",
-      "name_plural": "plates of pike sashimi",
-      "ingredients": {
-        "pike": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "no_stove": true,
-      "description": "Thin slices of fresh pike, cut at the kitchen with no fire needed. Raw fish is only safe to eat this way.",
-      "eat_energy": 26,
-      "eat_fast": 4,
-      "eat_slow": 22,
-      "eat_crash": 0
-    },
-    "grilled_pike": {
-      "name": "grilled pike",
-      "name_plural": "grilled pike",
-      "ingredients": {
-        "pike": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "One pike grilled on the stove. Plated the same as every grilled fish.",
-      "eat_energy": 39,
-      "eat_fast": 7,
-      "eat_slow": 32,
-      "eat_crash": 0
-    },
-    "pike_chowder": {
-      "name": "pike chowder",
-      "name_plural": "bowls of pike chowder",
-      "ingredients": {
-        "pike": 1,
-        "potato": 1,
-        "milk": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "A pike, a potato, and milk simmered into a thick chowder. Served in the same bowl as every chowder.",
-      "eat_energy": 68,
-      "eat_fast": 21,
-      "eat_slow": 47,
-      "eat_crash": 0
-    },
-    "salmon_sashimi": {
-      "name": "salmon sashimi",
-      "name_plural": "plates of salmon sashimi",
-      "ingredients": {
-        "salmon": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "no_stove": true,
-      "description": "Thin slices of fresh salmon, cut at the kitchen with no fire needed. Raw fish is only safe to eat this way.",
-      "eat_energy": 35,
-      "eat_fast": 5,
-      "eat_slow": 30,
-      "eat_crash": 0
-    },
-    "grilled_salmon": {
-      "name": "grilled salmon",
-      "name_plural": "grilled salmon",
-      "ingredients": {
-        "salmon": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "One salmon grilled on the stove. Plated the same as every grilled fish.",
-      "eat_energy": 48,
-      "eat_fast": 8,
-      "eat_slow": 40,
-      "eat_crash": 0
-    },
-    "salmon_chowder": {
-      "name": "salmon chowder",
-      "name_plural": "bowls of salmon chowder",
-      "ingredients": {
-        "salmon": 1,
-        "potato": 1,
-        "milk": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "A salmon, a potato, and milk simmered into a thick chowder. Served in the same bowl as every chowder.",
-      "eat_energy": 77,
-      "eat_fast": 27,
-      "eat_slow": 50,
-      "eat_crash": 0
-    },
-    "smelt_sashimi": {
-      "name": "smelt sashimi",
-      "name_plural": "plates of smelt sashimi",
-      "ingredients": {
-        "smelt": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "no_stove": true,
-      "description": "Thin slices of fresh smelt, cut at the kitchen with no fire needed. Raw fish is only safe to eat this way.",
-      "eat_energy": 13,
-      "eat_fast": 3,
-      "eat_slow": 10,
-      "eat_crash": 0
-    },
-    "grilled_smelt": {
-      "name": "grilled smelt",
-      "name_plural": "grilled smelt",
-      "ingredients": {
-        "smelt": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "One smelt grilled on the stove. Plated the same as every grilled fish.",
-      "eat_energy": 26,
-      "eat_fast": 6,
-      "eat_slow": 20,
-      "eat_crash": 0
-    },
-    "smelt_chowder": {
-      "name": "smelt chowder",
-      "name_plural": "bowls of smelt chowder",
-      "ingredients": {
-        "smelt": 1,
-        "potato": 1,
-        "milk": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "A smelt, a potato, and milk simmered into a thick chowder. Served in the same bowl as every chowder.",
-      "eat_energy": 55,
-      "eat_fast": 20,
-      "eat_slow": 35,
-      "eat_crash": 0
-    },
-    "burbot_sashimi": {
-      "name": "burbot sashimi",
-      "name_plural": "plates of burbot sashimi",
-      "ingredients": {
-        "burbot": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "no_stove": true,
-      "description": "Thin slices of fresh burbot, cut at the kitchen with no fire needed. Raw fish is only safe to eat this way.",
-      "eat_energy": 24,
-      "eat_fast": 4,
-      "eat_slow": 20,
-      "eat_crash": 0
-    },
-    "grilled_burbot": {
-      "name": "grilled burbot",
-      "name_plural": "grilled burbot",
-      "ingredients": {
-        "burbot": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "One burbot grilled on the stove. Plated the same as every grilled fish.",
-      "eat_energy": 37,
-      "eat_fast": 7,
-      "eat_slow": 30,
-      "eat_crash": 0
-    },
-    "burbot_chowder": {
-      "name": "burbot chowder",
-      "name_plural": "bowls of burbot chowder",
-      "ingredients": {
-        "burbot": 1,
-        "potato": 1,
-        "milk": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "A burbot, a potato, and milk simmered into a thick chowder. Served in the same bowl as every chowder.",
-      "eat_energy": 66,
-      "eat_fast": 21,
-      "eat_slow": 45,
-      "eat_crash": 0
-    },
-    "lake_trout_sashimi": {
-      "name": "lake trout sashimi",
-      "name_plural": "plates of lake trout sashimi",
-      "ingredients": {
-        "lake_trout": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "no_stove": true,
-      "description": "Thin slices of fresh lake trout, cut at the kitchen with no fire needed. Raw fish is only safe to eat this way.",
-      "eat_energy": 25,
-      "eat_fast": 4,
-      "eat_slow": 21,
-      "eat_crash": 0
-    },
-    "grilled_lake_trout": {
-      "name": "grilled lake trout",
-      "name_plural": "grilled lake trout",
-      "ingredients": {
-        "lake_trout": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "One lake trout grilled on the stove. Plated the same as every grilled fish.",
-      "eat_energy": 38,
-      "eat_fast": 7,
-      "eat_slow": 31,
-      "eat_crash": 0
-    },
-    "lake_trout_chowder": {
-      "name": "lake trout chowder",
-      "name_plural": "bowls of lake trout chowder",
-      "ingredients": {
-        "lake_trout": 1,
-        "potato": 1,
-        "milk": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "A lake trout, a potato, and milk simmered into a thick chowder. Served in the same bowl as every chowder.",
-      "eat_energy": 67,
-      "eat_fast": 21,
-      "eat_slow": 46,
-      "eat_crash": 0
-    },
-    "aurora_char_sashimi": {
-      "name": "aurora char sashimi",
-      "name_plural": "plates of aurora char sashimi",
-      "ingredients": {
-        "aurora_char": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "no_stove": true,
-      "description": "Thin slices of fresh aurora char, cut at the kitchen with no fire needed. Raw fish is only safe to eat this way.",
-      "eat_energy": 42,
-      "eat_fast": 6,
-      "eat_slow": 36,
-      "eat_crash": 0
-    },
-    "grilled_aurora_char": {
-      "name": "grilled aurora char",
-      "name_plural": "grilled aurora char",
-      "ingredients": {
-        "aurora_char": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "One aurora char grilled on the stove. Plated the same as every grilled fish.",
-      "eat_energy": 55,
-      "eat_fast": 9,
-      "eat_slow": 46,
-      "eat_crash": 0
-    },
-    "aurora_char_chowder": {
-      "name": "aurora char chowder",
-      "name_plural": "bowls of aurora char chowder",
-      "ingredients": {
-        "aurora_char": 1,
-        "potato": 1,
-        "milk": 1
-      },
-      "sell_price": 0,
-      "sellable": false,
-      "description": "A aurora char, a potato, and milk simmered into a thick chowder. Served in the same bowl as every chowder.",
-      "eat_energy": 84,
-      "eat_fast": 34,
+      "description": "Any fatty fish (salmon, golden carp, sturgeon or aurora char), a potato, and milk simmered into a chowder. Oily, rich fish: a big, slow meal.",
+      "eat_energy": 80,
+      "eat_fast": 30,
       "eat_slow": 50,
       "eat_crash": 0
     }
