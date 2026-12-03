@@ -872,16 +872,26 @@ def tool_scaled_cost(state: dict, player: str | None, tool: str, base: int, rule
 
 
 def yield_with_upgrade(state: dict, tool: str, base: int, rules: dict | None = None, player: str | None = None) -> int:
-    """Apply pickaxe yield enchants. Tool forge tiers do not add yield."""
+    """Apply pickaxe yield enchants and axe Yield. Tool forge tiers do not add yield."""
     try:
         got = int(base)
     except (TypeError, ValueError):
         return 0
-    from inventory import TOOL_PICKAXE, stack_enchant
+    from inventory import TOOL_PICKAXE, TOOL_AXE, stack_enchant
     from gear import held_tool_slot
     from creation import enchant_info
 
-    if tool != TOOL_PICKAXE or not player:
+    if not player:
+        return got
+    if tool == TOOL_AXE:
+        slot, _where, _idx = held_tool_slot(state, player, TOOL_AXE)
+        info = enchant_info(stack_enchant(slot), rules) or {}
+        try:
+            bonus = int(info.get("wood_bonus") or 0)
+        except (TypeError, ValueError):
+            bonus = 0
+        return got + max(0, bonus)
+    if tool != TOOL_PICKAXE:
         return got
     slot, _where, _idx = held_tool_slot(state, player, TOOL_PICKAXE)
     info = enchant_info(stack_enchant(slot), rules) or {}
@@ -927,6 +937,7 @@ def _enter_floor(state: dict, player: str, floor: int, rules: dict | None = None
 def enter_mine(state: dict, player: str, rules: dict | None = None) -> tuple[bool, str]:
     from engine import player_where, display_name, log_append, who
     from inventory import pack_has, TOOL_PICKAXE
+    from gear import player_has_tool
     from hills import is_mine_entrance_tile, ensure_hills
 
     ensure_hills(state, rules)
@@ -936,7 +947,7 @@ def enter_mine(state: dict, player: str, rules: dict | None = None) -> tuple[boo
     if area != AREA_HILLS or not is_mine_entrance_tile(row, col):
         return False, "Enter the mine from the entrance on the north side of the hills (row 1 col 2)."
     if not is_entrance_open(state):
-        if not pack_has(state, player, TOOL_PICKAXE, 1, rules):
+        if not player_has_tool(state, player, TOOL_PICKAXE, rules):
             if pickaxe_unlocked(state):
                 return False, (
                     "The entrance is boarded. Buy a pickaxe from the shop, "
@@ -1047,6 +1058,7 @@ def leave_mine(state: dict, player: str, rules: dict | None = None) -> tuple[boo
 def mine_rock(state: dict, player: str, rules: dict | None = None) -> tuple[bool, str]:
     from engine import player_where, display_name, log_append, who
     from inventory import pack_has, TOOL_PICKAXE, pack_space_for, add_to_pack, sync_inventory_view, item_name, item_label, indefinite
+    from gear import player_has_tool
 
     if player_area(state, player) != AREA_MINE:
         return False, "There are no rocks to break on the farm. Enter the mine first."
@@ -1058,9 +1070,10 @@ def mine_rock(state: dict, player: str, rules: dict | None = None) -> tuple[bool
         if tile.get("ladder") == "open":
             return False, "The ladder is already clear."
         return False, "There is no rock here to break."
-    if not pack_has(state, player, TOOL_PICKAXE, 1, rules):
+    if not player_has_tool(state, player, TOOL_PICKAXE, rules):
         return False, (
-            f"{display_name(player)} needs {indefinite(item_label(TOOL_PICKAXE, state=state))} in their backpack to break rock. "
+            f"{display_name(player)} needs {indefinite(item_label(TOOL_PICKAXE, state=state))} "
+            "in their hands or backpack to break rock. "
             "Buy one from the shop after finding the mine entrance."
         )
     item = rock

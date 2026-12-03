@@ -38,10 +38,10 @@ Base energy to wake in the cabin is 100. Comfort bonuses can raise that (see Sle
 | Build the chest | 25 |
 | Upgrade the chest | 5 |
 | Rest at a mine lantern | 0 (restores 25; see The mine) |
-| Enchant (Improved Yield) | 50 |
+| Enchant (Improved Yield or axe Yield) | 50 |
 | Enchant (Superior Yield or Nimble) | 100 |
 | Enchant (Travel) | 100 |
-| Harvest, buy, sell (overnight stall), take, drop, give, eat, drink, end turn | 0 |
+| Harvest, buy, sell (overnight stall), take, drop, give, wear, remove, eat, drink, end turn | 0 |
 | Sell now at the stall | 50 |
 
 Planting always costs 10. Only till, water, chop, and breaking rock get cheaper as the matching tool is upgraded at the forge.
@@ -268,9 +268,9 @@ Upgrade the chest at the chest tile (5 energy), paying ore from the backpack or 
 
 ## Tools and the forge
 
-Starting tools: 1 hoe, 1 watering can, 1 shovel, 1 axe. The honour store sells replacements (hoe 20G, watering can 25G, shovel 20G, axe 25G), always the basic tier. A pickaxe is bought after the mine entrance is found, up to two on the farm.
+Starting tools: 1 hoe, 1 watering can, 1 shovel, 1 axe. The honour store sells replacements (hoe 20G, watering can 25G, shovel 20G, axe 25G), always the basic tier, and plain wood at 25G each. A pickaxe is bought after the mine entrance is found, up to two on the farm.
 
-Till needs the hoe in your backpack. Water needs a watering can. Unearth needs the shovel. Chop needs the axe. Breaking rock needs the pickaxe.
+Till needs the hoe in your hands or backpack. Water needs a watering can. Unearth needs the shovel. Chop needs the axe. Breaking rock needs the pickaxe. `wear <item>` moves a ring, boots, clothes, or tool from any backpack slot into its equip slot; `remove <item or slot>` puts it back, and is refused if the backpack is full. There is one ring slot, so a Promise Ring and a ring of self-reliance cannot be worn together.
 
 Upgrade a hoe, watering can, axe, shovel, or pickaxe at the town forge (stand there, 5 energy, 5 ore of the next tier). Each tool carries its own tier, so two hoes can be different tiers. You must carry the tool (hands or backpack); the ore may be in your backpack or the cabin chest. With more than one of the same tool, you use and forge the one in your hands, or else your best one in the backpack. The order is copper, then iron, then gold. Use cost becomes 8, then 6, then 4 (unearthing with a shovel: 4, 3, 2; a hills stump 16, 12, 8). Forge tiers do not add extra yield; pickaxe enchants do (see Runestones). Tools bought at the store start basic.
 
@@ -280,7 +280,7 @@ Upgrade a hoe, watering can, axe, shovel, or pickaxe at the town forge (stand th
 
 Walk north from the cabin to a second 3×3: the hills. You arrive at the bottom-right hill (row 3, column 3). Walk south from that tile to come home.
 
-Trees grow on their own: sapling (3 days) to young (4 days) to grown. They rest in winter: saplings, young trees and stumps put on no growth from the first winter dawn until spring, and a grown tree stays grown. `chop` a grown tree for 2 wood of its own kind: chestnut wood, oak wood or maple wood. The stump sits for 4 days; one in three stumps becomes a mushroom log, and the rest send up a new sapling. Unearth a stump (20 energy, shovel) for 1 wood of the stump's kind, leaving plain grass that will not resprout. A mushroom log gives no wood when unearthed.
+Trees grow on their own: sapling (3 days) to young (4 days) to grown. They rest in winter: saplings, young trees and stumps put on no growth from the first winter dawn until spring, and a grown tree stays grown. `chop` a grown tree for 2-3 wood of its own kind: chestnut wood, oak wood or maple wood. A Yield enchant on the axe guarantees +1, so 3-4. The stump sits for 4 days; one in three stumps becomes a mushroom log, and the rest send up a new sapling. Unearth a stump (20 energy, shovel) for 1 wood of the stump's kind, leaving plain grass that will not resprout. A mushroom log gives no wood when unearthed.
 
 **Kinds of wood.** Wood is chestnut wood, oak wood or maple wood, from the tree you chopped. Plain `wood` from older saves stays valid. Every plain-wood cost (the fireplace, the stove, building the chest) takes any wood, mixed freely: plain wood is used first, then chestnut, oak and maple. Each kind of wood has its own icon in both art styles. Floors need a specific kind (see Cabin floors); furniture that needs one comes later.
 
@@ -355,6 +355,7 @@ Enchanting happens only on an aurora night, at the table:
 | Superior Yield | Pickaxe | Mining level 10 | 10 runestones, 100 energy | 50% chance of +1 ore; +10 quartz chance. Replaces Improved Yield. |
 | Nimble | Boots you are wearing | Overall level 10 (out of 50) | 10 runestones, 100 energy | Paid steps cost 1 less. Cabin walking stays free. |
 | Travel | Boots you are wearing | Overall level 20 (out of 50) | 15 runestones, 100 energy | Keeps Nimble's energy discount; walking takes 0 minutes (energy is still spent). Replaces Nimble. Shown as Travel Boots. |
+| Yield | Axe (hands or backpack) | Woodcutting level 5 | 5 runestones, 50 energy | Guaranteed +1 wood per chop (3-4 total). |
 
 Carving rings (also at the table, see Rings and the moon below) needs Pure Runestone Ore.
 

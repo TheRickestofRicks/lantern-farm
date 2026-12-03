@@ -105,13 +105,16 @@ def _inventory_line(state: dict, crops: dict | None = None) -> str:
 
 
 def _pack_line(state: dict, crops: dict | None, viewer: str | None) -> str:
-    from inventory import pack_of, item_name
+    from inventory import pack_of, item_name, stack_enchant
     if not viewer:
         return "  (no player)"
     parts = []
     for slot in pack_of(state, viewer):
         if slot and slot.get("item"):
-            parts.append(item_name(slot["item"], int(slot.get("count") or 0), crops, state=state, tier=slot.get("tier") or "basic"))
+            parts.append(item_name(
+                slot["item"], int(slot.get("count") or 0), crops, state=state,
+                tier=slot.get("tier") or "basic", enchant=stack_enchant(slot),
+            ))
     empty = 4 - len(parts)
     if not parts:
         return "  (empty, 4 slots)"
@@ -127,14 +130,17 @@ def _chest_heading(state: dict) -> str:
 
 
 def _chest_line(state: dict, crops: dict | None) -> str:
-    from inventory import chest_of, item_name
+    from inventory import chest_of, item_name, stack_enchant
     from chest import chest_is_built, chest_display_name, chest_slot_count, filled_count
     if not chest_is_built(state):
         return "  (no chest yet — stand at row 1 col 2 in the cabin and `build chest` for 5 wood)"
     parts = []
     for slot in chest_of(state):
         if slot and slot.get("item"):
-            parts.append(item_name(slot["item"], int(slot.get("count") or 0), crops, state=state, tier=slot.get("tier") or "basic"))
+            parts.append(item_name(
+                slot["item"], int(slot.get("count") or 0), crops, state=state,
+                tier=slot.get("tier") or "basic", enchant=stack_enchant(slot),
+            ))
     filled = filled_count(chest_of(state))
     size = chest_slot_count(state)
     extra = f"  · {filled}/{size} slots"
@@ -143,6 +149,28 @@ def _chest_line(state: dict, crops: dict | None) -> str:
     if not parts:
         return f"  (empty{extra})"
     return "  " + ", ".join(parts) + extra
+
+
+def _wearing_lines(state: dict, crops: dict | None, viewer: str | None) -> list[str]:
+    """Clothes, boots, hands, and ring — the CLI counterpart of the web gear slots."""
+    if not viewer:
+        return []
+    from gear import GEAR_SLOTS, gear_of
+    from inventory import item_name, stack_enchant
+    parts = []
+    for kind in GEAR_SLOTS:
+        worn = gear_of(state, viewer, kind)
+        if worn and worn.get("item"):
+            noun = item_name(
+                worn["item"], int(worn.get("count") or 1), crops, state=state,
+                tier=worn.get("tier") or "basic", enchant=stack_enchant(worn),
+            )
+            if noun.startswith("1 "):
+                noun = noun[2:]
+            parts.append(f"{kind}: {noun}")
+        else:
+            parts.append(f"{kind}: (empty)")
+    return ["Wearing:", "  " + "  ·  ".join(parts)]
 
 
 def _item_phrase(key: str, count: int, crops: dict | None = None) -> str:
@@ -628,6 +656,7 @@ def describe_state(
         "",
         "Backpack:",
         _pack_line(state, crops, viewer),
+        *_wearing_lines(state, crops, viewer),
         (_chest_heading(state) + ":"),
         _chest_line(state, crops),
         "",
@@ -699,6 +728,7 @@ def describe_state(
         f"The cabin is always top-right (row {CABIN_ROW} col {CABIN_COL}). "
         "The middle cabin tile describes how to build a Crafting Table (5 wood) while the space is empty, only the Creation Table upgrade (2 runestone ore) once the Crafting Table is built, and no build or upgrade text once it is the Creation Table. "
         "A Travel enchant on boots (overall level 20, 15 runestones, 100 energy, at the Creation Table on an aurora night) replaces Nimble, keeps the 1-energy step discount, makes walking take 0 minutes, and is shown as Travel Boots. "
+        "A Yield enchant on the axe (woodcutting level 5, 5 runestones, 50 energy, same table and night) guarantees +1 wood per chop. "
         "A planted or tilled plot may sprout a gentle weed at day turn; "
         "pluck it with `pluck <row> <col>` (5 energy, key Q) before the next "
         "day, or the plot grows weedy: weeds slow growth and wear the plant down. "
@@ -716,7 +746,7 @@ def describe_state(
         "walk south from that tile to come home. Walk east from the cabin to the "
         "market town (entrance row 1 col 1): the stall is row 1 col 2, the honour "
         "store row 2 col 1, and the forge row 2 col 3. In the hills, `chop` a grown tree "
-        "(axe, 10 energy) or `forage` a wild plant (5 energy). "
+        "(axe, 10 energy) for 2-3 wood of its kind (3-4 with Yield on the axe), or `forage` a wild plant (5 energy). "
         "Tree seeds from the honour store (chestnut, acorn, maple seed; spring to autumn) "
         "`plant` on an empty hills grass tile (10 energy) and grow into a chestnut, oak, or maple. "
         "A grown chestnut tree drops one chestnut a year at the start of autumn: `forage` it, "
@@ -743,19 +773,20 @@ def describe_state(
         "A night in the cabin clears it. If both of you sleep on the same mine floor (or the same tile elsewhere), "
         "home is where the heart is — neither of you takes the penalty that night, and homesickness clears. "
         "A mid-day faint at 0 HP still wakes at the mine entrance with 25 energy, and HP is restored only up to 50. "
-        "Till needs a hoe in your backpack; water needs a watering can. There is no starting chest — "
+        "Till needs a hoe in your hands or backpack; water needs a watering can. There is no starting chest — "
         "the hoe, shovel, axe, one watering can, and the starting strawberry seeds begin as ground "
         "drops on the cabin floor at row 1 col 2 (the north-wall nook). Stand there and `build chest` "
         "for 5 wood to place a 12-slot wooden chest (stacks of 16). Upgrade it at the chest with copper "
         "ore (8, 24 slots), then iron ore (10, 36 slots), then gold ore (12, 48 slots); each upgrade "
         "changes the banding colour. Settings, the web chest window, and `take`/`drop` at the built "
         "chest move items between the backpack and the chest (`take everbearing 1` or `take everbearing all`, and the same for `drop`). When two of the same tool are different forge tiers, name the tier: `drop watering can (copper) 1` or `take copper watering can`; `take watering can all` and `drop watering can 1` are refused if more than one tier is there, and they name the forms to use. `give <item> <n> to <player>` hands items to the other player when you share a tile, free; it is not listed or allowed if their backpack cannot hold the gift, and you cannot give to yourself. "
+        "`wear <item>` equips a ring, boots, clothes, or tool from any backpack slot; `remove <item or slot>` puts it back, and is refused if the backpack is full. Both follow the same equip rules as the web (one ring slot, so a Promise Ring and a ring of self-reliance cannot be worn together). "
         "Each player has a 4-slot backpack. Harvest goes into the backpack; "
         "carry it home to share or sell. "
         "Anywhere else except the market stall, `drop <item> 1` or `drop <item> all` leaves items on the tile you stand on, and `take` or `pick up` retrieves them (`take stone all` takes as many as will fit). "
         "Items left in the mine disappear when the mine resets (a new season, or any time the floors are regenerated). Drops on the farm, in the hills, and in town stay put. "
         "Buy at the honour store in town (`buy`, coins come straight from the purse), "
-        "including a sleeping bag and basic replacement tools (hoe 20G, watering can 25G, shovel 20G, axe 25G). A pickaxe (40G) is sold once the mine entrance is found, up to two on the farm. "
+        "including a sleeping bag, basic replacement tools (hoe 20G, watering can 25G, shovel 20G, axe 25G), and wood at 25G each. A pickaxe (40G) is sold once the mine entrance is found, up to two on the farm. "
         "Sell at the market stall: drop goods there and they sell when the day ends, "
         "or `sell now` for 50 energy. `craft` is still at the cabin kitchen, and "
         "`forge` is at the town forge: carry a hoe, watering can, axe, shovel, or pickaxe there "

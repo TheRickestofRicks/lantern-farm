@@ -365,6 +365,8 @@
       "cap": 2
     },
     "chop_wood": 2,
+    "chop_wood_min": 2,
+    "chop_wood_max": 3,
     "forage_cap": 2,
     "forage_min": 0,
     "forage_max": 2
@@ -614,6 +616,15 @@
         "move_minutes_factor": 0,
         "replaces": "nimble",
         "worn_name": "Travel Boots"
+      },
+      "axe_yield": {
+        "name": "Yield",
+        "target": "axe",
+        "skill": "woodcutting",
+        "skill_level": 5,
+        "runestones": 5,
+        "energy": 50,
+        "wood_bonus": 1
       }
     }
   },
@@ -692,5 +703,10 @@
     "shovel": {"starting": 1, "price": 20},
     "axe": {"starting": 1, "price": 25},
     "pickaxe": {"starting": 0, "price": 40}
+  },
+  "shop": {
+    "wood": {
+      "price": 25
+    }
   }
 }

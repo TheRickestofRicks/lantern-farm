@@ -172,6 +172,27 @@ def is_wood_item(item: str | None) -> bool:
     return (item or "") in WOOD_ITEMS
 
 
+DEFAULT_SHOP_WOOD_PRICE = 25
+
+
+def shop_wood_price(rules: dict | None = None) -> int:
+    """Honour-store price for one bundle of plain wood."""
+    block = (rules or {}).get("shop") if isinstance(rules, dict) else None
+    info = block.get("wood") if isinstance(block, dict) else None
+    if isinstance(info, dict) and info.get("price") is not None:
+        try:
+            return max(1, int(info["price"]))
+        except (TypeError, ValueError):
+            pass
+    return DEFAULT_SHOP_WOOD_PRICE
+
+
+def material_shop_items(rules: dict | None = None) -> list[str]:
+    """Materials the honour store sells (plain wood only, for now)."""
+    del rules
+    return ["wood"]
+
+
 # Forage and gathered materials (hills). Not shop stock.
 MATERIALS = {
     "wood": {
@@ -987,6 +1008,33 @@ def tool_display_noun(item: str, count: int = 1, state: dict | None = None, tier
 
 
 def item_name(
+    item: str,
+    count: int = 1,
+    crops: dict | None = None,
+    rules: dict | None = None,
+    state: dict | None = None,
+    tier: str | None = None,
+    enchant: str | None = None,
+) -> str:
+    name = _item_name_base(item, count, crops, rules, state, tier)
+    return _with_enchant_label(name, enchant, count, rules)
+
+
+def _with_enchant_label(name: str, enchant: str | None, count: int, rules: dict | None) -> str:
+    if not enchant:
+        return name
+    from creation import enchant_info
+    info = enchant_info(enchant, rules) or {}
+    worn = str(info.get("worn_name") or "").strip()
+    if worn:
+        return f"{count} {worn}"
+    label = str(info.get("name") or str(enchant).replace("_", " ")).strip()
+    if not label:
+        return name
+    return f"{name} ({label})"
+
+
+def _item_name_base(
     item: str,
     count: int = 1,
     crops: dict | None = None,

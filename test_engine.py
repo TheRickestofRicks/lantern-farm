@@ -5062,7 +5062,7 @@ class HillsPhaseOne(unittest.TestCase):
         self.state["players"][P1]["energy"] = 100
         ok, msg = do_action(self.state, self.crops, "chop", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
-        self.assertRegex(msg, r"packs 2 (chestnut |oak |maple )?wood")
+        self.assertRegex(msg, r"packs [23] (chestnut |oak |maple )?wood")
         self.assertNotIn("and pack 2", msg)
         self.assertEqual(get_hills_tile(self.state, 3, 2)["tree"]["stage"], "stump")
         from inventory import wood_stack_count, pack_of
@@ -5895,7 +5895,7 @@ class BreadHalvesAndChopGrammar(unittest.TestCase):
         self.state["players"][P1]["energy"] = 100
         ok, msg = do_action(self.state, self.crops, "chop", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
-        self.assertRegex(msg, r"packs 2 (chestnut |oak |maple )?wood")
+        self.assertRegex(msg, r"packs [23] (chestnut |oak |maple )?wood")
         self.assertNotIn("and pack 2", msg)
 
 
@@ -14059,7 +14059,7 @@ class KindWood20261202(unittest.TestCase):
             ok, msg = self._chop_at(kind)
             self.assertTrue(ok, msg)
             self.assertIn(f"{kind} wood", msg)
-            self.assertEqual(stack_count(pack_of(self.state, P1, self.rules), f"{kind}_wood"), 2, kind)
+            self.assertIn(stack_count(pack_of(self.state, P1, self.rules), f"{kind}_wood"), (2, 3), kind)
             self.assertEqual(tree_species(get_hills_tile(self.state, 2, 2)["tree"]), kind)
         self.assertEqual(stack_count(pack_of(self.state, P1, self.rules), "wood"), 0)
 
@@ -14094,7 +14094,7 @@ class KindWood20261202(unittest.TestCase):
         tile["forage"] = None
         set_player_place(self.state, P1, AREA_HILLS, 2, 3)
         self.state["players"][P1]["energy"] = 100
-        self.assertIn("+2 oak wood", format_legal_action("chop", self.state, self.crops, P1, self.rules))
+        self.assertIn("+2-3 oak wood", format_legal_action("chop", self.state, self.crops, P1, self.rules))
 
     def test_every_wood_item_exists_with_a_name_and_price(self):
         from inventory import MATERIALS, WOOD_ITEMS, item_name, normalize_item, item_sell_price
@@ -17551,3 +17551,178 @@ class MineElevators(unittest.TestCase):
         self.assertIn("broken", broken)
         self.assertIn("5 wood", broken)
         self.assertIn("no shaft", elevator_tile_phrase({"elevator": "platform"}, 25, self.rules))
+
+
+class WearShopChopAndAxeYield(unittest.TestCase):
+    """wear/remove, honour-store wood, 2-3 chop, and the axe Yield enchant."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = no_weed_rules()
+        self.state = fresh_state(self.crops, weather_seed=7, rules=self.rules)
+        self.state["current_player"] = P1
+
+    def test_wear_and_remove_a_ring_and_refuse_when_the_pack_is_full(self):
+        from inventory import add_to_pack, pack_has, pack_of, item_name
+        from gear import PROMISE_RING, SELF_RELIANCE_RING, gear_of, SLOT_RING
+        from describe import describe_state
+
+        add_to_pack(self.state, P1, PROMISE_RING, 1, self.rules)
+        actions = legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertIn("wear promise ring", actions)
+        ok, msg = do_action(self.state, self.crops, "wear promise ring", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual((gear_of(self.state, P1, SLOT_RING) or {}).get("item"), PROMISE_RING)
+        self.assertFalse(any((slot or {}).get("item") == PROMISE_RING for slot in pack_of(self.state, P1, self.rules)))
+        look = describe_state(self.state, self.crops, viewer=P1)
+        self.assertIn("Wearing:", look)
+        self.assertIn("Promise Ring", look)
+        self.assertIn("remove ring", legal_actions(self.state, self.crops, P1, self.rules))
+        self.assertIn("remove promise ring", legal_actions(self.state, self.crops, P1, self.rules))
+
+        add_to_pack(self.state, P1, SELF_RELIANCE_RING, 1, self.rules)
+        ok, msg = do_action(self.state, self.crops, "wear ring of self-reliance", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual((gear_of(self.state, P1, SLOT_RING) or {}).get("item"), SELF_RELIANCE_RING)
+        self.assertTrue(pack_has(self.state, P1, PROMISE_RING, 1, self.rules))
+
+        # Fill every pack slot, then remove must refuse.
+        pack = pack_of(self.state, P1, self.rules)
+        fillers = ["stone", "copper_ore", "iron_ore", "gold_ore", "wood"]
+        for item in fillers:
+            if all(slot for slot in pack_of(self.state, P1, self.rules)):
+                break
+            add_to_pack(self.state, P1, item, 1, self.rules)
+        self.assertTrue(all(slot for slot in pack_of(self.state, P1, self.rules)))
+        ok, msg = do_action(self.state, self.crops, "remove ring", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("backpack is full", msg.lower())
+        self.assertEqual((gear_of(self.state, P1, SLOT_RING) or {}).get("item"), SELF_RELIANCE_RING)
+
+        # Free a slot and remove by item name.
+        pack = pack_of(self.state, P1, self.rules)
+        for i, slot in enumerate(pack):
+            if slot and slot.get("item") != PROMISE_RING:
+                pack[i] = None
+                break
+        ok, msg = do_action(self.state, self.crops, "remove ring of self-reliance", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIsNone(gear_of(self.state, P1, SLOT_RING))
+        self.assertTrue(pack_has(self.state, P1, SELF_RELIANCE_RING, 1, self.rules))
+        self.assertIn("Yield", item_name("axe", 1, enchant="axe_yield", rules=self.rules))
+
+    def test_wearing_the_axe_still_lets_you_chop(self):
+        from inventory import add_to_pack, TOOL_AXE, pack_has, pack_of, stack_count, wood_item_for
+        from gear import gear_of, SLOT_HANDS
+        from hills import set_player_place, AREA_HILLS, make_tree, get_hills_tile, tree_species
+
+        add_to_pack(self.state, P1, TOOL_AXE, 1, self.rules)
+        ok, msg = do_action(self.state, self.crops, "wear axe", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual((gear_of(self.state, P1, SLOT_HANDS) or {}).get("item"), TOOL_AXE)
+        self.assertFalse(any((slot or {}).get("item") == TOOL_AXE for slot in pack_of(self.state, P1, self.rules)))
+        tile = get_hills_tile(self.state, 2, 3)
+        tile["tree"] = make_tree("grown", planted_day=1, species="oak")
+        tile["forage"] = None
+        set_player_place(self.state, P1, AREA_HILLS, 2, 3)
+        self.state["players"][P1]["energy"] = 100
+        ok, msg = do_action(self.state, self.crops, "chop", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertRegex(msg, r"packs [23] oak wood")
+        self.assertIn(stack_count(pack_of(self.state, P1, self.rules), "oak_wood"), (2, 3))
+
+    def test_honour_store_sells_wood_at_25g(self):
+        from inventory import pack_has, shop_wood_price
+        from engine import shop_listing, format_legal_action
+
+        self.assertEqual(shop_wood_price(self.rules), 25)
+        listing = shop_listing(self.crops, self.state["season"], self.rules, state=self.state)
+        self.assertIn("wood", listing)
+        at_town(self.state, P1, "store")
+        self.state["gold"] = 100
+        actions = legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertIn("buy wood 1", actions)
+        line = format_legal_action("buy wood 1", self.state, self.crops, P1, self.rules)
+        self.assertIn("25", line)
+        ok, msg = do_action(self.state, self.crops, "buy wood 1", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(int(self.state["gold"]), 75)
+        self.assertTrue(pack_has(self.state, P1, "wood", 1, self.rules))
+        import web
+        tools = (web.api_payload(self.state, self.crops, player=P1).get("tools") or {})
+        self.assertEqual(int((tools.get("wood") or {}).get("price") or 0), 25)
+
+    def test_chopping_a_grown_tree_drops_two_or_three_wood(self):
+        from inventory import add_to_pack, TOOL_AXE, pack_of, stack_count
+        from hills import set_player_place, AREA_HILLS, make_tree, get_hills_tile, chop_wood_range
+
+        self.assertEqual(chop_wood_range(self.rules), (2, 3))
+        counts = set()
+        for seed in range(30):
+            state = fresh_state(self.crops, weather_seed=seed, rules=self.rules)
+            state["current_player"] = P1
+            add_to_pack(state, P1, TOOL_AXE, 1, self.rules)
+            tile = get_hills_tile(state, 2, 2)
+            tile["tree"] = make_tree("grown", planted_day=1, species="oak")
+            tile["forage"] = None
+            set_player_place(state, P1, AREA_HILLS, 2, 2)
+            state["players"][P1]["energy"] = 100
+            ok, msg = do_action(state, self.crops, "chop", player=P1, rules=self.rules)
+            self.assertTrue(ok, msg)
+            n = stack_count(pack_of(state, P1, self.rules), "oak_wood")
+            self.assertIn(n, (2, 3), (seed, msg))
+            counts.add(n)
+        self.assertEqual(counts, {2, 3})
+
+    def test_axe_yield_costs_match_improved_yield_and_adds_one_wood(self):
+        from creation import install_creation_table
+        from inventory import add_to_pack, TOOL_AXE, pack_of, stack_count, item_name, stack_enchant
+        from gear import held_tool_slot
+        from xp import grant_xp, skill_level
+        from hills import set_player_place, AREA_HILLS, make_tree, get_hills_tile
+        from engine import format_legal_action
+        from describe import describe_state
+        from mine import yield_with_upgrade
+
+        install_creation_table(self.state)
+        inside(self.state, P1, "table")
+        add_to_pack(self.state, P1, TOOL_AXE, 1, self.rules)
+        add_to_pack(self.state, P1, "runestone", 5, self.rules)
+        grant_xp(self.state, P1, "woodcutting", 2000, self.rules)
+        self.assertGreaterEqual(skill_level(self.state, P1, "woodcutting", self.rules), 5)
+        self.state["weather"] = "aurora"
+        self.state["players"][P1]["energy"] = 200
+        legal = legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertIn("enchant axe yield", legal)
+        line = format_legal_action("enchant axe yield", self.state, self.crops, P1, self.rules)
+        self.assertIn("5 runestone", line.lower())
+        self.assertIn("50 energy", line)
+        self.assertIn("woodcutting 5", line.lower())
+        ok, msg = do_action(self.state, self.crops, "enchant axe yield", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        slot, _, _ = held_tool_slot(self.state, P1, TOOL_AXE)
+        self.assertEqual(stack_enchant(slot), "axe_yield")
+        self.assertEqual(self.state["players"][P1]["energy"], 150)
+        self.assertEqual(yield_with_upgrade(self.state, TOOL_AXE, 2, self.rules, player=P1), 3)
+        self.assertEqual(yield_with_upgrade(self.state, TOOL_AXE, 3, self.rules, player=P1), 4)
+        self.assertIn("Yield", item_name("axe", 1, enchant="axe_yield", rules=self.rules))
+
+        tile = get_hills_tile(self.state, 2, 3)
+        tile["tree"] = make_tree("grown", planted_day=1, species="oak")
+        tile["forage"] = None
+        set_player_place(self.state, P1, AREA_HILLS, 2, 3)
+        self.state["players"][P1]["energy"] = 100
+        label = format_legal_action("chop", self.state, self.crops, P1, self.rules)
+        self.assertIn("+3-4 oak wood", label)
+        ok, msg = do_action(self.state, self.crops, "chop", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn(stack_count(pack_of(self.state, P1, self.rules), "oak_wood"), (3, 4))
+        look = describe_state(self.state, self.crops, viewer=P1)
+        self.assertIn("Yield", look)
+        import describe as describe_mod
+        src = describe_mod.__file__
+        with open(src) as fh:
+            notes = fh.read()
+        self.assertIn("wear <item>", notes)
+        self.assertIn("wood at 25G", notes)
+        self.assertIn("Yield enchant on the axe", notes)

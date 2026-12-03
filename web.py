@@ -2782,7 +2782,7 @@ PAGE = r"""<!DOCTYPE html>
         return tileName(r, c) + " — the market stall, under a blue awning. Drop goods here; they sell when the day ends. Spend " + energyTimeLabel(((data && data.instant_sell_energy) || 50), data && data.instant_sell_minutes) + " to sell everything now." + stock;
       }
       if (tile.type === "town_store") {
-        return tileName(r, c) + " — the honour store. There's no shopkeeper; leave coins in the tin for seeds, fertilizer, staples, a sleeping bag, and (once the mine is found) a pickaxe.";
+        return tileName(r, c) + " — the honour store. There's no shopkeeper; leave coins in the tin for seeds, fertilizer, staples, a sleeping bag, wood, and (once the mine is found) a pickaxe.";
       }
       if (tile.type === "town_forge") {
         return tileName(r, c) + " — the town forge. Bring a hoe, watering can, axe, shovel, or pickaxe in your backpack to upgrade it.";
@@ -5638,12 +5638,17 @@ PAGE = r"""<!DOCTYPE html>
       const rec = names[item] || {};
       let name = rec.name || (item || "").replace(/_/g, " ");
       if (extra.tier && extra.tier !== "basic") name = extra.tier + " " + name;
-      if (extra.enchant === "improved_yield") name += " (Improved Yield)";
-      if (extra.enchant === "superior_yield") name += " (Superior Yield)";
-      if (extra.enchant === "nimble") name += " (Nimble)";
-      if (extra.enchant === "travel") name = extra.worn_name || "Travel Boots";
       const wornNames = (lastData && lastData.enchant_worn_names) || {};
-      if (extra.enchant && wornNames[extra.enchant]) name = wornNames[extra.enchant];
+      const enchantNames = (lastData && lastData.enchant_names) || {};
+      if (extra.enchant && wornNames[extra.enchant]) {
+        name = wornNames[extra.enchant];
+      } else if (extra.enchant && enchantNames[extra.enchant]) {
+        name += " (" + enchantNames[extra.enchant] + ")";
+      } else if (extra.enchant === "improved_yield") name += " (Improved Yield)";
+      else if (extra.enchant === "superior_yield") name += " (Superior Yield)";
+      else if (extra.enchant === "nimble") name += " (Nimble)";
+      else if (extra.enchant === "axe_yield") name += " (Yield)";
+      else if (extra.enchant === "travel") name = extra.worn_name || "Travel Boots";
       return name;
     }
     function renderInvSlot(slot, store, index, label) {
@@ -6529,6 +6534,22 @@ def _tool_shop_catalog(state: dict, rules: dict | None = None) -> dict:
         "unique": False,
         "description": hike_info.get("description") or "",
     }
+    from inventory import shop_wood_price, item_name as inv_item_name, MATERIALS
+    wood_price = shop_wood_price(rules)
+    wood_info = MATERIALS.get("wood") or {}
+    out["wood"] = {
+        "name": wood_info.get("name") or "wood",
+        "name_plural": wood_info.get("name_plural") or "wood",
+        "shop_name": wood_info.get("name") or "wood",
+        "stock": "",
+        "seed_price": int(wood_price),
+        "price": int(wood_price),
+        "sell_price": wood_info.get("sell_price"),
+        "available": True,
+        "affordable": gold >= int(wood_price),
+        "unique": False,
+        "description": "A bundle of plain wood. The store sells it when the hills are thin.",
+    }
     from inventory import tool_shop_items, tool_shop_price
     for item in tool_shop_items(rules):
         info = TOOLS.get(item) or {}
@@ -6942,6 +6963,11 @@ def api_payload(
             kind: (info or {}).get("worn_name")
             for kind, info in ((__import__("creation").creation_rules(rules).get("enchants") or {}).items())
             if isinstance(info, dict) and info.get("worn_name")
+        },
+        "enchant_names": {
+            kind: (info or {}).get("name") or kind.replace("_", " ")
+            for kind, info in ((__import__("creation").creation_rules(rules).get("enchants") or {}).items())
+            if isinstance(info, dict)
         },
         "at_table": bool(viewer and player_at_cabin_tile(state, viewer, "table")),
         "at_table_site": bool(viewer and __import__("creation").player_at_table_site(state, viewer, rules)),

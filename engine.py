@@ -2250,12 +2250,15 @@ def shop_listing(
             day = None
         if not season:
             season = state.get("season")
-    from inventory import equipment_shop_items, SLEEPING_BAG, tool_shop_items
+    from inventory import equipment_shop_items, SLEEPING_BAG, tool_shop_items, material_shop_items
     items = shop_kinds(crops, season, day=day) + staple_shop_items(rules, season) + fertilizer_shop_items(season, rules)
     for item in equipment_shop_items(rules):
         if item not in items:
             items.append(item)
     for item in tool_shop_items(rules):
+        if item not in items:
+            items.append(item)
+    for item in material_shop_items(rules):
         if item not in items:
             items.append(item)
     if state is not None:
@@ -3488,9 +3491,10 @@ def till(state: dict, crops: dict, row, col, player: str | None = None) -> tuple
         return False, f"{here[0].upper() + here[1:]} is already tilled."
     if player:
         from inventory import pack_has, TOOL_HOE, sync_inventory_view, item_name, item_label, indefinite
-        if not pack_has(state, player, TOOL_HOE):
+        from gear import player_has_tool
+        if not player_has_tool(state, player, TOOL_HOE):
             return False, (
-                f"{display_name(player)} needs {indefinite(item_label(TOOL_HOE, state=state))} in their backpack to till. "
+                f"{display_name(player)} needs {indefinite(item_label(TOOL_HOE, state=state))} in their hands or backpack to till. "
                 "Take one from the cabin chest."
             )
     tile["tilled"] = True
@@ -3579,10 +3583,11 @@ def unearth(
     name = crop_name(kind, crop_info(crops, kind))
     if player:
         from inventory import pack_has, TOOL_SHOVEL
+        from gear import player_has_tool
 
-        if not pack_has(state, player, TOOL_SHOVEL):
+        if not player_has_tool(state, player, TOOL_SHOVEL):
             return False, (
-                f"{display_name(player)} needs a shovel in their backpack to unearth a plant. "
+                f"{display_name(player)} needs a shovel in their hands or backpack to unearth a plant. "
                 "Take one from the cabin chest."
             )
     clear_runner_links_to(state, r, c)
@@ -3683,9 +3688,10 @@ def water(state: dict, crops: dict, row, col, player: str | None = None) -> tupl
         return False, f"{here[0].upper() + here[1:]} is already watered today."
     if player:
         from inventory import pack_has, TOOL_CAN, item_label, indefinite
-        if not pack_has(state, player, TOOL_CAN):
+        from gear import player_has_tool
+        if not player_has_tool(state, player, TOOL_CAN):
             return False, (
-                f"{display_name(player)} needs {indefinite(item_label(TOOL_CAN, state=state))} in their backpack. "
+                f"{display_name(player)} needs {indefinite(item_label(TOOL_CAN, state=state))} in their hands or backpack. "
                 "Take one from the cabin chest."
             )
     tile["watered"] = True
@@ -4367,6 +4373,27 @@ def buy(state: dict, crops: dict, kind, n, player: str | None = None) -> tuple[b
         state["gold"] = gold - price
         prefer = "pack" if player and pack_space_for(state, player, staple, count) else "chest"
         store_item(state, staple, count, player, prefer=prefer if player else "chest")
+        where = "the backpack" if prefer == "pack" and player else "the cabin chest"
+        msg = _honour_buy_msg(player, label, price, where, state["gold"])
+        log_append(state, msg, player)
+        return True, msg
+    from inventory import material_shop_items, shop_wood_price
+    material = normalize_item(str(kind)) or ""
+    if material and material in material_shop_items(load_rules()):
+        count, err = _parse_count(n)
+        if err:
+            return False, err
+        unit = shop_wood_price(load_rules())
+        price = int(unit) * count
+        gold = int(state["gold"])
+        label = inv_item_name(material, count, crops)
+        if gold < price:
+            return False, f"Not enough gold. {label} cost {price}G; you have {gold}G."
+        if player and not _player_at_honour_store(state, player):
+            return False, _honour_store_too_far()
+        state["gold"] = gold - price
+        prefer = "pack" if player and pack_space_for(state, player, material, count) else "chest"
+        store_item(state, material, count, player, prefer=prefer if player else "chest")
         where = "the backpack" if prefer == "pack" and player else "the cabin chest"
         msg = _honour_buy_msg(player, label, price, where, state["gold"])
         log_append(state, msg, player)
@@ -6748,12 +6775,14 @@ def legal_actions(
                         actions.append(f"plant {seed_item}")
         if is_mine_entrance_tile(r, c) and energy >= energy_cost("enter_mine", rules):
             from inventory import pack_has, TOOL_PICKAXE
-            if is_entrance_open(state) or (actor and pack_has(state, actor, TOOL_PICKAXE, 1, rules)):
+            from gear import player_has_tool
+            if is_entrance_open(state) or (actor and player_has_tool(state, actor, TOOL_PICKAXE, rules)):
                 actions.append("enter mine")
         from hills import can_unearth_hills_tile
         if can_unearth_hills_tile(tile) and energy >= unearth_energy_cost(state, actor, rules, r, c):
             from inventory import pack_has, TOOL_SHOVEL
-            if not actor or pack_has(state, actor, TOOL_SHOVEL, 1, rules):
+            from gear import player_has_tool
+            if not actor or player_has_tool(state, actor, TOOL_SHOVEL, rules):
                 actions.append(f"unearth {r} {c}")
         tile_type = tile.get("type")
         # Fall through: no other farm work in the hills.
@@ -6769,8 +6798,9 @@ def legal_actions(
         tile = get_mine_tile(state, floor, r, c, rules)
         tile_type = tile.get("type")
         from inventory import pack_has, TOOL_PICKAXE, pack_space_for
+        from gear import player_has_tool
         if tile.get("rock") and energy >= tool_action_cost(state, actor, "mine", rules):
-            if not actor or pack_has(state, actor, TOOL_PICKAXE, 1, rules):
+            if not actor or player_has_tool(state, actor, TOOL_PICKAXE, rules):
                 actions.append("mine")
         if tile.get("ladder") == "open" and energy >= energy_cost("climb_down", rules):
             actions.append("climb down")
@@ -6800,7 +6830,8 @@ def legal_actions(
         if (not crop or withered) and (not tile.get("tilled") or withered):
             if energy >= tool_action_cost(state, actor, "till", rules):
                 from inventory import pack_has, TOOL_HOE
-                if not actor or pack_has(state, actor, TOOL_HOE, 1, rules):
+                from gear import player_has_tool
+                if not actor or player_has_tool(state, actor, TOOL_HOE, rules):
                     actions.append(f"till {r} {c}")
         if tile.get("tilled") and not crop:
             if energy >= energy_cost("plant", rules):
@@ -6816,7 +6847,8 @@ def legal_actions(
             spent = bool(crop and crop.get("stage") in {"withered", "frost_bitten"})
             if (not dormant) and (not spent) and energy >= tool_action_cost(state, actor, "water", rules):
                 from inventory import pack_has, TOOL_CAN
-                if not actor or pack_has(state, actor, TOOL_CAN, 1, rules):
+                from gear import player_has_tool
+                if not actor or player_has_tool(state, actor, TOOL_CAN, rules):
                     actions.append(f"water {r} {c}")
         if crop and crop_can_be_harvested(crop, crop_info(crops, crop.get("kind")), state, crops):
             from inventory import pack_space_for
@@ -6828,7 +6860,8 @@ def legal_actions(
             actions.append(f"pluck {r} {c}")
         if crop and crop.get("kind") and energy >= unearth_energy_cost(state, actor, rules, r, c):
             from inventory import pack_has, TOOL_SHOVEL
-            if not actor or pack_has(state, actor, TOOL_SHOVEL, 1, rules):
+            from gear import player_has_tool
+            if not actor or player_has_tool(state, actor, TOOL_SHOVEL, rules):
                 actions.append(f"unearth {r} {c}")
         if energy >= energy_cost("fertilize", rules) and not fertilizer_on_tile(tile, state, crops):
             from inventory import pack_of, chest_of, is_fertilizer
@@ -6882,6 +6915,9 @@ def legal_actions(
             actions.append(f"buy {item} 1")
         from inventory import tool_shop_items
         for item in tool_shop_items(rules):
+            actions.append(f"buy {item} 1")
+        from inventory import material_shop_items
+        for item in material_shop_items(rules):
             actions.append(f"buy {item} 1")
         from inventory import TOOL_PICKAXE, item_count, item_label
         from mine import pickaxe_count
@@ -6966,6 +7002,8 @@ def legal_actions(
     if actor:
         actions.extend(legal_table_actions(state, actor, rules))
         actions.extend(legal_bed_actions(state, actor, rules))
+        from gear import legal_wear_remove_actions
+        actions.extend(legal_wear_remove_actions(state, actor, rules))
         actions.extend(legal_give_actions(state, actor, rules, crops))
         from rings import call_blocker, call_energy
         if energy >= call_energy(rules) and call_blocker(state, actor, rules) is None:
@@ -7322,7 +7360,7 @@ def action_descriptor(
 
     from hills import (
         normalize_direction, player_area as hills_player_area, area_crossing,
-        path_places, AREA_FARM, AREA_HILLS, HILLS_GATE, chop_wood_count,
+        path_places, AREA_FARM, AREA_HILLS, HILLS_GATE, chop_wood_range,
         forage_label, get_hills_tile,
     )
     from hills import AREA_CABIN as _DESC_CABIN
@@ -7401,14 +7439,27 @@ def action_descriptor(
         return ""
     if verb == "chop":
         from mine import tool_action_cost
-        wood_n = chop_wood_count(rules)
+        from inventory import TOOL_AXE, stack_enchant
+        from creation import enchant_info
+        from gear import held_tool_slot
+        lo, hi = chop_wood_range(rules)
+        bonus = 0
+        if actor:
+            slot, _where, _idx = held_tool_slot(state, actor, TOOL_AXE)
+            info = enchant_info(stack_enchant(slot), rules) or {}
+            try:
+                bonus = int(info.get("wood_bonus") or 0)
+            except (TypeError, ValueError):
+                bonus = 0
+        lo, hi = lo + bonus, hi + bonus
         wood_label = "wood"
         if actor and actor_area == AREA_HILLS:
             from hills import tree_species
             from inventory import wood_item_for, MATERIALS
             sp = tree_species((get_hills_tile(state, here[0], here[1]) or {}).get("tree"))
             wood_label = MATERIALS[wood_item_for(sp)]["name"]
-        return f"{cost_word(tool_action_cost(state, actor, 'chop', rules))}, +{wood_n} {wood_label}"
+        wood_txt = f"+{lo} {wood_label}" if lo == hi else f"+{lo}-{hi} {wood_label}"
+        return f"{cost_word(tool_action_cost(state, actor, 'chop', rules))}, {wood_txt}"
     if verb in {"mine", "break"}:
         from mine import tool_action_cost
         return cost_word(tool_action_cost(state, actor, "mine", rules))
@@ -7510,6 +7561,13 @@ def action_descriptor(
         if item in tool_shop_items(rules):
             unit = tool_shop_price(item, rules) or 0
             price = int(unit) * count
+            gold = int(state.get("gold") or 0)
+            if gold < price:
+                return f"{price}G (you have {gold}G)"
+            return f"−{price}G, leaves {gold - price}G"
+        from inventory import material_shop_items, shop_wood_price
+        if item in material_shop_items(rules):
+            price = int(shop_wood_price(rules)) * count
             gold = int(state.get("gold") or 0)
             if gold < price:
                 return f"{price}G (you have {gold}G)"
@@ -7715,7 +7773,8 @@ def action_descriptor(
         from inventory import item_name as inv_item_name
         bits = [inv_item_name("runestone", need, crops, rules, state=state)] if need else []
         if info.get("skill_level"):
-            bits.append(f"mining {info['skill_level']}")
+            skill = str(info.get("skill") or "mining")
+            bits.append(f"{skill} {info['skill_level']}")
         if info.get("overall_level"):
             from xp import overall_cap
             bits.append(f"overall level {info['overall_level']} out of {overall_cap(rules)}")
@@ -8133,6 +8192,14 @@ def _do_action_core(
             return False, "Usage: unequip clothes|boots|hands|ring"
         ok, msg = unequip_to_pack(state, actor, kind, rules)
         return ok, msg
+    if verb == "wear":
+        from gear import wear_item
+        ok, msg = wear_item(state, actor, args, rules)
+        return ok, msg
+    if verb == "remove":
+        from gear import remove_item
+        ok, msg = remove_item(state, actor, args, rules)
+        return ok, msg
 
     if verb == "give":
         if not args:
@@ -8494,7 +8561,7 @@ def _do_action_core(
             False,
             "Unknown action. Try look, move, go cabin, go town, go north, enter cabin, leave cabin, enter mine, climb, mine, rest, "
             "strike, forge, till, plant, water, harvest, pluck, unearth, fertilize, chop, forage, "
-            "eat, buy, sell, sell now, take, drop, craft, recipes, build chest, build table, build bed, build double bed, upgrade chest, upgrade table, upgrade bed, repair elevator, elevator <floor>, lay oak floor (or chestnut / maple), enchant, carve, call ringbearer, equip, fuel fireplace, fuel stove, or end turn.",
+            "eat, buy, sell, sell now, take, drop, give, craft, recipes, build chest, build table, build bed, build double bed, upgrade chest, upgrade table, upgrade bed, repair elevator, elevator <floor>, lay oak floor (or chestnut / maple), enchant, carve, call ringbearer, equip, wear, remove, fuel fireplace, fuel stove, or end turn.",
         )
 
     if ok and cost:

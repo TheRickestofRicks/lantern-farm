@@ -262,6 +262,13 @@ def held_tool_slot(state: dict, player: str | None, tool: str | None = None):
     return best if best else (None, None, None)
 
 
+def player_has_tool(state: dict, player: str | None, tool: str, rules: dict | None = None) -> bool:
+    """True when the tool is in the player's hands or backpack."""
+    del rules
+    slot, _where, _idx = held_tool_slot(state, player, tool)
+    return bool(slot and slot.get("item"))
+
+
 def migrate_player_gear(state: dict, rules: dict | None = None) -> bool:
     """Equip leather boots, fill starting clothes, and add XP maps. Idempotent."""
     del rules
@@ -526,3 +533,144 @@ def gear_view(state: dict, player: str | None, rules: dict | None = None) -> dic
         "pack": [(_copy(s) if s else None) for s in pack_of(state, player, rules)],
         "xp": xp_view(state, player, rules),
     }
+
+
+def slot_for_wearable(item: str | None) -> str | None:
+    """Which gear slot this item equips into, or None if it cannot be worn or held."""
+    from inventory import is_tool, normalize_item
+
+    item = normalize_item(item) if item else item
+    if is_ring(item):
+        return SLOT_RING
+    if is_boots(item):
+        return SLOT_BOOTS
+    if is_clothes(item):
+        return SLOT_CLOTHES
+    if is_tool(item):
+        return SLOT_HANDS
+    return None
+
+
+def _requested_tier(text: str) -> str | None:
+    import re
+    m = re.search(r"\b(basic|copper|iron|gold)\b", (text or "").lower())
+    return m.group(1) if m else None
+
+
+def _wear_noun(slot: dict) -> str:
+    from inventory import TOOLS, stack_tool_tier
+
+    item = str((slot or {}).get("item") or "")
+    noun = item.replace("_", " ")
+    if item in TOOLS:
+        tier = stack_tool_tier(slot)
+        if tier and tier != "basic":
+            noun = f"{tier} {noun}"
+    return noun
+
+
+def wear_item(state: dict, player: str, args: list[str], rules: dict | None = None) -> tuple[bool, str]:
+    """Wear or hold an equippable item from the backpack (`wear promise ring`)."""
+    from inventory import normalize_item, pack_of, item_label, stack_tool_tier
+
+    text = " ".join(str(a) for a in (args or [])).strip()
+    if not text:
+        return False, "Usage: wear <item>   example: wear Promise Ring"
+    item = normalize_item(text)
+    if not item:
+        return False, f"Unknown item {text!r}."
+    dest = slot_for_wearable(item)
+    if not dest:
+        return False, f"{item_label(item, state=state)} is not something you can wear or hold."
+    want_tier = _requested_tier(text)
+    pack = pack_of(state, player, rules)
+    found = None
+    for i, slot in enumerate(pack):
+        if not slot or slot.get("item") != item:
+            continue
+        if want_tier and stack_tool_tier(slot) != want_tier:
+            continue
+        found = i + 1
+        break
+    if not found:
+        if want_tier:
+            return False, f"There is no {want_tier} {item.replace('_', ' ')} in your backpack."
+        return False, f"{item_label(item, state=state)} isn't in your backpack."
+    return equip_from_pack(state, player, found, dest, rules)
+
+
+def remove_item(state: dict, player: str, args: list[str], rules: dict | None = None) -> tuple[bool, str]:
+    """Unequip by slot or item name (`remove ring`, `remove Promise Ring`)."""
+    from inventory import normalize_item, item_label, stack_enchant
+    from creation import enchant_info
+
+    text = " ".join(str(a) for a in (args or [])).strip().lower()
+    if not text:
+        return False, "Usage: remove <item or slot>   example: remove ring"
+    aliases = {
+        "the ring": SLOT_RING,
+        "ring": SLOT_RING,
+        "rings": SLOT_RING,
+        "the boots": SLOT_BOOTS,
+        "boots": SLOT_BOOTS,
+        "boot": SLOT_BOOTS,
+        "clothes": SLOT_CLOTHES,
+        "clothing": SLOT_CLOTHES,
+        "the clothes": SLOT_CLOTHES,
+        "hands": SLOT_HANDS,
+        "hand": SLOT_HANDS,
+        "held": SLOT_HANDS,
+        "tool": SLOT_HANDS,
+    }
+    if text in GEAR_SLOTS or text in aliases:
+        return unequip_to_pack(state, player, aliases.get(text, text), rules)
+    item = normalize_item(text)
+    raw = " ".join(text.split())
+    for kind in GEAR_SLOTS:
+        worn = gear_of(state, player, kind)
+        if not worn or not worn.get("item"):
+            continue
+        if item and worn.get("item") == item:
+            return unequip_to_pack(state, player, kind, rules)
+        label = (item_label(worn.get("item"), state=state) or "").strip().lower()
+        if label == raw or worn.get("item", "").replace("_", " ") == raw:
+            return unequip_to_pack(state, player, kind, rules)
+        info = enchant_info(stack_enchant(worn), rules) or {}
+        worn_name = str(info.get("worn_name") or "").strip().lower()
+        if worn_name and worn_name == raw:
+            return unequip_to_pack(state, player, kind, rules)
+    return False, "You aren't wearing that. Try remove ring, remove boots, or remove <item>."
+
+
+def legal_wear_remove_actions(state: dict, player: str | None, rules: dict | None = None) -> list[str]:
+    """List wear <item> for pack gear and remove <slot>/<item> for worn gear."""
+    from inventory import pack_of
+
+    if not player:
+        return []
+    out: list[str] = []
+    seen = set()
+    for slot in pack_of(state, player, rules):
+        if not slot or not slot.get("item"):
+            continue
+        if not slot_for_wearable(slot.get("item")):
+            continue
+        noun = _wear_noun(slot)
+        cmd = f"wear {noun}"
+        if cmd not in seen:
+            seen.add(cmd)
+            out.append(cmd)
+    for kind in GEAR_SLOTS:
+        worn = gear_of(state, player, kind)
+        if not worn or not worn.get("item"):
+            continue
+        slot_cmd = f"remove {kind}"
+        if slot_cmd not in seen:
+            seen.add(slot_cmd)
+            out.append(slot_cmd)
+        noun = _wear_noun(worn)
+        item_cmd = f"remove {noun}"
+        if item_cmd not in seen:
+            seen.add(item_cmd)
+            out.append(item_cmd)
+    return out

@@ -45,6 +45,9 @@ CHESTNUT_SPROUT_SALT = 0xC4E5
 STUMP_LOG_SALT = 0x10C
 STUMP_LOG_CHANCE = 3  # 1 in 3 stumps become a mushroom log
 CHOP_WOOD = 2
+CHOP_WOOD_MIN = 2
+CHOP_WOOD_MAX = 3
+CHOP_WOOD_SALT = 0xC40D
 UNEARTH_STUMP_WOOD = 1  # plain stumps only; mushroom logs give no wood
 FORAGE_CAP = 2
 FORAGE_MIN = 0
@@ -174,12 +177,44 @@ def tree_days_for(stage: str, rules: dict | None = None) -> int:
         return int(DEFAULT_TREE_DAYS.get(stage) or 3)
 
 
-def chop_wood_count(rules: dict | None = None) -> int:
+def chop_wood_range(rules: dict | None = None) -> tuple[int, int]:
+    """Inclusive (min, max) wood from chopping a grown tree, before axe Yield."""
     cfg = hills_rules(rules)
     try:
-        return max(1, int(cfg.get("chop_wood") or CHOP_WOOD))
+        lo = int(cfg.get("chop_wood_min") or cfg.get("chop_wood") or CHOP_WOOD_MIN)
+        hi = int(cfg.get("chop_wood_max") or lo)
     except (TypeError, ValueError):
-        return CHOP_WOOD
+        lo, hi = CHOP_WOOD_MIN, CHOP_WOOD_MAX
+    lo = max(1, lo)
+    hi = max(lo, hi)
+    return lo, hi
+
+
+def roll_chop_wood(state: dict, row: int, col: int, rules: dict | None = None) -> int:
+    """Deterministic 2-3 wood for this tree, from the farm seed, day, and tile."""
+    lo, hi = chop_wood_range(rules)
+    if lo >= hi:
+        return lo
+    day = int((state or {}).get("day") or 0)
+    pick = _mix(farm_seed(state or {}), day * 1000 + int(row) * 10 + int(col), salt=CHOP_WOOD_SALT)
+    return lo + (pick % (hi - lo + 1))
+
+
+def chop_wood_count(
+    rules: dict | None = None,
+    state: dict | None = None,
+    row: int | None = None,
+    col: int | None = None,
+) -> int:
+    """Wood from chopping a grown tree, before axe Yield.
+
+    With a tile this is the deterministic roll; without one (older callers)
+    it is the minimum of the range.
+    """
+    if state is not None and row is not None and col is not None:
+        return roll_chop_wood(state, row, col, rules)
+    lo, _hi = chop_wood_range(rules)
+    return lo
 
 
 def default_tree_species(state: dict, row: int, col: int) -> str:
@@ -1333,7 +1368,9 @@ def _gold_axe_splash(state: dict, player: str, row: int, col: int, rules: dict |
         tile = get_hills_tile(state, rr, cc)
         if not has_grown_tree(tile):
             continue
-        wood_n = yield_with_upgrade(state, TOOL_AXE, chop_wood_count(rules), rules, player=player)
+        wood_n = yield_with_upgrade(
+            state, TOOL_AXE, roll_chop_wood(state, rr, cc, rules), rules, player=player
+        )
         wood = wood_item_for(tree_species(tile.get("tree")))
         if not pack_space_for(state, player, wood, wood_n, rules):
             return ""
@@ -1384,14 +1421,18 @@ def chop(state: dict, player: str, rules: dict | None = None) -> tuple[bool, str
                 )
             return False, f"This tree is still {stage}. Wait for it to grow."
         return False, "There is no grown tree here to chop."
-    if not pack_has(state, player, TOOL_AXE, 1, rules):
+    from gear import player_has_tool
+    if not player_has_tool(state, player, TOOL_AXE, rules):
         return False, (
-            f"{display_name(player)} needs {indefinite(item_label(TOOL_AXE, state=state))} in their backpack to chop. "
+            f"{display_name(player)} needs {indefinite(item_label(TOOL_AXE, state=state))} "
+            "in their hands or backpack to chop. "
             "Take one from the cabin chest."
         )
     from mine import yield_with_upgrade
     from inventory import TOOL_AXE
-    wood_n = yield_with_upgrade(state, TOOL_AXE, chop_wood_count(rules), rules, player=player)
+    wood_n = yield_with_upgrade(
+        state, TOOL_AXE, roll_chop_wood(state, row, col, rules), rules, player=player
+    )
     from inventory import give_or_drop_at_player, wood_item_for
     packed, dropped, phrase = give_or_drop_at_player(
         state, player, wood_item_for(tree_species(tile.get("tree"))), wood_n, rules
@@ -1450,9 +1491,11 @@ def unearth_hills(
     here = describe_place(AREA_HILLS, row, col)
     if not can_unearth_hills_tile(tile):
         return False, "There's nothing to unearth here in the hills."
-    if player and not pack_has(state, player, TOOL_SHOVEL, 1, rules):
+    from gear import player_has_tool
+    from inventory import TOOL_SHOVEL
+    if player and not player_has_tool(state, player, TOOL_SHOVEL, rules):
         return False, (
-            f"{display_name(player)} needs a shovel in their backpack to unearth a stump. "
+            f"{display_name(player)} needs a shovel in their hands or backpack to unearth a stump. "
             "Take one from the cabin chest."
         )
     stage = tile["tree"]["stage"]

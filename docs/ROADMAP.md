@@ -19,7 +19,7 @@ The Priorities table is now the single source of truth: every loose open roadmap
 - One guaranteed full runestone floor each season on a floor from 6 to 9, with exactly one Pure Runestone Ore. Other floors keep their usual odds.
 - Every winter has a guaranteed aurora night, picked from the weather seed; the forecast shows it ahead of time. A save already in winter picks the night from the next day on, so past days do not change.
 - The forecast strip and the top bar draw an aurora icon (a night sky with green and teal ribbons) instead of falling back to the sun.
-- The honour store sells a basic hoe (20G), watering can (25G), shovel (20G) and axe (25G). The pickaxe stays 40G, unlocked after the mine, up to two on the farm.
+- The honour store sells a basic hoe (20G), watering can (25G), shovel (20G) and axe (25G), and wood at 25G each. The pickaxe stays 40G, unlocked after the mine, up to two on the farm.
 - New games start with one watering can, not two. Existing saves were left as they were. The copper watering can (and other forged tool tiers) already existed.
 - Walking to the cabin table names it correctly: an empty tile, a Crafting Table, or the Creation Table.
 - `take` and `drop` accept a tool's forge tier, including `drop watering can (copper) 1` and `take watering can (basic)`, as well as `copper watering can`. A bare name is refused if more than one tier is there.
@@ -148,7 +148,7 @@ This table is the single source of truth for open and finished work. High means 
 | Medium | Inventory look (counts on icons) | Small visual polish that makes the bag readable at a glance. Design: [Inventory look](#inventory-look-rick-2026-11-27). |
 | Medium | Cabin cats and the hearth rug | First friendly NPCs and very us, but needs the decoration phase and a mouse system first. Design: [Cabin cats and the fire tile](#cabin-cats-and-the-fire-tile-idea-from-rick-2026-11-28). |
 | Medium | Cabin decoration (rugs, lanterns, dining table) | The display case is its own row. A small dining table is a kitchen upgrade (+5 energy when you eat there). The chair is still under review. Cellar stairs go at r1c3. See also [Idea: constructable table and chair](#idea-constructable-table-and-chair-rick-2026-11-27) and [Idea: cabin floor plan](#idea-cabin-floor-plan-rick-2026-11-27). |
-| Medium | Wood and stone at the honour store (expensive, maybe a daily limit) | Rick (2026-11-28): firewood is really rare, and wood gates the fireplace and most builds. A small shop change. Design: [Idea: wood and stone at the honour store](#idea-wood-and-stone-at-the-honour-store-rick-2026-11-28). |
+| Medium | Stone at the honour store (expensive, maybe a daily limit) | Wood at 25G each shipped 2026-12-03. Stone is still open; the mine already gives plenty. Design: [Idea: wood and stone at the honour store](#idea-wood-and-stone-at-the-honour-store-rick-2026-11-28). |
 | Medium | Keepsake display case | Sentimental and small (5 wood at r3c3), and our firsts are happening now, so logging them soon matters. Design: [Idea: keepsake display case](#idea-keepsake-display-case-rick-2026-11-27). |
 | Medium | Music and sound effects | Being made track by track in Suno; wiring them in is small once there are enough tracks. Aurora-night music is noted under jewellery follow-ups. |
 | Medium | Loose-item pickup costs 1 energy | We already play it on the honour system (`take` is free today). Makes the chest matter. New games could start with a piece of bread to share, to offset part of the early cost. |
@@ -377,7 +377,7 @@ Priority: tracked in the Priorities table.
 - Pantry: a kitchen upgrade built for 10 wood that adds storage to the kitchen. Cooking pulls ingredients from the pantry automatically, so they don't have to be in the backpack.
 
 ## Idea: wood and stone at the honour store (Rick, 2026-11-28)
-Priority: tracked in the Priorities table.
+Priority: tracked in the Priorities table. Wood at 25G each is in as of 2026-12-03; stone is still open. No daily stock limit yet.
 
 - Firewood is really rare: the hills have one young tree, so wood gates the fireplace, the chest, the keepsake case, the pantry and the seed maker.
 - Make wood and stone purchasable at the honour store, but expensive, so chopping and mining stay the main way to get them and buying is the safety valve.

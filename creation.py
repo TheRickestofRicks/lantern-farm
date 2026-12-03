@@ -17,9 +17,11 @@ ENCHANT_IMPROVED = "improved_yield"
 ENCHANT_SUPERIOR = "superior_yield"
 ENCHANT_NIMBLE = "nimble"
 ENCHANT_TRAVEL = "travel"
+ENCHANT_AXE_YIELD = "axe_yield"
 
 PICKAXE_ENCHANTS = (ENCHANT_IMPROVED, ENCHANT_SUPERIOR)
 BOOTS_ENCHANTS = (ENCHANT_NIMBLE, ENCHANT_TRAVEL)
+AXE_ENCHANTS = (ENCHANT_AXE_YIELD,)
 
 
 def _rules(rules: dict | None = None) -> dict:
@@ -207,6 +209,9 @@ def normalize_enchant(raw: str | None) -> str | None:
         "travel": ENCHANT_TRAVEL,
         "travel boots": ENCHANT_TRAVEL,
         "boots travel": ENCHANT_TRAVEL,
+        "yield": ENCHANT_AXE_YIELD,
+        "axe yield": ENCHANT_AXE_YIELD,
+        "axe_yield": ENCHANT_AXE_YIELD,
     }
     return aliases.get(text) or aliases.get(text.replace(" ", "_"))
 
@@ -506,6 +511,65 @@ def enchant_boots(
     return True, msg
 
 
+def enchant_axe(
+    state: dict,
+    player: str,
+    kind: str,
+    rules: dict | None = None,
+    crops=None,
+) -> tuple[bool, str]:
+    """Apply Yield to the player's axe (hands, then pack)."""
+    del crops
+    from engine import log_append, display_name
+    from inventory import TOOL_AXE, item_label, stack_enchant, sync_inventory_view
+    from gear import held_tool_slot
+    from xp import skill_level
+
+    rules = _rules(rules)
+    kind = normalize_enchant(kind)
+    if kind not in AXE_ENCHANTS:
+        return False, "Enchant the axe with Yield."
+    blocked = _check_table(state, player, rules)
+    if blocked:
+        return False, blocked
+    info = enchant_info(kind, rules) or {}
+    need_skill = int(info.get("skill_level") or 0)
+    skill = str(info.get("skill") or "woodcutting")
+    have = skill_level(state, player, skill, rules)
+    if have < need_skill:
+        return False, (
+            f"{info.get('name') or 'This enchant'} needs {skill} level {need_skill} "
+            f"(you are {skill} level {have})."
+        )
+    slot, where, _idx = held_tool_slot(state, player, TOOL_AXE)
+    if not slot:
+        return False, (
+            f"{display_name(player)} needs an axe in their hands or backpack to enchant it."
+        )
+    current = stack_enchant(slot)
+    if current == kind:
+        return False, f"This axe already has {info.get('name') or kind}."
+    need = int(info.get("runestones") or 0)
+    err = _pay_runestones(state, player, need, rules)
+    if err:
+        return False, err
+    slot, where, _idx = held_tool_slot(state, player, TOOL_AXE)
+    if not slot:
+        return False, (
+            f"{display_name(player)} needs an axe in their hands or backpack to enchant it."
+        )
+    slot["enchant"] = kind
+    sync_inventory_view(state, rules)
+    noun = item_label(TOOL_AXE, state=state)
+    where_txt = "in their hands" if where == "hands" else "in their backpack"
+    msg = (
+        f"{display_name(player)} works {info.get('name') or kind} into the {noun} "
+        f"{where_txt} at the Creation Table."
+    )
+    log_append(state, msg, player)
+    return True, msg
+
+
 def enchant(
     state: dict,
     player: str,
@@ -513,32 +577,34 @@ def enchant(
     rules: dict | None = None,
     crops=None,
 ) -> tuple[bool, str]:
-    """Parse `enchant pickaxe improved yield`, `enchant boots nimble`, etc."""
+    """Parse `enchant pickaxe improved yield`, `enchant axe yield`, `enchant boots nimble`, etc."""
     text = " ".join(str(a) for a in (args or [])).strip().lower()
+    usage = (
+        "Usage: enchant pickaxe improved yield, enchant pickaxe superior yield, "
+        "enchant axe yield, enchant boots nimble, or enchant boots travel."
+    )
     if not text:
-        return False, (
-            "Usage: enchant pickaxe improved yield, enchant pickaxe superior yield, "
-            "enchant boots nimble, or enchant boots travel."
-        )
+        return False, usage
     kind = normalize_enchant(text)
     if kind is None:
-        # "pickaxe improved yield" / "boots nimble" / "boots travel"
-        for prefix in ("pickaxe ", "the pickaxe ", "axe ", "boots ", "the boots "):
+        # "pickaxe improved yield" / "axe yield" / "boots nimble" / "boots travel"
+        for prefix in ("pickaxe ", "the pickaxe ", "axe ", "the axe ", "boots ", "the boots "):
             if text.startswith(prefix):
                 kind = normalize_enchant(text[len(prefix):])
                 break
     if kind in PICKAXE_ENCHANTS:
         return enchant_pickaxe(state, player, kind, rules, crops)
+    if kind in AXE_ENCHANTS or text in {"axe", "axe yield", "yield", "yield axe"}:
+        if kind not in AXE_ENCHANTS:
+            kind = ENCHANT_AXE_YIELD
+        return enchant_axe(state, player, kind, rules, crops)
     if kind in BOOTS_ENCHANTS or text in {
         "boots", "boots nimble", "nimble boots", "boots travel", "travel boots",
     }:
         if kind not in BOOTS_ENCHANTS:
             kind = ENCHANT_TRAVEL if "travel" in text else ENCHANT_NIMBLE
         return enchant_boots(state, player, rules, crops, kind=kind)
-    return False, (
-        "Usage: enchant pickaxe improved yield, enchant pickaxe superior yield, "
-        "enchant boots nimble, or enchant boots travel."
-    )
+    return False, usage
 
 
 def table_site_help(state: dict | None, rules: dict | None = None) -> str:
@@ -553,7 +619,7 @@ def table_site_help(state: dict | None, rules: dict | None = None) -> str:
     if table_is_upgraded(state):
         return (
             "Craft runestones any day at the Creation Table. Enchants only work "
-            "on an aurora night, with the pickaxe in your hands or backpack and "
+            "on an aurora night, with the pickaxe or axe in your hands or backpack and "
             "boots on your feet."
         )
     if table_is_built(state):
@@ -573,7 +639,7 @@ def legal_table_actions(state: dict, player: str, rules: dict | None = None) -> 
     from engine import player_slot
     from inventory import pack_has
     from xp import skill_level, overall_level
-    from inventory import TOOL_PICKAXE
+    from inventory import TOOL_PICKAXE, TOOL_AXE
     from gear import held_tool_slot, gear_of, SLOT_BOOTS
     from inventory import stack_enchant
 
@@ -627,6 +693,23 @@ def legal_table_actions(state: dict, player: str, rules: dict | None = None) -> 
             out.append("enchant pickaxe improved yield")
         else:
             out.append("enchant pickaxe superior yield")
+    axe_slot, _where, _idx = held_tool_slot(state, player, TOOL_AXE)
+    current_axe = stack_enchant(axe_slot) if axe_slot else None
+    for kind in AXE_ENCHANTS:
+        info = enchant_info(kind, rules) or {}
+        if not axe_slot:
+            continue
+        if current_axe == kind:
+            continue
+        need_lvl = int(info.get("skill_level") or 0)
+        skill = str(info.get("skill") or "woodcutting")
+        if skill_level(state, player, skill, rules) < need_lvl:
+            continue
+        if not pack_has(state, player, RUNESTONE, int(info.get("runestones") or 0), rules):
+            continue
+        if energy < int(info.get("energy") or 0):
+            continue
+        out.append("enchant axe yield")
     boots = gear_of(state, player, SLOT_BOOTS)
     current_boots = stack_enchant(boots) if boots else None
     for kind in BOOTS_ENCHANTS:
@@ -669,7 +752,7 @@ def table_view(state: dict, player: str | None, rules: dict | None = None) -> di
     enchants = {}
     configured = creation_rules(rules).get("enchants") or {}
     kinds = []
-    for kind in (ENCHANT_IMPROVED, ENCHANT_SUPERIOR, ENCHANT_NIMBLE, ENCHANT_TRAVEL):
+    for kind in (ENCHANT_IMPROVED, ENCHANT_SUPERIOR, ENCHANT_AXE_YIELD, ENCHANT_NIMBLE, ENCHANT_TRAVEL):
         if kind not in kinds:
             kinds.append(kind)
     if isinstance(configured, dict):
