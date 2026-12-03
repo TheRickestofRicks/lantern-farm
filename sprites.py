@@ -18,6 +18,12 @@ CLASSIC_SEEDS = Path(__file__).resolve().parent / "static" / "classic" / "seeds"
 CLASSIC_RINGS = Path(__file__).resolve().parent / "static" / "classic" / "rings"
 CLASSIC_MINE = Path(__file__).resolve().parent / "static" / "classic" / "mine"
 CLASSIC_FISHING = Path(__file__).resolve().parent / "static" / "classic" / "fishing"
+CLASSIC_FOOD = Path(__file__).resolve().parent / "static" / "classic" / "food"
+# The six cooked dishes from the recipe gaps pass have drawn classic sprites
+# (static/classic/sources/draw_recipes.py). The older dishes are still lettered placeholders.
+FOOD_ICON_ITEMS = (
+    "garden_soup", "rhubarb_jam", "asparagus_and_peas", "succotash", "creamed_spinach", "three_sisters",
+)
 WOOD_KINDS = TREE_KINDS
 TREE_SEED_ITEMS = ("chestnut", "acorn", "maple_seed")
 RING_ITEMS = ("pure_runestone_ore", "promise_ring", "ring_of_self_reliance")
@@ -2074,7 +2080,7 @@ _ITEM_LABELS = {
     "garden_salad": "SALAD",
     "roasted_potatoes": "ROAST",
     "pumpkin_soup": "PSOUP",
-    "wild_onion_soup": "OSOUP",
+    "onion_soup": "OSOUP",
     "wild_berry_jam": "BJAM",
     "mushroom_soup": "MSOUP",
     "herbal_tea": "TEA",
@@ -2129,7 +2135,7 @@ _ITEM_COLORS = {
     "garden_salad": ("#3d6b38", "#d7e8b0"),
     "roasted_potatoes": ("#8a5a28", "#f0d4a0"),
     "pumpkin_soup": ("#b85a18", "#f0d48a"),
-    "wild_onion_soup": ("#3d6b38", "#f0d4a0"),
+    "onion_soup": ("#3d6b38", "#f0d4a0"),
     "wild_berry_jam": ("#6b1a4a", "#f2d4a3"),
     "mushroom_soup": ("#5a3a22", "#f0d4a0"),
     "herbal_tea": ("#3d6b38", "#f0e4c8"),
@@ -2306,6 +2312,13 @@ def svg_for_item(item: str) -> str:
         if uri:
             return _item_tile(
                 item, "#d8e6ea",
+                f'<image href="{uri}" x="4" y="6" width="72" height="72"/>',
+            )
+    if item in FOOD_ICON_ITEMS:
+        uri = _classic_item_png(CLASSIC_FOOD, item)
+        if uri:
+            return _item_tile(
+                item, "#efe2c4",
                 f'<image href="{uri}" x="4" y="6" width="72" height="72"/>',
             )
     if item in TREE_SEED_ITEMS:

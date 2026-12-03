@@ -371,14 +371,50 @@ for _tier in FISH_TIER_ORDER:
     FISH_GROUPS[f"fish_{_tier}"] = tuple(k for k in COOK_FISH_ORDER if FISH_TIER_OF[k] == _tier)
 
 
-def fish_group_items(item: str | None) -> tuple[str, ...] | None:
-    """The fish an ingredient group accepts, cheapest first, or None if it is not a fish group."""
-    return FISH_GROUPS.get(str(item or "").strip().lower())
+# Other pooled ingredients, each one item chosen from a short list, cheapest first so the
+# better one is kept. Recipes name a group like an item (`any_berry`, `any_onion`...).
+#   any_berry      strawberry milk and rhubarb strawberry jam: either kind of strawberry
+#   any_onion      onion soup: a grown onion or a wild one
+#   any_vegetable  garden soup: one of the 16 ordinary garden vegetables (squashes, rhubarb,
+#                  berries and mushrooms are not in it)
+#   any_squash     three sisters: a pumpkin or a kabocha
+#   any_jam        jam toast: a jar of any of the four jams
+# (Strawberry jam's own berries and the mushroom soup pool predate groups and keep their code.)
+_EXTRA_GROUPS: dict[str, tuple[str, ...]] = {
+    "any_berry": ("everbearing", "strawberry"),
+    "any_onion": ("wild_onion", "onion"),
+    "any_vegetable": (
+        "wild_onion", "radish", "pea", "spinach", "bush_bean", "zucchini", "lettuce", "cucumber",
+        "onion", "potato", "turnip", "tomato", "beet", "corn", "carrot", "asparagus",
+    ),
+    "any_squash": ("pumpkin", "kabocha"),
+    "any_jam": ("wild_berry_jam", "rhubarb_jam", "strawberry_jam", "rhubarb_strawberry_jam"),
+}
+INGREDIENT_GROUPS: dict[str, tuple[str, ...]] = {**FISH_GROUPS, **_EXTRA_GROUPS}
+_GROUP_LABELS: dict[str, tuple[str, str]] = {
+    # key: (one, many with {n})
+    "any_berry": ("a berry (strawberries or everbearing strawberries)", "{n} berries (strawberries or everbearing strawberries)"),
+    "any_onion": ("an onion (grown or wild)", "{n} onions (grown or wild)"),
+    "any_vegetable": (
+        "a garden vegetable (any crop vegetable, or a wild onion)",
+        "{n} garden vegetables (any crop vegetables, or wild onions)",
+    ),
+    "any_squash": ("a squash (pumpkin or kabocha)", "{n} squashes (pumpkin or kabocha)"),
+    "any_jam": ("a jar of jam (any kind)", "{n} jars of jam (any kind)"),
+}
 
 
-def fish_group_label(item: str, need: int) -> str:
-    """Have/need text for a fish group ingredient."""
+def ingredient_group_items(item: str | None) -> tuple[str, ...] | None:
+    """The items an ingredient group accepts, cheapest first, or None if it is not a group."""
+    return INGREDIENT_GROUPS.get(str(item or "").strip().lower())
+
+
+def ingredient_group_label(item: str, need: int) -> str:
+    """Have/need text for a group ingredient (a fish tier, any berry, any onion...)."""
     key = str(item).strip().lower()
+    if key in _GROUP_LABELS:
+        one, many = _GROUP_LABELS[key]
+        return one if need == 1 else many.format(n=need)
     tier = key[len("fish_"):] if key.startswith("fish_") else ""
     if tier in FISH_TIER_NAMES:
         names = ", ".join(_FISH[k]["name"] for k in FISH_GROUPS[key])
@@ -402,17 +438,19 @@ TIER_DISH_IDS = tuple(d for tier in FISH_TIER_ORDER for d in TIER_DISH[tier].val
 
 # Older saves held one dish per fish (sunfish sashimi, grilled sunfish, sunfish
 # chowder) and, before that, a generic grilled fish and fish chowder. This is
-# where each old item id goes; engine.migrate_fish_dishes applies it to a save.
-LEGACY_FISH_DISH: dict[str, str] = {}
+# where each old item id goes; engine.migrate_renamed_items applies it to a save.
+# Wild onion soup became onion soup when grown onions joined its pool.
+LEGACY_ITEM_IDS: dict[str, str] = {}
 for _fish_key, _fish_tier in FISH_TIER_OF.items():
-    LEGACY_FISH_DISH[f"{_fish_key}_sashimi"] = TIER_DISH[_fish_tier]["sashimi"]
-    LEGACY_FISH_DISH[f"grilled_{_fish_key}"] = TIER_DISH[_fish_tier]["grilled"]
-    LEGACY_FISH_DISH[f"{_fish_key}_chowder"] = TIER_DISH[_fish_tier]["chowder"]
+    LEGACY_ITEM_IDS[f"{_fish_key}_sashimi"] = TIER_DISH[_fish_tier]["sashimi"]
+    LEGACY_ITEM_IDS[f"grilled_{_fish_key}"] = TIER_DISH[_fish_tier]["grilled"]
+    LEGACY_ITEM_IDS[f"{_fish_key}_chowder"] = TIER_DISH[_fish_tier]["chowder"]
 # The generic dishes came from any fish, so they map to the middle tier, whose
 # numbers are closest to the old 7/30 and 21/45.
-LEGACY_FISH_DISH["grilled_fish"] = TIER_DISH["protein"]["grilled"]
-LEGACY_FISH_DISH["fish_chowder"] = TIER_DISH["protein"]["chowder"]
-LEGACY_FISH_DISH["sashimi"] = TIER_DISH["protein"]["sashimi"]
+LEGACY_ITEM_IDS["grilled_fish"] = TIER_DISH["protein"]["grilled"]
+LEGACY_ITEM_IDS["fish_chowder"] = TIER_DISH["protein"]["chowder"]
+LEGACY_ITEM_IDS["sashimi"] = TIER_DISH["protein"]["sashimi"]
+LEGACY_ITEM_IDS["wild_onion_soup"] = "onion_soup"
 
 
 # Cultivated strawberries that can stand in for strawberry_jam's `berries`
@@ -587,8 +625,25 @@ ITEM_ALIASES = {
     "cream soup": "kabocha_cream_soup",
     "rhubarb strawberry jam": "rhubarb_strawberry_jam",
     "rhubarb_strawberry_jam": "rhubarb_strawberry_jam",
-    "rhubarb jam": "rhubarb_strawberry_jam",
     "strawberry rhubarb jam": "rhubarb_strawberry_jam",
+    "rhubarb and strawberry jam": "rhubarb_strawberry_jam",
+    "rhubarb_jam": "rhubarb_jam",
+    "rhubarb jam": "rhubarb_jam",
+    "plain rhubarb jam": "rhubarb_jam",
+    "garden_soup": "garden_soup",
+    "garden soup": "garden_soup",
+    "vegetable soup": "garden_soup",
+    "veggie soup": "garden_soup",
+    "asparagus_and_peas": "asparagus_and_peas",
+    "asparagus and peas": "asparagus_and_peas",
+    "asparagus and pea": "asparagus_and_peas",
+    "asparagus peas": "asparagus_and_peas",
+    "succotash": "succotash",
+    "creamed_spinach": "creamed_spinach",
+    "creamed spinach": "creamed_spinach",
+    "three_sisters": "three_sisters",
+    "three sisters": "three_sisters",
+    "the three sisters": "three_sisters",
     "garden salad": "garden_salad",
     "garden_salad": "garden_salad",
     "salad": "garden_salad",
@@ -597,9 +652,10 @@ ITEM_ALIASES = {
     "roast potatoes": "roasted_potatoes",
     "pumpkin soup": "pumpkin_soup",
     "pumpkin_soup": "pumpkin_soup",
-    "wild onion soup": "wild_onion_soup",
-    "wild_onion_soup": "wild_onion_soup",
-    "onion soup": "wild_onion_soup",
+    "wild onion soup": "onion_soup",
+    "wild_onion_soup": "onion_soup",
+    "onion soup": "onion_soup",
+    "onion_soup": "onion_soup",
     "wild berry jam": "wild_berry_jam",
     "wild_berry_jam": "wild_berry_jam",
     "berry jam": "wild_berry_jam",
@@ -722,7 +778,7 @@ def recipes(rules: dict | None = None) -> dict:
             base = dict(rec)
             if "ingredients" in rec and isinstance(rec["ingredients"], dict):
                 base["ingredients"] = {
-                    (k if fish_group_items(k) else (normalize_item(k) or k)): int(v)
+                    (k if ingredient_group_items(k) else (normalize_item(k) or k)): int(v)
                     for k, v in rec["ingredients"].items()
                 }
             data[item] = base
@@ -867,6 +923,11 @@ def ingredient_cost(rec: dict, crops: dict | None = None, rules: dict | None = N
     """Gold value of a recipe's ingredients (shop price for staples, sell price otherwise)."""
     total = 0
     for item, n in recipe_ingredients(rec):
+        group = ingredient_group_items(item)
+        if group:
+            # A group costs its cheapest member (that is the one cooked first).
+            total += n * min(int(item_sell_price(m, crops, rules) or 0) for m in group)
+            continue
         if item in STAPLES:
             info = staple_info(item, rules) or STAPLES[item]
             try:
@@ -883,6 +944,11 @@ def ingredient_cost(rec: dict, crops: dict | None = None, rules: dict | None = N
 def ingredient_eat_total(rec: dict, crops: dict | None = None, rules: dict | None = None) -> int:
     total = 0
     for item, n in recipe_ingredients(rec):
+        group = ingredient_group_items(item)
+        if group:
+            # Compare against the best raw member, so a cooked dish has to beat every choice.
+            total += n * max(int(item_eat_energy(m, crops, rules) or 0) for m in group)
+            continue
         # Jam's berry slot is "any strawberry"; June-bearing energy is the fair comparison.
         energy = item_eat_energy(item, crops, rules)
         if energy:

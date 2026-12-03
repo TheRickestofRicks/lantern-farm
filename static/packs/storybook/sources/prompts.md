@@ -282,3 +282,13 @@ the painted forage overlays (berry, onion, mushrooms), so it showed up as
 - `originals/forage_chestnut_painted.jpg` is the generated image;
   `forage_chestnut_key.py` keys the background out and places the cluster in
   the bottom-left of the 512px tile, clear of the stump.
+
+## Recipe gaps dishes (2026-12-03)
+Generated on a flat magenta background with the existing food sprites as style references (a soup bowl, a jam jar, a plate and a skillet), then keyed with `recipes_key.py` (the succotash skillet also keys out its enclosed handle hole). Originals: `originals/item_<id>.jpg`.
+
+- **garden_soup** — A cream-coloured bowl of creamy vegetable soup with carrot coins, peas, diced potato and green bean pieces, a wooden spoon resting in it.
+- **rhubarb_jam** — A glass jar of ruby-pink rhubarb jam with a red gingham cloth lid tied with twine, a blank cream label, and a rhubarb stalk lying in front.
+- **asparagus_and_peas** — A round wooden plate of green asparagus spears fanned out with a scatter of peas and a pat of butter melting on top.
+- **succotash** — A small cast-iron skillet of golden corn kernels, green bean pieces and softened onion.
+- **creamed_spinach** — A cream-coloured bowl of dark green creamed spinach with a swirl of cream and a wooden spoon.
+- **three_sisters** — A round wooden plate with a corn cob in its husk, a bundle of green beans and a wedge of pumpkin.

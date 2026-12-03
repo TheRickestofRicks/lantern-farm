@@ -3062,7 +3062,8 @@ class ArtPackAndPage(unittest.TestCase):
             "rhubarb_strawberry_jam", "garden_salad", "roasted_potatoes",
             "pumpkin_soup",
             "axe", "wood", "chestnut_wood", "oak_wood", "maple_wood", "wild_onion", "wild_berry", "wild_mushroom",
-            "wild_berry_jam", "wild_onion_soup", "mushroom_soup",
+            "wild_berry_jam", "onion_soup", "mushroom_soup",
+            "garden_soup", "rhubarb_jam", "asparagus_and_peas", "succotash", "creamed_spinach", "three_sisters",
             "oyster_mushroom", "pickaxe",
             "stone", "copper_ore", "iron_ore", "gold_ore",
             "sugar",
@@ -4123,10 +4124,12 @@ class StaplesAndRecipeBook(unittest.TestCase):
         jam = recipes(self.rules)["strawberry_jam"]
         wild = recipes(self.rules)["wild_berry_jam"]
         rhub = recipes(self.rules)["rhubarb_strawberry_jam"]
+        # The mixed jam's berry is a pool (strawberry or everbearing), costed at the cheaper one.
+        pooled_berry = min(berry, int(crop_info(self.crops, "everbearing")["sell_price"]))
         # Old input costs (no sugar): 75 / 0 / 81. New costs include 5G sugar.
         self.assertEqual(ingredient_cost(jam, self.crops, self.rules), 3 * berry + 5)
         self.assertEqual(ingredient_cost(wild, self.crops, self.rules), 5)
-        self.assertEqual(ingredient_cost(rhub, self.crops, self.rules), 2 * rhubarb + berry + 5)
+        self.assertEqual(ingredient_cost(rhub, self.crops, self.rules), 2 * rhubarb + pooled_berry + 5)
         self.assertEqual(item_sell_price("strawberry_jam", self.crops, self.rules), 90)
         self.assertEqual(item_sell_price("wild_berry_jam", self.crops, self.rules), 55)
         self.assertEqual(item_sell_price("rhubarb_strawberry_jam", self.crops, self.rules), 95)
@@ -5723,7 +5726,7 @@ class ForageFood(unittest.TestCase):
             item_eat_energy,
         )
 
-        for key in ("wild_onion_soup", "wild_berry_jam", "mushroom_soup"):
+        for key in ("onion_soup", "wild_berry_jam", "mushroom_soup"):
             rec = recipes(self.rules)[key]
             listed = rec.get("sell_price")
             self.assertGreater(listed, ingredient_cost(rec, self.crops, self.rules), key)
@@ -5741,9 +5744,9 @@ class ForageFood(unittest.TestCase):
         give_item(self.state, "milk", 1, player=P1)
         inside(self.state, P1, 'kitchen')
         stoke_stove(self.state)
-        ok, msg = do_action(self.state, self.crops, "craft wild onion soup", player=P1, rules=self.rules)
+        ok, msg = do_action(self.state, self.crops, "craft onion soup", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
-        self.assertTrue(pack_has(self.state, P1, "wild_onion_soup", 1, self.rules) or pack_has(self.state, P1, "wild_onion_soup", 1))
+        self.assertTrue(pack_has(self.state, P1, "onion_soup", 1, self.rules))
         self.assertFalse(pack_has(self.state, P1, "wild_onion", 1, self.rules))
 
         give_item(self.state, "wild_berry", 3, player=P1)
@@ -5764,7 +5767,7 @@ class ForageFood(unittest.TestCase):
 
         # Wild berries do not fill strawberry jam's berry pool (they have their own jam).
         inside(self.state, P1, "chest")
-        for cooked in ("wild_onion_soup", "wild_berry_jam", "mushroom_soup"):
+        for cooked in ("onion_soup", "wild_berry_jam", "mushroom_soup"):
             do_action(self.state, self.crops, f"drop {cooked}", player=P1, rules=self.rules)
         give_item(self.state, "strawberry", 1, player=P1)
         give_item(self.state, "wild_berry", 2, player=P1)
@@ -18835,12 +18838,12 @@ class FishTiers20261203(unittest.TestCase):
         self.assertNotIn("grilled_pike", st["inventory"])  # the inventory view is rebuilt from the real stores
 
     def test_migration_merges_legacy_count_maps_and_keeps_extra_fields(self):
-        from engine import migrate_fish_dishes
+        from engine import migrate_renamed_items
         old = {
             "inventory": {"grilled_pike": 2, "grilled_catfish": 1, "catfish_chowder": 1, "carrot": 5},
             "stall": [{"item": "grilled_salmon", "count": 1, "price": 9}],
         }
-        self.assertTrue(migrate_fish_dishes(old, self.rules))
+        self.assertTrue(migrate_renamed_items(old, self.rules))
         self.assertEqual(old["inventory"], {"carrot": 5, "grilled_protein_fish": 3, "protein_fish_chowder": 1})
         self.assertEqual(old["stall"], [{"item": "grilled_fatty_fish", "count": 1, "price": 9}])
 
@@ -18862,8 +18865,8 @@ class FishTiers20261203(unittest.TestCase):
         self.assertEqual(again, st)
         fresh = fresh_state(self.crops, weather_seed=1, rules=self.rules)
         before = copy.deepcopy(fresh)
-        from engine import migrate_fish_dishes
-        self.assertFalse(migrate_fish_dishes(fresh, self.rules))
+        from engine import migrate_renamed_items
+        self.assertFalse(migrate_renamed_items(fresh, self.rules))
         self.assertEqual(fresh, before)
 
     def test_migrated_dishes_can_be_eaten(self):
@@ -18900,3 +18903,350 @@ class FishTiers20261203(unittest.TestCase):
         for old in ("grilled_fish", "fish_chowder"):
             self.assertTrue((root / "packs/storybook/items" / f"{old}.png").is_file(), old)
             self.assertTrue((root / "classic/fishing" / f"{old}.png").is_file(), old)
+
+
+class RecipeGaps20261203(unittest.TestCase):
+    """Six new dishes, pooled ingredients, cold dishes and the onion soup rename (2026-12-03)."""
+
+    NEW = {  # id: (ingredients, fast, slow, crash, sell_price)
+        "garden_soup": ({"any_vegetable": 3, "milk": 1}, 16, 38, 0, 55),
+        "rhubarb_jam": ({"rhubarb": 2, "sugar": 1}, 26, 2, 8, 70),
+        "asparagus_and_peas": ({"asparagus": 1, "pea": 1, "butter": 1}, 14, 30, 0, 60),
+        "succotash": ({"corn": 1, "bush_bean": 1, "onion": 1}, 16, 36, 0, 68),
+        "creamed_spinach": ({"spinach": 1, "milk": 1, "butter": 1}, 10, 28, 0, 36),
+        "three_sisters": ({"corn": 1, "bush_bean": 1, "any_squash": 1}, 14, 44, 0, 92),
+    }
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = no_weed_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        self.state["current_player"] = P1
+        stand(self.state, P1, 1, 1)
+        self.slot = self.state["players"][P1]
+        self.slot["energy"] = 80
+
+    def _pack(self, **items):
+        from inventory import add_to_pack
+        for item, n in items.items():
+            add_to_pack(self.state, P1, item, n, self.rules)
+
+    def _count(self, item):
+        from inventory import pack_of, stack_count
+        return stack_count(pack_of(self.state, P1, self.rules), item)
+
+    def _craft(self, words):
+        return do_action(self.state, self.crops, f"craft {words}", player=P1, rules=self.rules)
+
+    # --- the recipes ---
+
+    def test_six_new_recipes_have_the_agreed_numbers(self):
+        from inventory import recipes, item_satiety
+        recs = recipes(self.rules)
+        for dish, (ing, fast, slow, crash, sell) in self.NEW.items():
+            self.assertIn(dish, recs)
+            self.assertEqual(recs[dish]["ingredients"], ing, dish)
+            self.assertEqual(item_satiety(dish, self.crops, self.rules), (fast, slow, crash), dish)
+            self.assertEqual(recs[dish]["eat_energy"], fast + slow, dish)
+            self.assertEqual(recs[dish].get("sell_price"), sell, dish)
+            self.assertEqual(bool(recs[dish].get("sellable")), dish == "rhubarb_jam", dish)
+            self.assertFalse(recs[dish].get("no_stove"), dish)
+        self.assertEqual(len(recs), 31)
+
+    def test_three_sisters_is_hearty_but_never_beats_kabocha_cream_soup_and_differs_from_succotash(self):
+        from inventory import item_satiety, recipes
+        total = lambda d: sum(item_satiety(d, self.crops, self.rules)[:2])
+        self.assertLess(total("three_sisters"), total("kabocha_cream_soup"))
+        self.assertGreater(total("three_sisters"), total("succotash"))
+        fast, slow, _ = item_satiety("three_sisters", self.crops, self.rules)
+        self.assertGreater(slow, fast * 2)  # slow-leaning
+        recs = recipes(self.rules)
+        self.assertNotEqual(recs["three_sisters"]["ingredients"], recs["succotash"]["ingredients"])
+        self.assertEqual(recs["succotash"]["ingredients"], {"corn": 1, "bush_bean": 1, "onion": 1})
+
+    def test_rhubarb_jam_sells_for_less_than_the_strawberry_mix_and_is_a_jam(self):
+        from inventory import item_sell_price, ingredient_group_items
+        self.assertEqual(item_sell_price("rhubarb_jam", self.crops, self.rules), 70)
+        self.assertLess(item_sell_price("rhubarb_jam", self.crops, self.rules), item_sell_price("rhubarb_strawberry_jam", self.crops, self.rules))
+        self.assertIn("rhubarb_jam", ingredient_group_items("any_jam"))
+
+    def test_every_dish_is_worth_more_than_its_ingredients_and_feeds_more(self):
+        from inventory import recipes, ingredient_cost, ingredient_eat_total
+        recs = recipes(self.rules)
+        for dish in list(self.NEW) + ["onion_soup", "strawberry_milk", "jam_toast"]:
+            self.assertGreater(recs[dish]["sell_price"], ingredient_cost(recs[dish], self.crops, self.rules), dish)
+            self.assertGreater(recs[dish]["eat_energy"], ingredient_eat_total(recs[dish], self.crops, self.rules), dish)
+
+    def test_every_crop_has_a_use(self):
+        from inventory import recipes, ingredient_group_items
+        used = set()
+        for rec in recipes(self.rules).values():
+            for key in rec["ingredients"]:
+                used.update(ingredient_group_items(key) or (key,))
+        for crop in self.crops["crops"]:
+            self.assertIn(crop, used, crop)
+
+    # --- pools ---
+
+    def test_group_membership_and_labels(self):
+        from inventory import ingredient_group_items, ingredient_group_label
+        self.assertEqual(set(ingredient_group_items("any_berry")), {"strawberry", "everbearing"})
+        self.assertEqual(set(ingredient_group_items("any_onion")), {"onion", "wild_onion"})
+        self.assertEqual(set(ingredient_group_items("any_squash")), {"pumpkin", "kabocha"})
+        veg = set(ingredient_group_items("any_vegetable"))
+        for name in ("radish", "lettuce", "spinach", "pea", "beet", "potato", "bush_bean", "cucumber", "zucchini",
+                     "tomato", "corn", "onion", "asparagus", "carrot", "turnip", "wild_onion"):
+            self.assertIn(name, veg)
+        for name in ("pumpkin", "kabocha", "rhubarb", "strawberry", "milk"):
+            self.assertNotIn(name, veg)
+        self.assertEqual(set(ingredient_group_items("any_jam")),
+                         {"strawberry_jam", "wild_berry_jam", "rhubarb_jam", "rhubarb_strawberry_jam"})
+        for key in ("any_berry", "any_onion", "any_vegetable", "any_squash", "any_jam"):
+            self.assertTrue(ingredient_group_label(key, 1))
+            self.assertTrue(ingredient_group_label(key, 3))
+
+    def test_groups_are_ordered_cheapest_first(self):
+        from inventory import ingredient_group_items, item_sell_price
+        for key in ("any_berry", "any_squash", "any_onion", "any_jam"):
+            prices = [item_sell_price(i, self.crops, self.rules) or 0 for i in ingredient_group_items(key)]
+            self.assertEqual(prices, sorted(prices), key)
+
+    def test_everbearing_makes_strawberry_milk_and_keeps_the_numbers(self):
+        from inventory import item_satiety
+        inside(self.state, P1, "kitchen")
+        self._pack(everbearing=1, milk=1)
+        ok, msg = self._craft("strawberry milk")
+        self.assertTrue(ok, msg)
+        self.assertEqual(self._count("strawberry_milk"), 1)
+        self.assertEqual(item_satiety("strawberry_milk", self.crops, self.rules), (32, 13, 10))
+
+    def test_strawberry_milk_uses_the_cheaper_berry_first(self):
+        inside(self.state, P1, "kitchen")
+        self._pack(strawberry=1, everbearing=1, milk=1)
+        ok, msg = self._craft("strawberry milk")
+        self.assertTrue(ok, msg)
+        self.assertEqual(self._count("everbearing"), 0)
+        self.assertEqual(self._count("strawberry"), 1)
+
+    def test_everbearing_goes_in_the_rhubarb_strawberry_jam(self):
+        inside(self.state, P1, "kitchen")
+        stoke_stove(self.state)
+        self._pack(rhubarb=2, everbearing=1, sugar=1)
+        ok, msg = self._craft("rhubarb strawberry jam")
+        self.assertTrue(ok, msg)
+        self.assertEqual(self._count("rhubarb_strawberry_jam"), 1)
+
+    def test_plain_rhubarb_jam_is_not_mistaken_for_the_mixed_jam(self):
+        inside(self.state, P1, "kitchen")
+        stoke_stove(self.state)
+        self._pack(rhubarb=2, sugar=1)
+        ok, msg = self._craft("rhubarb jam")
+        self.assertTrue(ok, msg)
+        self.assertEqual(self._count("rhubarb_jam"), 1)
+        self.assertEqual(self._count("rhubarb_strawberry_jam"), 0)
+        ok, msg = do_action(self.state, self.crops, "sell rhubarb jam 1", player=P1, rules=self.rules)
+        self.assertEqual(self._count("rhubarb_jam"), 0 if ok else 1)
+
+    def test_garden_soup_takes_any_three_vegetables_and_milk(self):
+        inside(self.state, P1, "kitchen")
+        stoke_stove(self.state)
+        self._pack(radish=1, wild_onion=1, spinach=1, milk=1)
+        ok, msg = self._craft("garden soup")
+        self.assertTrue(ok, msg)
+        self.assertEqual(self._count("garden_soup"), 1)
+        for gone in ("radish", "wild_onion", "spinach", "milk"):
+            self.assertEqual(self._count(gone), 0, gone)
+
+    def test_garden_soup_needs_three_vegetables_and_refuses_a_squash(self):
+        inside(self.state, P1, "kitchen")
+        stoke_stove(self.state)
+        self._pack(radish=1, spinach=1, pumpkin=1, milk=1)
+        ok, msg = self._craft("garden soup")
+        self.assertFalse(ok)
+        self.assertEqual(self._count("garden_soup"), 0)
+        self.assertEqual(self._count("pumpkin"), 1)
+
+    def test_three_sisters_takes_pumpkin_before_kabocha(self):
+        inside(self.state, P1, "kitchen")
+        stoke_stove(self.state)
+        self._pack(corn=1, bush_bean=1, kabocha=1, pumpkin=1)
+        ok, msg = self._craft("three sisters")
+        self.assertTrue(ok, msg)
+        self.assertEqual(self._count("three_sisters"), 1)
+        self.assertEqual(self._count("pumpkin"), 0)
+        self.assertEqual(self._count("kabocha"), 1)
+
+    def test_three_sisters_with_kabocha_alone_and_succotash_needs_a_grown_onion(self):
+        inside(self.state, P1, "kitchen")
+        stoke_stove(self.state)
+        self._pack(corn=1, bush_bean=1, kabocha=1)
+        ok, msg = self._craft("three sisters")
+        self.assertTrue(ok, msg)
+        self._pack(corn=1, bush_bean=1, wild_onion=1)
+        ok, msg = self._craft("succotash")
+        self.assertFalse(ok)  # succotash is a grown onion, not the wild one
+
+    def test_onion_soup_takes_grown_or_wild_onions_and_prefers_the_cheaper(self):
+        from inventory import item_sell_price
+        inside(self.state, P1, "kitchen")
+        stoke_stove(self.state)
+        self._pack(onion=1, wild_onion=1, milk=1)
+        ok, msg = self._craft("onion soup")
+        self.assertTrue(ok, msg)
+        self.assertEqual(self._count("onion_soup"), 1)
+        cheaper = min(("onion", "wild_onion"), key=lambda i: item_sell_price(i, self.crops, self.rules) or 0)
+        other = "onion" if cheaper == "wild_onion" else "wild_onion"
+        self.assertEqual(self._count(cheaper), 0)
+        self.assertEqual(self._count(other), 1)
+
+    def test_the_old_name_still_works_when_typed(self):
+        inside(self.state, P1, "kitchen")
+        stoke_stove(self.state)
+        self._pack(wild_onion=1, milk=1)
+        ok, msg = self._craft("wild onion soup")
+        self.assertTrue(ok, msg)
+        self.assertEqual(self._count("onion_soup"), 1)
+
+    def test_jam_toast_takes_any_jam(self):
+        inside(self.state, P1, "kitchen")
+        stoke_stove(self.state)
+        for jam in ("wild_berry_jam", "rhubarb_jam", "strawberry_jam"):
+            self.state["players"][P1]["energy"] = 80
+            self._pack(bread=1, **{jam: 1})
+            ok, msg = self._craft("jam toast")
+            self.assertTrue(ok, f"{jam}: {msg}")
+            self.assertEqual(self._count(jam), 0, jam)
+        self.assertEqual(self._count("jam_toast"), 3)
+
+    # --- cold dishes ---
+
+    def test_cold_dishes_need_no_lit_stove_but_cooked_ones_do(self):
+        from inventory import recipes
+        recs = recipes(self.rules)
+        for dish in ("garden_salad", "strawberry_milk", "bread_and_butter"):
+            self.assertTrue(recs[dish].get("no_stove"), dish)
+        inside(self.state, P1, "kitchen")
+        self.state["stove_fueled"] = False
+        self._pack(lettuce=1, tomato=1, cucumber=1)
+        ok, msg = self._craft("garden salad")
+        self.assertTrue(ok, msg)
+        self._pack(bread=1, butter=1)
+        ok, msg = self._craft("bread and butter")
+        self.assertTrue(ok, msg)
+        self._pack(milk=1, strawberry=1)
+        ok, msg = self._craft("strawberry milk")
+        self.assertTrue(ok, msg)
+        self._pack(radish=1, spinach=1, pea=1, milk=1)
+        ok, msg = self._craft("garden soup")
+        self.assertFalse(ok)
+        self.assertEqual(self._count("garden_soup"), 0)
+
+    def test_cold_dishes_still_need_the_kitchen_and_cost_energy(self):
+        self._pack(lettuce=1, tomato=1, cucumber=1)
+        ok, msg = self._craft("garden salad")  # standing on the farm
+        self.assertFalse(ok)
+        inside(self.state, P1, "kitchen")
+        before = self.slot["energy"]
+        ok, msg = self._craft("garden salad")
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.slot["energy"], before - 5)
+
+    # --- discovery ---
+
+    def test_new_recipes_are_learned_when_the_ingredients_reach_the_cabin(self):
+        from engine import ensure_discovered_recipes
+        inside(self.state, P1, "kitchen")
+        self.state["discovered_recipes"] = []
+        self._pack(asparagus=1, pea=1, butter=1)
+        ensure_discovered_recipes(self.state, self.rules)
+        self.assertIn("asparagus_and_peas", self.state["discovered_recipes"])
+        self.assertNotIn("succotash", self.state["discovered_recipes"])
+
+    # --- migration ---
+
+    def _old_state(self):
+        st = copy.deepcopy(self.state)
+        pack = st["players"][P1]["pack"]
+        pack[0] = {"item": "wild_onion_soup", "count": 2}
+        st["ground"]["cabin:1:2"] = list(st["ground"].get("cabin:1:2") or []) + [{"item": "wild_onion_soup", "count": 3}]
+        st["discovered_recipes"] = list(st.get("discovered_recipes") or []) + ["wild_onion_soup"]
+        st["inventory"] = dict(st.get("inventory") or {}, wild_onion_soup=1)
+        return st
+
+    def test_migration_renames_wild_onion_soup_everywhere_and_the_recipe_book(self):
+        from inventory import pack_of, stack_count
+        st = self._old_state()
+        self.assertTrue(migrate_state(st, self.rules))
+        self.assertEqual(stack_count(pack_of(st, P1, self.rules), "onion_soup"), 2)
+        self.assertEqual(stack_count(pack_of(st, P1, self.rules), "wild_onion_soup"), 0)
+        counts = {}
+        for g in st["ground"]["cabin:1:2"]:
+            counts[g["item"]] = counts.get(g["item"], 0) + g["count"]
+        self.assertEqual(counts.get("onion_soup"), 3)
+        self.assertNotIn("wild_onion_soup", counts)
+        self.assertIn("onion_soup", st["discovered_recipes"])
+        self.assertNotIn("wild_onion_soup", st["discovered_recipes"])
+        self.assertNotIn("wild_onion_soup", st["inventory"])
+
+    def test_migration_does_not_double_a_recipe_the_book_already_has(self):
+        st = self._old_state()
+        st["discovered_recipes"].append("onion_soup")
+        migrate_state(st, self.rules)
+        self.assertEqual(st["discovered_recipes"].count("onion_soup"), 1)
+
+    def test_migration_is_idempotent_and_leaves_new_saves_alone(self):
+        st = self._old_state()
+        migrate_state(st, self.rules)
+        again = copy.deepcopy(st)
+        migrate_state(again, self.rules)
+        self.assertEqual(again, st)
+        from engine import migrate_renamed_items
+        fresh = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        before = copy.deepcopy(fresh)
+        self.assertFalse(migrate_renamed_items(fresh, self.rules))
+        self.assertEqual(fresh, before)
+
+    def test_migrated_onion_soup_can_be_eaten(self):
+        st = self._old_state()
+        migrate_state(st, self.rules)
+        st["current_player"] = P1
+        st["players"][P1]["energy"] = 40
+        ok, msg = do_action(st, self.crops, "eat onion soup", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(st["players"][P1]["slow_energy"], 20)
+        self.assertEqual(st["players"][P1]["energy"], 48)
+
+    # --- art ---
+
+    def test_each_new_dish_has_its_own_sprite_in_both_styles(self):
+        import hashlib
+        import packs
+        from sprites import svg_for_item, FOOD_ICON_ITEMS
+        root = Path(__file__).resolve().parent / "static"
+        items = next(p for p in packs.public_packs() if p["id"] == "storybook")["items"]
+        self.assertEqual(set(FOOD_ICON_ITEMS), set(self.NEW))
+        for dish in self.NEW:
+            self.assertEqual(items[dish], f"items/{dish}.png")
+            self.assertTrue((root / "packs/storybook/items" / f"{dish}.png").is_file(), dish)
+            self.assertTrue((root / "classic/food" / f"{dish}.png").is_file(), dish)
+            self.assertIn("data:image/png", svg_for_item(dish), dish)
+        for sub in ("packs/storybook/items", "classic/food"):
+            digests = {hashlib.sha1((root / sub / f"{d}.png").read_bytes()).hexdigest() for d in self.NEW}
+            self.assertEqual(len(digests), 6, sub)
+
+    def test_onion_soup_reuses_the_old_storybook_painting(self):
+        import packs
+        root = Path(__file__).resolve().parent / "static"
+        items = next(p for p in packs.public_packs() if p["id"] == "storybook")["items"]
+        self.assertEqual(items["onion_soup"], "items/wild_onion_soup.png")
+        self.assertNotIn("wild_onion_soup", items)
+        self.assertTrue((root / "packs/storybook/items/wild_onion_soup.png").is_file())
+
+    def test_storybook_sprites_are_transparent_512_squares(self):
+        from PIL import Image
+        root = Path(__file__).resolve().parent / "static"
+        for dish in self.NEW:
+            im = Image.open(root / "packs/storybook/items" / f"{dish}.png")
+            self.assertEqual(im.size, (512, 512), dish)
+            self.assertEqual(im.mode, "RGBA", dish)
+            self.assertEqual(im.getpixel((2, 2))[3], 0, dish)

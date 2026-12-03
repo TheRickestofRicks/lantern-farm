@@ -57,7 +57,7 @@ The first version shipped the per-player clock, daylight by season, night doubli
 
 - A carried lantern removes the night-time minute penalty.
 - Food satiety (fast energy now, slow energy over the day) is In (2026-12-03). Slow energy trickles in from energy spent, not from minutes, so Travel boots (walking in 0 minutes) still trickle. See "Idea: satiety, fast and slow energy".
-- The recipe pass (garden soup and salad safety net first, then the other gaps) was waiting for satiety, which is now In, so it is unblocked. Orphan crops stay for that pass, and the dining table stays out for now.
+- The recipe pass (garden soup and salad safety net first, then the other gaps) was waiting for satiety, which is now In, so it is unblocked. Done 2026-12-03 (see the Recipe gaps section); the dining table stays out for now.
 - Naps, and paying sleep debt back with an early night or a nap, are still open. The older 5:30–21:30 day-length note is superseded by the 240-minute clock above.
 - Not started: a minute-based growth or shop clock, time-aware weather, dusk sprites, or a travel-time pass.
 
@@ -140,7 +140,7 @@ This table is the single source of truth for open and finished work. High means 
 | High | Overwintering crops | Winter itself is In (Year 1 winter is in play). Still open: garlic, spinach, kale, and winter onion, plus wild onion planted in autumn that sleeps through winter and wakes in spring. |
 | Medium | Carried lantern (removes the night-time minute penalty) | The last open hook from the clock (`lantern_removes_night_penalty` still returns False). See [Time mechanics (WIP)](#time-mechanics-wip). |
 | Medium | Naps, and paying sleep debt back with an early night or a nap | Sleep debt and the pass-out are In (LUM-76). Naps are still open. See [Time mechanics (WIP)](#time-mechanics-wip) and [Idea: day length, sleep debt and naps](#idea-day-length-sleep-debt-and-naps-rick-2026-11-27). |
-| Medium | Recipe gaps (garden soup and salad safety net first, then rhubarb jams, pumpkin soup, onion pooling) | No crop should be an orphan, and the safety net is small. Food satiety is now In (2026-12-03), so this is unblocked. Orphan crops stay for the recipe pass; the dining table stays out for now. Design: [Recipe gaps](#recipe-gaps-audit-2026-11-27-design-only-pick-recipes-together-next-week). |
+| Done | Recipe gaps (garden soup, rhubarb jam, asparagus and peas, succotash, creamed spinach, three sisters, onion pooling, cold dishes) | Shipped 2026-12-03: no crop is an orphan, strawberry milk and the rhubarb strawberry jam take everbearing, and wild onion soup became onion soup. Details: [Recipe gaps](#recipe-gaps-audit-2026-11-27-shipped-2026-12-03). |
 | Medium | Cooking revamp and pantry | Nice quality of life once there are more recipes. Follows the recipe gaps. A kitchen upgrade (10 wood) that cooking can pull from automatically. Design: [Idea: cooking revamp](#idea-cooking-revamp-rick-2026-11-27). |
 | Medium | Every chest and tool upgrade costs 8 ore per tier (one backpack stack) | Rick (2026-11-28): neater. Today chests cost 8 copper / 10 iron / 12 gold and tools cost 5 ore. 8 matches the pack stack, so one full stack is one upgrade. A one-line rules change. Design: [Idea: 8 ore per upgrade tier](#idea-8-ore-per-upgrade-tier-rick-2026-11-28). |
 | Medium | Inventory look (counts on icons) | Small visual polish that makes the bag readable at a glance. Design: [Inventory look](#inventory-look-rick-2026-11-27). |
@@ -233,7 +233,7 @@ Shipped in two small passes, then this roadmap cleanup.
   - Food with a crash cannot be eaten at full energy (at or above the base cap). Slow food with no crash still can, to bank it, until the bar is full.
   - Slow and crash clear at dawn. 3 meals a day (was 2 snacks), shown as `Meals eaten today: n/3`.
   - Raw fish is not eaten raw. Fish dishes are per tier (small, protein, fatty fish): a sashimi (made at the kitchen with no stove wood, 5 energy), a grilled fish and a chowder for each, nine in all, with +8 fast on every chowder. Each has its own sprite in both styles. Old per-fish and generic dishes migrate to the tier dish (see RULES.md, Fish tiers).
-  - Buttered kabocha is 22 fast + 34 slow. Orphan crops stay for the recipe pass; the dining table stays out for now.
+  - Buttered kabocha is 22 fast + 34 slow. The orphan crops were closed by the recipe pass (2026-12-03); the dining table stays out for now.
   - Shown in the Text View, the HUD (a softer slow bar, or `crash -n`), and each Eat button and the recipe book.
 - **Still open and agreed, ranked High:** sprinklers (copper own plot, iron a row of three, gold a 3×3); Alternating turn order that truly swaps who starts each dawn.
 ## In (2026-12-02)
@@ -249,7 +249,7 @@ Shipped in two small passes, then this roadmap cleanup.
 - Ring of self-reliance: `carve ring of self-reliance`, alone at the Creation Table on a new moon night, 1 Pure Runestone Ore and 40 energy. Worn, it gives a flat +20 to your energy cap (wake energy, food and lantern rest fill to the higher cap). It cannot be carved while wearing a Promise Ring, and a Promise Ring pair cannot be forged while either player wears it. It can be taken off at any time.
 - Ring slot (decision): rings go in their own worn slot, next to clothes, boots and hands, rather than the hands slot. The hands slot holds a tool, so a ring there would be knocked off every time someone picked up the pickaxe. One ring slot also means the two rings exclude each other with no extra rule. The planned second ring slot and necklace are still open.
 - Art: Storybook pure runestone ore, Promise Ring and ring of self-reliance are image-generated (keyed with `sources/ring_items_key.py`); Classic ones are drawn in code (`static/classic/sources/draw_rings.py`).
-- Recipe pass deferred (Rick's call, 2026-12-02): the recipe fix waited for the action-time cycle and food satiety. Both are In now (satiety 2026-12-03), so the recipe pass is next in line. Orphan crops stay for it, and the dining table stays out.
+- Recipe pass deferred (Rick's call, 2026-12-02): the recipe fix waited for the action-time cycle and food satiety. Both are In now (satiety 2026-12-03), so the recipe pass is next in line. Orphan crops were closed by it on 2026-12-03, and the dining table stays out.
 - Cabin floors: `lay chestnut|oak|maple floor` in the cabin for 1 matching wood and 10 energy; old saves keep the original floor. This is the first slice of "selectable flooring" below (wood floors only; tile, stone and honour-store floors are still open). Art: Storybook floors are image-generated, Classic floors are drawn in code (`static/classic/sources/draw_wood.py`).
 - Wood kinds: a grown tree gives its own wood (chestnut, oak, maple); old plain wood and all current wood costs still work with any wood. Floors that need a specific kind are in; furniture comes next. Art: Storybook log icons are image-generated (like the trees), Classic ones are drawn in code (`static/classic/sources/draw_wood.py`).
 - Tree art per kind: chestnut, oak and maple each have their own sapling, young, grown and stump sprites, with snow twins, in both art styles. Sprite keys carry the kind (`hills_grass_tree_oak_grown`); a pack without a kind sprite falls back to the generic tree. Mushroom logs stay generic. Storybook art is image-generated in the existing style (prompts in `static/packs/storybook/sources/tree_kinds_prompts.md`); Classic art is drawn in code (`static/classic/sources/draw_trees.py`). Kind-specific wood and the inventory art for acorn, chestnut and maple seed are in. The Storybook summer maple stump was redrawn to match the snow stump.
@@ -612,17 +612,22 @@ Status (2026-12-02): the moon cycle, the Promise Ring pair, Ringbearer's Call an
 - Ring of self-reliance: for solo games and players without a partner. A flat passive +20 energy cap. Carved alone at the Creation Table on a new moon night. It can't be worn alongside a partner ring; take it off to accept one later.
 - Moon cycle: 5 days per cycle, one phase per day (new moon, waxing, full moon, waning, dark crescent), so 3 full cycles per 15-day season. New and full moons can gate rare crafts and events (night foraging, mushroom flushes on the full moon).
 
-## Recipe gaps (audit 2026-11-27, design only; pick recipes together next week)
-Priority: tracked in the Priorities table.
+## Recipe gaps (audit 2026-11-27, shipped 2026-12-03)
+Priority: done (see the Priorities table).
 
-- 15 of 20 crops have no recipe: radish, lettuce, spinach, pea, beet, potato, bush bean, cucumber, zucchini, tomato, pumpkin, corn, onion, rhubarb, asparagus. Everbearing berries make jam but not strawberry milk (it asks for `strawberry` exactly).
-- Rhubarb's description says to cook the stalks or make jam, but neither exists. First fixes: rhubarb jam and strawberry-rhubarb jam.
-- Pumpkin soup already has storybook art (`items/pumpkin_soup.png`) and no recipe.
-- Grown onions can't make onion soup. Pool onion with wild onion, the same way berries (`JAM_BERRY_ITEMS`) and mushrooms (`SOUP_MUSHROOM_ITEMS`) are pooled.
-- Safety net: a pooled garden vegetable soup (any 3 vegetables + milk) and a garden salad (any 3 greens), so no crop is ever an orphan. Special recipes add character on top.
-- New cellar mushrooms (shiitake, cremini, lion's mane) join the mushroom soup pool.
+Shipped (Rick approved the draft on 2026-12-03):
+- Garden soup (any 3 garden vegetables plus milk, 16 + 38) is the pooled safety net, so no crop is an orphan. Garden salad stays as it was.
+- Rhubarb jam (2 rhubarb, sugar, sells 70), asparagus and peas, succotash (corn, bush bean, onion), creamed spinach, and Three sisters (corn, bush bean, pumpkin or kabocha).
+- Onion pooling: wild onion soup became onion soup and takes a grown or wild onion. Everbearing strawberries now work in strawberry milk and the rhubarb strawberry jam (berries pool). Jam toast takes any jam.
+- Salad, strawberry milk and bread and butter are made at the kitchen but need no lit stove.
+- Pumpkin soup already had a recipe by this point and now has company in the squash pool.
+- Art: six new dishes in both styles (drawn Classic, painted Storybook), new files only.
+
+Still open from the audit:
+- New cellar mushrooms (shiitake, cremini, lion's mane) join the mushroom soup pool when they exist.
 - Staples to add, in order: flour (pies, crumble, zucchini bread), eggs, cellar vinegar (pickles for cucumber, beet, radish, onion), salt.
-- Winter: only carrot grows, so root bins and the overwintering crops need winter dishes (e.g. creamed spinach, onion soup).
+- A fuller winter menu: only carrot grows in winter, so root bins and the overwintering crops still want winter dishes (onion soup and creamed spinach help).
+- Classic onion soup art is still the lettered placeholder; Storybook reuses the old wild onion soup painting.
 
 ## Small quality-of-life ideas (2026-11-27)
 Priority: tracked in the Priorities table.

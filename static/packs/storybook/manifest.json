@@ -338,7 +338,7 @@
     "wild_berry": "items/wild_berry.png",
     "wild_mushroom": "items/wild_mushroom.png",
     "wild_berry_jam": "items/wild_berry_jam.png",
-    "wild_onion_soup": "items/wild_onion_soup.png",
+    "onion_soup": "items/wild_onion_soup.png",
     "mushroom_soup": "items/mushroom_soup.png",
     "oyster_mushroom": "items/oyster_mushroom.png",
     "pickaxe": "items/pickaxe.png",
@@ -401,7 +401,13 @@
     "grilled_fatty_fish": "items/grilled_fatty_fish.png",
     "small_fish_chowder": "items/small_fish_chowder.png",
     "protein_fish_chowder": "items/protein_fish_chowder.png",
-    "fatty_fish_chowder": "items/fatty_fish_chowder.png"
+    "fatty_fish_chowder": "items/fatty_fish_chowder.png",
+    "garden_soup": "items/garden_soup.png",
+    "rhubarb_jam": "items/rhubarb_jam.png",
+    "asparagus_and_peas": "items/asparagus_and_peas.png",
+    "succotash": "items/succotash.png",
+    "creamed_spinach": "items/creamed_spinach.png",
+    "three_sisters": "items/three_sisters.png"
   },
   "sprites": {
     "vine_leaf": "sprites/vine_leaf.png",

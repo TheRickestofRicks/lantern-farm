@@ -83,7 +83,10 @@ are done at the cabin. The shop also sells bread (8G), butter (10G), and milk
 start discovered, and a recipe is learned when you first have all its
 ingredients at the cabin (or cook it). Only cookable discovered recipes appear
 as craft actions. Kitchen recipes include bread and butter, jam toast,
-strawberry milk, buttered kabocha, and kabocha cream soup.
+strawberry milk, buttered kabocha, kabocha cream soup, garden soup (any three
+garden vegetables and milk), rhubarb jam, asparagus and peas, succotash,
+creamed spinach and the three sisters. Cold dishes (salad, strawberry milk,
+bread and butter, sashimi) need no stove wood.
 
 Each step costs 5 energy, including diagonals. Harvest, buy, sell, eat,
 take and drop are free; crafting costs 5 energy. Eat from the backpack (up to 3 meals a day).

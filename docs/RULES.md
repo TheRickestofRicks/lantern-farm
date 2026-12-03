@@ -324,7 +324,7 @@ Wild plants can be foraged (5 energy) in season, 0 to 2 new plants a day, with a
 
 | Season | Forage | Eat raw (fast + slow) | Notes |
 |---|---|---|---|
-| Spring | Wild onion | 3 fast + 3 slow | Also cooks into wild onion soup |
+| Spring | Wild onion | 3 fast + 3 slow | Also cooks into onion soup |
 | Summer | Wild berry | 8 fast, crash 4 | Cooks into wild berry jam |
 | Autumn | Wild mushroom | — | Cook into mushroom soup |
 | Winter | — | — | No wild forage |
@@ -434,26 +434,34 @@ Carving rings (also at the table, see Rings and the moon below) needs Pure Runes
 
 ## Cooking
 
-Cook at the kitchen (cabin row 3, column 2). First load the stove: stand there, with 1 wood in the backpack, for 5 energy. The stove stays lit for the rest of that day and goes out at dawn. Ingredients must be in the backpack, not the chest.
+Cook at the kitchen (cabin row 3, column 2). First load the stove: stand there, with 1 wood in the backpack, for 5 energy. The stove stays lit for the rest of that day and goes out at dawn. Ingredients must be in the backpack, not the chest. Cold dishes (garden salad, strawberry milk, bread and butter, and the sashimi) are still made at the kitchen, but need no lit stove and no wood.
 
-Jam and kabocha soup start in the recipe book. Other recipes are learned when you have all the ingredients at the cabin, or when you cook them. `recipes` lists the book. Only jams are sellable; other meals are for eating.
+Jam and kabocha soup start in the recipe book. Other recipes are learned when you have all the ingredients at the cabin, or when you cook them. `recipes` lists the book. Only jams are sellable (strawberry, wild berry, rhubarb and rhubarb strawberry); other meals are for eating.
 
 Strawberry jam can be made with June-bearing strawberries or everbearing strawberries (3 berries and 1 sugar). Wild berries have their own jam; they do not count as strawberries. Mushroom soup can use a wild mushroom or an oyster mushroom, plus milk.
+
+**Pools.** A recipe can name a group instead of one item, and any member of the group goes in; the cheapest member is used first, so the better one is kept. The groups are: *a berry* (strawberry or everbearing strawberry: strawberry milk and rhubarb strawberry jam), *an onion* (grown onion or wild onion: onion soup), *a garden vegetable* (any crop vegetable, or a wild onion: garden soup), *a squash* (pumpkin or kabocha: three sisters) and *a jar of jam* (any jam: jam toast), plus the fish tiers below. Garden soup takes radish, lettuce, spinach, pea, beet, potato, bush bean, cucumber, zucchini, tomato, corn, onion, asparagus, carrot, turnip and wild onion (pumpkin, kabocha and rhubarb have their own dishes, so they are not in the pool); it is the safety net that keeps every vegetable useful. Onion soup was called wild onion soup; saves are migrated (see below).
 
 | Recipe | Ingredients | Eat (fast + slow) | Sell? |
 |---|---|---|---|
 | Strawberry jam | 3 strawberries, 1 sugar | 32 fast, crash 12 | 90G |
 | Wild berry jam | 3 wild berries, 1 sugar | 26 fast, crash 10 | 55G |
-| Rhubarb strawberry jam | 2 rhubarb, 1 strawberry, 1 sugar | 34 fast + 4 slow, crash 10 | 95G |
+| Rhubarb strawberry jam | 2 rhubarb, 1 berry (strawberry or everbearing), 1 sugar | 34 fast + 4 slow, crash 10 | 95G |
 | Kabocha soup | 1 kabocha | 10 fast + 45 slow | no |
 | Pumpkin soup | 1 pumpkin | 10 fast + 42 slow | no |
+| Garden soup | 3 garden vegetables, 1 milk | 16 fast + 38 slow | no |
+| Rhubarb jam | 2 rhubarb, 1 sugar | 26 fast + 2 slow, crash 8 | 70G |
+| Asparagus and peas | 1 asparagus, 1 pea, 1 butter | 14 fast + 30 slow | no |
+| Succotash | 1 corn, 1 bush bean, 1 onion | 16 fast + 36 slow | no |
+| Creamed spinach | 1 spinach, 1 milk, 1 butter | 10 fast + 28 slow | no |
+| Three sisters | 1 corn, 1 bush bean, 1 squash (pumpkin or kabocha) | 14 fast + 44 slow | no |
 | Root stew | 1 carrot, 1 turnip | 8 fast + 42 slow | no |
 | Bread and butter | 1 bread, 1 butter | 12 fast + 10 slow | no |
-| Jam toast | 1 bread, 1 strawberry jam | 50 fast, crash 15 | no |
-| Strawberry milk | 1 milk, 1 strawberry | 32 fast + 13 slow, crash 10 | no |
+| Jam toast | 1 bread, 1 jam (any kind) | 50 fast, crash 15 | no |
+| Strawberry milk | 1 milk, 1 berry (strawberry or everbearing) | 32 fast + 13 slow, crash 10 | no |
 | Buttered kabocha | 1 kabocha, 1 butter | 22 fast + 34 slow | no |
 | Kabocha cream soup | 1 kabocha, 1 milk, 1 butter | 20 fast + 50 slow | no |
-| Wild onion soup | 1 wild onion, 1 milk | 8 fast + 20 slow | no |
+| Onion soup | 1 onion (grown or wild), 1 milk | 8 fast + 20 slow | no |
 | Mushroom soup | 1 mushroom, 1 milk | 8 fast + 24 slow | no |
 | Roasted chestnuts | 1 chestnut | 8 fast + 27 slow | no |
 | Garden salad | 1 lettuce, 1 tomato, 1 cucumber | 22 fast + 14 slow | no |
@@ -481,6 +489,10 @@ Each dish's numbers are roughly the average of the old per-fish dishes in its ti
 Chowder is the grilled numbers plus 6 fast and 15 slow, then +8 fast on every chowder (slow stops at 50, and any overflow goes to fast; fatty chowder is 21 + 59 before the cap, so 30 + 50).
 
 Saves from before the tiers are migrated by `migrate_state`: old per-fish dishes and the older generic grilled fish, fish chowder and sashimi in a backpack, the chest, the ground, the stall or the recipe book become the matching tier dish (the generic ones become the protein tier). Nothing is edited by hand.
+
+**Recipe gaps (2026-12-03).** Six dishes were added so no crop is left without a use. Garden soup is the pooled safety net (any 3 garden vegetables plus milk). Rhubarb jam is the plain jar (2 rhubarb and sugar, sells 70, less than the strawberry mix). Asparagus and peas, creamed spinach and succotash cover the spring crops and winter spinach. Three sisters is corn, bush bean and a squash. It takes pumpkin or kabocha, not zucchini: the old garden trio is a *winter* squash (it keeps, it is starchy and fills you up), which is why the dish is slow-leaning, while zucchini is a summer squash and is already a garden soup vegetable. Pumpkin is used first (it is the cheaper squash), so the kabocha is kept for kabocha dishes. Its 14 fast + 44 slow (58 total) sits above succotash (52) and below kabocha cream soup (70), so it never beats the best soup. Succotash stays corn, bean and onion, so the two are different dishes.
+
+**Migration.** Wild onion soup was renamed onion soup (same numbers, same art). `migrate_state` calls `migrate_renamed_items` first, which renames `wild_onion_soup` to `onion_soup` in backpacks, the chest, the ground, the stall, old count maps and each player's recipe book (without doubling an entry). The old name still works when typed (`craft wild onion soup`). The fish-tier migration (above) uses the same function; it was called `migrate_fish_dishes`.
 
 Crafting a meal costs 5 energy.
 

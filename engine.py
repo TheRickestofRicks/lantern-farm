@@ -3162,16 +3162,17 @@ def migrate_runner_from(state: dict) -> bool:
     return True
 
 
-def migrate_fish_dishes(state: dict, rules: dict | None = None) -> bool:
-    """Turn old fish dishes into the matching tier dish. Idempotent; returns True if anything moved.
+def migrate_renamed_items(state: dict, rules: dict | None = None) -> bool:
+    """Rename retired item ids to their current ones. Idempotent; returns True if anything moved.
 
     Saves from before the fish tiers hold one dish per fish (sunfish sashimi, grilled
     sunfish, sunfish chowder) and, from before that, the generic grilled fish and fish
-    chowder. Every such item in a backpack, the chest, the ground, the stall, a legacy
-    count map or an old hand-off becomes its tier dish (inventory.LEGACY_FISH_DISH), and the
-    same goes for the learned recipes. Counts and enchant fields are kept as they are.
+    chowder; those become the matching tier dish. Wild onion soup became onion soup. Every
+    such item in a backpack, the chest, the ground, the stall, a legacy count map or an old
+    hand-off is renamed (inventory.LEGACY_ITEM_IDS), and the same goes for the learned
+    recipes. Counts and enchant fields are kept as they are.
     """
-    from inventory import LEGACY_FISH_DISH
+    from inventory import LEGACY_ITEM_IDS
 
     changed = False
 
@@ -3179,10 +3180,10 @@ def migrate_fish_dishes(state: dict, rules: dict | None = None) -> bool:
         nonlocal changed
         if isinstance(node, dict):
             item = node.get("item")
-            if isinstance(item, str) and item in LEGACY_FISH_DISH:
-                node["item"] = LEGACY_FISH_DISH[item]
+            if isinstance(item, str) and item in LEGACY_ITEM_IDS:
+                node["item"] = LEGACY_ITEM_IDS[item]
                 changed = True
-            for key in [k for k in node if k in LEGACY_FISH_DISH]:
+            for key in [k for k in node if k in LEGACY_ITEM_IDS]:
                 value = node[key]
                 if isinstance(value, bool) or not isinstance(value, (int, str)):
                     continue
@@ -3190,7 +3191,7 @@ def migrate_fish_dishes(state: dict, rules: dict | None = None) -> bool:
                     count = int(value)
                 except (TypeError, ValueError):
                     continue
-                new_key = LEGACY_FISH_DISH[key]
+                new_key = LEGACY_ITEM_IDS[key]
                 node.pop(key)
                 node[new_key] = int(node.get(new_key) or 0) + count
                 changed = True
@@ -3198,7 +3199,7 @@ def migrate_fish_dishes(state: dict, rules: dict | None = None) -> bool:
                 if key == "discovered_recipes" and isinstance(value, list):
                     mapped: list = []
                     for rec_id in value:
-                        rec_id = LEGACY_FISH_DISH.get(rec_id, rec_id) if isinstance(rec_id, str) else rec_id
+                        rec_id = LEGACY_ITEM_IDS.get(rec_id, rec_id) if isinstance(rec_id, str) else rec_id
                         if rec_id not in mapped:
                             mapped.append(rec_id)
                     if mapped != value:
@@ -3218,7 +3219,7 @@ def migrate_state(state: dict, rules: dict | None = None) -> bool:
     """Add turn/energy/weed fields to older saves. Returns True if the state changed."""
     rules = rules or load_rules()
     # Fish dishes first: the inventory passes below drop ids they do not know.
-    changed = migrate_fish_dishes(state, rules)
+    changed = migrate_renamed_items(state, rules)
     if migrate_tile_fields(state):
         changed = True
     if migrate_runner_from(state):
@@ -6603,12 +6604,12 @@ def recipe_ingredients_met(rec: dict, counts: dict[str, int]) -> bool:
             if sum(counts.get(b, 0) for b in JAM_BERRY_ITEMS) < n:
                 return False
             continue
-        from inventory import SOUP_MUSHROOM_ITEMS, fish_group_items
+        from inventory import SOUP_MUSHROOM_ITEMS, ingredient_group_items
         if item in SOUP_MUSHROOM_ITEMS:
             if sum(counts.get(m, 0) for m in SOUP_MUSHROOM_ITEMS) < n:
                 return False
             continue
-        group = fish_group_items(item)
+        group = ingredient_group_items(item)
         if group:
             if sum(counts.get(f, 0) for f in group) < n:
                 return False
@@ -6649,11 +6650,11 @@ def recipe_ingredient_rows(
             label = "a mushroom (wild or oyster)" if need == 1 else f"{need} mushrooms (wild or oyster)"
             rows.append({"item": "mushroom", "need": need, "have": have, "label": label})
             continue
-        from inventory import fish_group_items, fish_group_label
-        group = fish_group_items(item)
+        from inventory import ingredient_group_items, ingredient_group_label
+        group = ingredient_group_items(item)
         if group:
             have = sum(int(counts.get(f, 0) or 0) for f in group)
-            rows.append({"item": item, "need": need, "have": have, "label": fish_group_label(item, need)})
+            rows.append({"item": item, "need": need, "have": have, "label": ingredient_group_label(item, need)})
             continue
         have = int(counts.get(item, 0) or 0)
         label = item_name(item, need, crops, rules)
@@ -6902,15 +6903,15 @@ def craft(state: dict, recipe, player: str, rules: dict | None = None, crops: di
     needed = dict(rec.get("ingredients") or {})
     berry_need = int(rec.get("berries") or 0)
     from inventory import SOUP_MUSHROOM_ITEMS, JAM_BERRY_ITEMS, add_to_pack
-    from inventory import fish_group_items, fish_group_label
+    from inventory import ingredient_group_items, ingredient_group_label
     mushroom_need = 0
-    fish_needs: list[tuple[str, int]] = []
+    group_needs: list[tuple[str, int]] = []
     for raw in list(needed):
         item = normalize_item(raw) or raw
         if item in SOUP_MUSHROOM_ITEMS:
             mushroom_need += int(needed.pop(raw))
-        elif fish_group_items(raw):
-            fish_needs.append((str(raw).strip().lower(), int(needed.pop(raw))))
+        elif ingredient_group_items(raw):
+            group_needs.append((str(raw).strip().lower(), int(needed.pop(raw))))
     taken: list[tuple[str, int]] = []
 
     def take(item: str, n: int) -> int:
@@ -6959,18 +6960,18 @@ def craft(state: dict, recipe, player: str, rules: dict | None = None, crops: di
                 f"{mushroom_need} mushrooms (wild or oyster). "
                 "Take them from the chest first."
             )
-    for group_key, fish_need in fish_needs:
-        # The cheapest matching fish goes in the pan first, so a rare catch is kept.
-        left = fish_need
-        for fish_item in fish_group_items(group_key):
+    for group_key, group_need in group_needs:
+        # The cheapest matching item goes in the pot first, so a rare catch or crop is kept.
+        left = group_need
+        for member in ingredient_group_items(group_key):
             if left <= 0:
                 break
-            left -= take(fish_item, left)
+            left -= take(member, left)
         if left > 0:
             restore_taken()
             return False, (
                 f"Can't cook {name}. Missing from the backpack: "
-                f"{fish_group_label(group_key, fish_need)}. Take them from the chest first."
+                f"{ingredient_group_label(group_key, group_need)}. Take them from the chest first."
             )
     # Result.
     leftover = store_item(state, key, 1, player, prefer="pack", rules=rules)

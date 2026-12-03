@@ -162,6 +162,7 @@
       "sell_price": 28,
       "description": "A loaf split and spread with butter. More filling than eating them separately.",
       "sellable": false,
+      "no_stove": true,
       "eat_fast": 12,
       "eat_slow": 10,
       "eat_crash": 0
@@ -170,11 +171,11 @@
       "name": "jam toast",
       "ingredients": {
         "bread": 1,
-        "strawberry_jam": 1
+        "any_jam": 1
       },
       "eat_energy": 50,
       "sell_price": 115,
-      "description": "Toast with a spoon of strawberry jam. A sweeter snack than the jam alone.",
+      "description": "Toast with a spoon of jam, any kind. A sweeter snack than the jam alone.",
       "sellable": false,
       "eat_fast": 50,
       "eat_slow": 0,
@@ -184,7 +185,7 @@
       "name": "strawberry milk",
       "ingredients": {
         "milk": 1,
-        "strawberry": 1
+        "any_berry": 1
       },
       "eat_energy": 45,
       "sell_price": 45,
@@ -192,7 +193,8 @@
       "sellable": false,
       "eat_fast": 32,
       "eat_slow": 13,
-      "eat_crash": 10
+      "eat_crash": 10,
+      "no_stove": true
     },
     "buttered_kabocha": {
       "name": "buttered kabocha",
@@ -223,15 +225,16 @@
       "eat_slow": 50,
       "eat_crash": 0
     },
-    "wild_onion_soup": {
-      "name": "wild onion soup",
+    "onion_soup": {
+      "name": "onion soup",
+      "name_plural": "bowls of onion soup",
       "ingredients": {
-        "wild_onion": 1,
+        "any_onion": 1,
         "milk": 1
       },
       "eat_energy": 28,
       "sell_price": 32,
-      "description": "A small pot of soup from a wild onion and a bottle of milk. More filling than eating them raw.",
+      "description": "A small pot of soup from an onion, grown or wild, and a bottle of milk. More filling than eating them raw.",
       "sellable": false,
       "eat_fast": 8,
       "eat_slow": 20,
@@ -282,7 +285,7 @@
       "name": "rhubarb strawberry jam",
       "ingredients": {
         "rhubarb": 2,
-        "strawberry": 1,
+        "any_berry": 1,
         "sugar": 1
       },
       "eat_energy": 38,
@@ -303,6 +306,7 @@
       "eat_energy": 36,
       "sell_price": 72,
       "sellable": false,
+      "no_stove": true,
       "description": "A bowl of lettuce, tomato, and cucumber. Cooler than eating the vegetables raw.",
       "eat_fast": 22,
       "eat_slow": 14,
@@ -334,6 +338,100 @@
       "description": "A bowl of roasted pumpkin soup. Restores more energy than eating the pumpkin raw.",
       "eat_fast": 10,
       "eat_slow": 42,
+      "eat_crash": 0
+    },
+    "garden_soup": {
+      "name": "garden soup",
+      "name_plural": "bowls of garden soup",
+      "ingredients": {
+        "any_vegetable": 3,
+        "milk": 1
+      },
+      "sell_price": 55,
+      "sellable": false,
+      "description": "Any three garden vegetables simmered in milk. Whatever the garden is giving, it is always a meal.",
+      "eat_energy": 54,
+      "eat_fast": 16,
+      "eat_slow": 38,
+      "eat_crash": 0
+    },
+    "rhubarb_jam": {
+      "name": "rhubarb jam",
+      "name_plural": "jars of rhubarb jam",
+      "ingredients": {
+        "rhubarb": 2,
+        "sugar": 1
+      },
+      "sell_price": 70,
+      "sellable": true,
+      "description": "Tart rhubarb stalks simmered down with sugar. Less sweet than strawberry jam, and worth more than the stalks and sugar apart.",
+      "eat_energy": 28,
+      "eat_fast": 26,
+      "eat_slow": 2,
+      "eat_crash": 8
+    },
+    "asparagus_and_peas": {
+      "name": "asparagus and peas",
+      "name_plural": "plates of asparagus and peas",
+      "ingredients": {
+        "asparagus": 1,
+        "pea": 1,
+        "butter": 1
+      },
+      "sell_price": 60,
+      "sellable": false,
+      "description": "Tender asparagus spears and fresh peas tossed in butter. A spring plate.",
+      "eat_energy": 44,
+      "eat_fast": 14,
+      "eat_slow": 30,
+      "eat_crash": 0
+    },
+    "succotash": {
+      "name": "succotash",
+      "name_plural": "skillets of succotash",
+      "ingredients": {
+        "corn": 1,
+        "bush_bean": 1,
+        "onion": 1
+      },
+      "sell_price": 68,
+      "sellable": false,
+      "description": "Sweet corn, beans and onion fried together in one pan. An early autumn supper.",
+      "eat_energy": 52,
+      "eat_fast": 16,
+      "eat_slow": 36,
+      "eat_crash": 0
+    },
+    "creamed_spinach": {
+      "name": "creamed spinach",
+      "name_plural": "bowls of creamed spinach",
+      "ingredients": {
+        "spinach": 1,
+        "milk": 1,
+        "butter": 1
+      },
+      "sell_price": 36,
+      "sellable": false,
+      "description": "Spinach wilted into milk and butter. Soft, green and warm, and it keeps well through the cold months.",
+      "eat_energy": 38,
+      "eat_fast": 10,
+      "eat_slow": 28,
+      "eat_crash": 0
+    },
+    "three_sisters": {
+      "name": "three sisters",
+      "name_plural": "plates of the three sisters",
+      "ingredients": {
+        "corn": 1,
+        "bush_bean": 1,
+        "any_squash": 1
+      },
+      "sell_price": 92,
+      "sellable": false,
+      "description": "Corn, beans and a squash, grown and eaten together. A big, slow-burning autumn plate, just under the richest soups.",
+      "eat_energy": 58,
+      "eat_fast": 14,
+      "eat_slow": 44,
       "eat_crash": 0
     },
     "small_fish_sashimi": {
