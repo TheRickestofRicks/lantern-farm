@@ -6296,7 +6296,7 @@ class MinePhaseTwo(unittest.TestCase):
         self.assertFalse(rocks)
         self.assertTrue(is_safe_floor(5, self.rules))
         self.assertTrue(any(t.get("lantern") for _r, _c, t in iter_mine_tiles(self.state, 5, self.rules)))
-        self.assertFalse(any(t.get("elevator") for _r, _c, t in iter_mine_tiles(self.state, 5, self.rules)))
+        self.assertEqual([(r, c) for r, c, t in iter_mine_tiles(self.state, 5, self.rules) if t.get("elevator")], [(2, 2)])
         self.assertTrue(any(t.get("ladder") == "open" for _r, _c, t in iter_mine_tiles(self.state, 5, self.rules)))
         self.assertFalse(any(t.get("ladder") == "open" for _r, _c, t in iter_mine_tiles(self.state, 25, self.rules)))
 
@@ -6336,7 +6336,7 @@ class MinePhaseTwo(unittest.TestCase):
         self.assertNotIn("elevator entrance", actions)
         ok, msg = do_action(self.state, self.crops, "elevator entrance", player=P1, rules=self.rules)
         self.assertFalse(ok)
-        self.assertIn("no elevator", msg.lower())
+        self.assertIn("elevator", msg.lower())
 
     def test_pass_out_in_the_mine_wakes_at_the_hills_entrance(self):
         from hills import set_player_place, AREA_MINE, player_area, AREA_HILLS, MINE_ENTRANCE
@@ -7708,8 +7708,7 @@ class MinePhaseThree(unittest.TestCase):
         changed = migrate_mine(self.state, self.rules)
         self.assertEqual([dict(s) for s in third["slimes"]], rolled)
 
-    def test_migrate_strips_elevators_and_goo_is_sellable(self):
-
+    def test_migrate_keeps_elevators_on_the_centre_and_goo_is_sellable(self):
         from mine import get_floor, migrate_mine, wake_place_after_mine_passout
         from hills import AREA_HILLS, MINE_ENTRANCE
         from town import stall_sell_price
@@ -7719,11 +7718,9 @@ class MinePhaseThree(unittest.TestCase):
         self.state["mine"]["checkpoints"] = [5]
         changed = migrate_mine(self.state, self.rules)
         self.assertTrue(changed)
-        self.assertFalse(any(
-            tile.get("elevator")
-            for row in get_floor(self.state, 5, self.rules)["tiles"]
-            for tile in row
-        ))
+        floor5 = get_floor(self.state, 5, self.rules)["tiles"]
+        self.assertFalse(floor5[0][0].get("elevator"))
+        self.assertEqual(floor5[1][1].get("elevator"), "stop")
         place = wake_place_after_mine_passout(self.state, self.rules)
         self.assertEqual(place, (AREA_HILLS, MINE_ENTRANCE[0], MINE_ENTRANCE[1], None))
         self.assertEqual(stall_sell_price("goo", self.crops, self.rules), 8)
@@ -17305,3 +17302,252 @@ class StoreToolsGiveAndTableMessage(unittest.TestCase):
         self.assertIn("one watering can", src)
         self.assertIn("give <item> <n> to <player>", src)
         self.assertIn("watering can (copper)", src)
+
+
+class MineElevators(unittest.TestCase):
+    """The player-built mine elevator: a car on floor 1, stops on every 5th floor."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        from hills import set_player_place, AREA_HILLS, MINE_ENTRANCE
+        give_item(self.state, "pickaxe", 1, player=P1, where="pack")
+        self.state["mine_entrance_found"] = True
+        set_player_place(self.state, P1, AREA_HILLS, *MINE_ENTRANCE)
+        self.state["players"][P1]["energy"] = 100
+        self.state["current_player"] = P1
+        ok, msg = do_action(self.state, self.crops, "enter mine", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+
+    def _stand(self, floor, player=None, row=2, col=2):
+        from hills import set_player_place, AREA_MINE
+        from mine import get_floor
+        get_floor(self.state, floor, self.rules)
+        set_player_place(self.state, player or P1, AREA_MINE, row, col, floor=floor)
+        self.state["players"][player or P1]["energy"] = 100
+
+    def test_the_centre_is_clear_on_floor_1_and_every_fifth_floor_for_many_seeds(self):
+        from mine import generate_floor, elevator_kind_for_floor
+        for seed in range(1, 41):
+            state = fresh_state(self.crops, weather_seed=seed, rules=self.rules)
+            for floor in range(1, 26):
+                data = generate_floor(state, floor, self.rules)
+                centre = data["tiles"][1][1]
+                kind = elevator_kind_for_floor(floor, self.rules)
+                if floor == 1 or floor % 5 == 0:
+                    self.assertIsNotNone(kind)
+                    self.assertEqual(centre["elevator"], kind, (seed, floor))
+                    for key in ("rock", "ladder", "exit", "lantern"):
+                        self.assertFalse(centre.get(key), (seed, floor, key))
+                else:
+                    self.assertIsNone(kind)
+                    self.assertFalse(centre["elevator"], (seed, floor))
+                others = [t for r, row in enumerate(data["tiles"]) for c, t in enumerate(row) if (r, c) != (1, 1)]
+                self.assertFalse(any(t.get("elevator") for t in others))
+                # Each floor still has its way up and (below 25) its way down.
+                self.assertEqual(sum(1 for r in data["tiles"] for t in r if t.get("exit")), 1)
+
+    def test_kinds_car_stop_and_final_platform(self):
+        from mine import elevator_kind_for_floor, elevator_stop_floors
+        self.assertEqual(elevator_kind_for_floor(1, self.rules), "car")
+        for floor in (5, 10, 15, 20):
+            self.assertEqual(elevator_kind_for_floor(floor, self.rules), "stop")
+        self.assertEqual(elevator_kind_for_floor(25, self.rules), "platform")
+        self.assertIsNone(elevator_kind_for_floor(7, self.rules))
+        self.assertEqual(elevator_stop_floors(self.rules), (5, 10, 15, 20, 25))
+
+    def test_runestone_floor_is_unaffected(self):
+        from mine import generate_floor, guaranteed_runestone_floor
+        for seed in range(1, 21):
+            state = fresh_state(self.crops, weather_seed=seed, rules=self.rules)
+            floor = guaranteed_runestone_floor(state, self.rules)
+            self.assertTrue(6 <= floor <= 9)
+            data = generate_floor(state, floor, self.rules)
+            self.assertIn("pure_rock", data)
+            self.assertFalse(data["tiles"][1][1].get("elevator"))
+
+    def test_floor_1_car_is_there_from_the_start_and_describes_itself(self):
+        from mine import get_mine_tile, describe_mine_tile
+        tile = get_mine_tile(self.state, 1, 2, 2, self.rules)
+        self.assertEqual(tile["elevator"], "car")
+        self.assertIn("elevator car", describe_mine_tile(self.state, 1, 2, 2, self.rules))
+
+    def test_repair_costs_five_wood_and_ten_energy(self):
+        self._stand(5)
+        legal = legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertIn("repair elevator", legal)
+        ok, msg = do_action(self.state, self.crops, "repair elevator", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("wood", msg.lower())
+        self.assertEqual(self.state["players"][P1]["energy"], 100)
+        give_item(self.state, "wood", 7, player=P1, where="pack")
+        ok, msg = do_action(self.state, self.crops, "repair elevator", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        from inventory import pack_of, stack_count
+        self.assertEqual(stack_count(pack_of(self.state, P1, self.rules), "wood"), 2)
+        self.assertEqual(self.state["players"][P1]["energy"], 90)
+        from mine import elevator_is_repaired, get_mine_tile
+        self.assertTrue(elevator_is_repaired(self.state, 5, self.rules))
+        self.assertTrue(get_mine_tile(self.state, 5, 2, 2, self.rules)["elevator_ok"])
+        ok, msg = do_action(self.state, self.crops, "repair elevator", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("already repaired", msg)
+        self.assertNotIn("repair elevator", legal_actions(self.state, self.crops, P1, self.rules))
+
+    def test_repair_needs_the_elevator_tile(self):
+        self._stand(5, row=1, col=1)
+        give_item(self.state, "wood", 5, player=P1, where="pack")
+        ok, msg = do_action(self.state, self.crops, "repair elevator", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("middle", msg)
+        self._stand(3)
+        ok, msg = do_action(self.state, self.crops, "repair elevator", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("no elevator", msg.lower())
+        self._stand(1)
+        ok, msg = do_action(self.state, self.crops, "repair elevator", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("never needs", msg)
+
+    def test_chest_wood_does_not_pay_for_repairs(self):
+        self._stand(5)
+        give_item(self.state, "wood", 9, where="chest")
+        ok, msg = do_action(self.state, self.crops, "repair elevator", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("backpack", msg)
+
+    def test_ride_down_from_the_car_and_back_up(self):
+        from hills import player_area, AREA_MINE
+        from mine import player_floor
+        self._stand(1)
+        ok, msg = do_action(self.state, self.crops, "elevator 5", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("No elevator stop has been repaired", msg)
+        self.assertEqual([a for a in legal_actions(self.state, self.crops, P1, self.rules) if a.startswith("elevator")], [])
+        self._stand(5)
+        give_item(self.state, "wood", 5, player=P1, where="pack")
+        ok, msg = do_action(self.state, self.crops, "repair elevator", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self._stand(1)
+        self.assertIn("elevator 5", legal_actions(self.state, self.crops, P1, self.rules))
+        ok, msg = do_action(self.state, self.crops, "elevator 10", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("not repaired", msg)
+        ok, msg = do_action(self.state, self.crops, "ride elevator 5", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(player_floor(self.state, P1), 5)
+        self.assertEqual(self.state["players"][P1]["energy"], 95)
+        from engine import player_where
+        self.assertEqual(player_where(self.state, P1), (2, 2))
+        self.assertIn("elevator 1", legal_actions(self.state, self.crops, P1, self.rules))
+        ok, msg = do_action(self.state, self.crops, "elevator 3", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        ok, msg = do_action(self.state, self.crops, "elevator 1", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(player_floor(self.state, P1), 1)
+        self.assertEqual(player_area(self.state, P1), AREA_MINE)
+
+    def test_a_broken_stop_cannot_be_ridden(self):
+        self._stand(10)
+        ok, msg = do_action(self.state, self.crops, "elevator 1", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("broken", msg)
+
+    def test_final_platform_repairs_the_same_way_and_has_no_way_down(self):
+        from mine import get_floor, iter_mine_tiles
+        self._stand(25)
+        tile = [t for r, c, t in iter_mine_tiles(self.state, 25, self.rules) if (r, c) == (2, 2)][0]
+        self.assertEqual(tile["elevator"], "platform")
+        self.assertFalse(any(t.get("ladder") for _r, _c, t in iter_mine_tiles(self.state, 25, self.rules)))
+        give_item(self.state, "wood", 5, player=P1, where="pack")
+        ok, msg = do_action(self.state, self.crops, "repair elevator", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("final platform", msg)
+        self._stand(1)
+        self.assertIn("elevator 25", legal_actions(self.state, self.crops, P1, self.rules))
+
+    def test_repairs_persist_through_season_resets_and_are_shared(self):
+        from mine import ensure_mine, get_mine_tile, elevator_is_repaired
+        from hills import set_player_place, AREA_MINE
+        self._stand(5)
+        give_item(self.state, "wood", 5, player=P1, where="pack")
+        ok, msg = do_action(self.state, self.crops, "repair elevator", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        # The other player sees the repair and can ride it.
+        self.state["current_player"] = P2
+        self._stand(1, player=P2)
+        self.assertIn("elevator 5", legal_actions(self.state, self.crops, P2, self.rules))
+        # A new season re-rolls the mine, but not the repair.
+        self.state["season"] = "summer" if self.state.get("season") != "summer" else "autumn"
+        ensure_mine(self.state, self.rules)
+        self.assertEqual(self.state["mine"]["floors"], {})
+        self.assertTrue(elevator_is_repaired(self.state, 5, self.rules))
+        tile = get_mine_tile(self.state, 5, 2, 2, self.rules)
+        self.assertTrue(tile["elevator_ok"])
+        self.assertEqual(tile["elevator"], "stop")
+
+    def test_old_saves_get_a_default_and_old_floors_free_their_centre(self):
+        from mine import ensure_mine, get_floor, migrate_mine, ELEVATOR_STATE_KEY
+        self.state.pop(ELEVATOR_STATE_KEY, None)
+        ensure_mine(self.state, self.rules)
+        self.assertEqual(self.state[ELEVATOR_STATE_KEY], {"repaired": []})
+        # A floor 1 made before elevators: shaft up and a rock in the centre.
+        data = get_floor(self.state, 1, self.rules)
+        data.pop("elevator_centre", None)
+        for row in data["tiles"]:
+            for tile in row:
+                tile["exit"] = False
+                tile["elevator"] = False
+        data["tiles"][1][1]["exit"] = True
+        data["tiles"][0][0]["exit"] = False
+        data["tiles"][0][1]["rock"] = "stone"
+        self.assertTrue(migrate_mine(self.state, self.rules))
+        data = get_floor(self.state, 1, self.rules)
+        centre = data["tiles"][1][1]
+        self.assertEqual(centre["elevator"], "car")
+        self.assertFalse(centre["exit"])
+        self.assertEqual(sum(1 for r in data["tiles"] for t in r if t.get("exit")), 1)
+        again = migrate_mine(self.state, self.rules)
+        self.assertEqual(get_floor(self.state, 1, self.rules)["tiles"][1][1]["elevator"], "car")
+
+    def test_sprite_keys_round_trip_and_packs_layer_the_art(self):
+        import sprites, packs
+        from sprites import sprite_key, _parse_mine_sprite_key
+        car = {"type": "mine_floor", "elevator": "car"}
+        self.assertEqual(sprite_key(car, None, 2, 2, floor=1), "mine_floor_elevator")
+        stop = {"type": "mine_safe", "elevator": "stop", "elevator_ok": False}
+        fixed = {"type": "mine_safe", "elevator": "stop", "elevator_ok": True}
+        plat = {"type": "mine_safe", "elevator": "platform", "elevator_ok": True}
+        keys = [sprite_key(t, None, 2, 2, floor=5) for t in (stop, fixed, plat)]
+        self.assertEqual(keys, ["mine_safe_elevator_stop", "mine_safe_elevator_stop_car", "mine_safe_elevator_platform_car"])
+        parsed = [_parse_mine_sprite_key(k) for k in keys]
+        self.assertEqual([(p["elevator"], p["elevator_car"]) for p in parsed], [("stop", False), ("stop", True), ("platform", True)])
+        self.assertEqual(_parse_mine_sprite_key("mine_floor_elevator")["elevator"], "car")
+        root = os.path.dirname(os.path.abspath(__file__))
+        for name in ("mine_elevator_stop", "mine_elevator_platform"):
+            self.assertTrue(os.path.isfile(os.path.join(root, "static/classic/mine", name + ".png")), name)
+            self.assertTrue(os.path.isfile(os.path.join(root, "static/packs/storybook/overlays", name + ".png")), name)
+        with open(os.path.join(root, "static/packs/storybook/manifest.json")) as fh:
+            manifest = json.load(fh)
+        self.assertEqual(manifest["overlays"]["mine_elevator_stop"], "overlays/mine_elevator_stop.png")
+        self.assertEqual(manifest["overlays"]["mine_elevator_platform"], "overlays/mine_elevator_platform.png")
+        classic = sprites.svg_mine_tile(parsed[1])
+        self.assertIn("<image", classic)
+        self.assertNotIn("<image", sprites.svg_mine_tile(_parse_mine_sprite_key("mine_floor_elevator")))
+
+    def test_text_view_and_notes_cover_the_elevator(self):
+        import describe
+        self._stand(5)
+        text = describe.describe_state(self.state, self.crops, P1)
+        self.assertIn("elevator stop", text)
+        self.assertIn("repair elevator", text)
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "describe.py")) as fh:
+            src = fh.read()
+        self.assertIn("repair elevator", src)
+        self.assertIn("elevator <floor>", src)
+        from mine import elevator_tile_phrase
+        broken = elevator_tile_phrase({"elevator": "stop", "elevator_ok": False}, 5, self.rules)
+        self.assertIn("broken", broken)
+        self.assertIn("5 wood", broken)
+        self.assertIn("no shaft", elevator_tile_phrase({"elevator": "platform"}, 25, self.rules))

@@ -27,7 +27,7 @@ The Priorities table is now the single source of truth: every loose open roadmap
 
 ### In progress
 
-None right now. The next build is the High rows of the Priorities table (mine elevators, sprinklers, and Alternating turn order that truly swaps who starts each dawn, then fishing and the rest). Time-mechanics follow-ups are listed there and in [Time mechanics (WIP)](#time-mechanics-wip).
+None right now. The next build is the High rows of the Priorities table (sprinklers, and Alternating turn order that truly swaps who starts each dawn, then fishing and the rest). Time-mechanics follow-ups are listed there and in [Time mechanics (WIP)](#time-mechanics-wip).
 
 ### Still open
 
@@ -130,7 +130,6 @@ This table is the single source of truth for open and finished work. High means 
 
 | Priority | Item | Why |
 |---|---|---|
-| High | Constructable mine elevators on floors 5, 10 and 15 | Agreed 2026-12-03 as the next core mine work. 1 wood per scaffold and 2 wood for the elevator; they persist through season resets; scaffolds may also accept 2 stone. Design: [Mine elevators (agreed 2026-12-03)](#mine-elevators-agreed-2026-12-03). (The old Phase 3 elevators were removed; waystones in the rune plan are a later alternative, not a replacement for this.) |
 | High | Sprinklers (copper waters its own plot, iron a row of three, gold a 3×3) | Agreed 2026-12-03. Morning watering for the 3×3 farm. An earlier plus-shaped iron idea was superseded. Design: [Idea: sprinklers](#idea-sprinklers-rick-2026-11-29). Solar flares wait until these are in. |
 | High | Alternating turn order that truly swaps who starts each dawn | Agreed 2026-12-03. Settings already offer Alternating, AI first, or Human first, but Alternating still always starts the configured first player. It should swap who goes first each new day. Passing out still hands the morning to the other player (and offers `carry <name> to bed` while they sleep it off). Design: [Waking order and passing out](#waking-order-and-passing-out-agreed-with-rick-2026-11-27). |
 | High | Fishing minigame | Agreed as the first feature next week. Gives both players a late-game activity side by side. Current design: [Fishing (design, agreed 2026-12-02)](#fishing-design-agreed-2026-12-02). Earlier notes: [Idea: fishing minigame](#idea-fishing-minigame-rick-2026-11-27). |
@@ -189,6 +188,7 @@ This table is the single source of truth for open and finished work. High means 
 | Low | Coffee (+40 energy now, with a sleep penalty) | Herbal tea is already in the shop. |
 | Low | Winter market stall or special order board | Occasionally buys a cooked meal. |
 | Low | Befriending slimes (and maybe moving slimes) | Flavour, after more slime types. Speak with Creature, a hills pen, and slow one-tile moves. Design: [Idea: befriending slimes](#idea-befriending-slimes-rick-2026-11-27). |
+| In | Mine elevators (a car on floor 1, repairable stops on floors 5, 10, 15 and 20, a final platform on floor 25) | In 2026-12-03. The floor 1 car is always in the centre; each stop starts broken and `repair elevator` costs 5 wood (and 10 energy); once repaired, `elevator <floor>` on the car rides to any repaired stop and `elevator 1` rides back. Repairs are shared and last through season resets. Replaces the old scaffold idea. Design: [Mine elevators (built 2026-12-03)](#mine-elevators-built-2026-12-03). |
 | In | Guaranteed runestone floor each season (one of floors 6–9, one Pure Runestone Ore) | In 2026-12-03. Deterministic from the weather seed and season, resets with the season. Design notes in [Idea: more runestones](#idea-more-runestones-rick-2026-11-27-in-2026-12-02-1-3-ore-per-rock-and-the-1-in-10-pure-ore-drop-are-built). |
 | In | Guaranteed winter aurora, with an accurate forecast and an aurora weather icon | In 2026-12-03. Deterministic from the weather seed; mid-winter current saves still get a future aurora if none remains, without rewriting already-past days. The forecast no longer falls back to a sun icon. |
 | In | Honour store sells the hoe, watering can, shovel, and axe | In 2026-12-03. Prices: hoe 20G, watering can 25G, shovel 20G, axe 25G (pickaxe was already 40G). Design: [One watering can, and the shop should sell tools](#one-watering-can-base-tools-in-the-shop-idea-from-rick-2026-11-28-in-2026-12-03). |
@@ -226,7 +226,8 @@ Shipped in two small passes, then this roadmap cleanup.
 - **Creation Table move message.** Moving a table, or being told it is already here, now names the table that is actually on that tile.
 - **Tiered take and drop, and give.** You can name a can or tool's forge tier when you take or drop it. Unqualified take/drop is refused when mixed tiers share a tile. `give <item> <n> to <player>` is a free, pack-only handoff on the same tile (including a mine floor), and it is not legal if the other pack is full.
 - **Snow days pause crop growth.** Confirmed in `rules.json` (`weather.no_growth` includes snow); this had been listed as Check.
-- **Still open and agreed, ranked High:** constructable mine elevators on floors 5, 10, and 15; sprinklers (copper own plot, iron a row of three, gold a 3×3); Alternating turn order that truly swaps who starts each dawn.
+- **Mine elevators.** A car always stands in the centre of floor 1; floors 5, 10, 15 and 20 have a broken elevator stop and floor 25 a final platform, each repaired with 5 wood (`repair elevator`); `elevator <floor>` rides between floor 1 and any repaired stop. Repairs are shared and persist through season resets.
+- **Still open and agreed, ranked High:** sprinklers (copper own plot, iron a row of three, gold a 3×3); Alternating turn order that truly swaps who starts each dawn.
 ## In (2026-12-02)
 
 - Time mechanics, first version (LUM-76, Rick and Lumen's design). `daytime.py` holds the clock; numbers live in `rules.json` `time`. Each player has a 240-minute day shown as a 24-hour clock. Actions first cost 1 minute per energy (walking: 1 per tile); a same-day follow-up set ordinary actions to 2 minutes per energy (`time.minutes_per_energy`) so 120 energy fills a day, then set walking to 1 minute per energy with no night doubling (`walk_minutes_per_energy`, `walk_night_double`). Other outdoor actions at night still cost double minutes. Daylight: spring and autumn 60 to 180, summer 40 to 200, winter 77 to 163 (all centred on 120; Rick's first idea of 55/215 centred on 135). Sleep needs 80 minutes and you wake at sunrise; each full 10 minutes short is -10 max energy as stacking sleep debt, cleared by a full sleep. Minute 240 awake first forced sleep where you stood; a same-day follow-up (Rick) replaced that: you can stay up past midnight, 16 hours awake cuts tonight's sleep, and 24 hours awake is a 12-hour pass-out at the cabin bed. Debt of 100 is still a 12-hour pass-out at home (wake at sunrise + 120 minutes, debt reset to 50, no comforts). Daytime sleep is 50% effective (`day_sleep_factor`); sleep debt is −5 per 10 minutes short and repays with extra sleep past 80; a 24-hour or debt-100 collapse wakes at the next sunrise at the cabin bed even from the mine or a bag, and `look` says "up longer than 24 hours". Hooks only: `tool_minute_factor` (tool tiers shave minutes) and `lantern_removes_night_penalty`. Old saves start at sunrise with no debt. Not yet: naps, a minute-based growth or shop clock, a time-aware weather change, and sprites for dusk.
@@ -284,11 +285,16 @@ See the High rows of the Priorities table. Detailed notes for those features liv
 
 Parked items also live in the Priorities table (Medium and Low). Design notes from `docs/plan-hills-and-mine.md` and `docs/granular-growth.md` that still matter are in the idea sections below, each with a table row.
 
-## Mine elevators (agreed 2026-12-03)
+## Mine elevators (built 2026-12-03)
 
-Priority: High — see the Priorities table.
+Priority: In — see the Priorities table. The old scaffold idea (1 wood per scaffold, 2 wood for the elevator, maybe 2 stone per scaffold) was replaced by this design.
 
-Constructable elevators on mine floors 5, 10 and 15. Building one takes 1 wood per scaffold and 2 wood for the elevator. They persist through season resets (the rest of the mine still re-rolls). Scaffolds may also accept 2 stone in place of 1 wood, if that feels right in play. The old Phase 3 elevator was removed; this is a new, player-built version, not the automatic one.
+- Floor 1 always has an elevator car in the centre tile. Floors 5, 10, 15 and 20 have an elevator stop in the centre (rails around a shaft going down), broken when first reached. Floor 25 has a final platform (rails, solid boards, no shaft) and is the last stop.
+- `repair elevator` on a broken stop or the platform costs 5 wood from the backpack and 10 energy. Once repaired, `elevator <floor>` (or `ride elevator <floor>`) on the floor 1 car rides to the centre of any repaired stop for 5 energy; from a repaired stop `elevator 1` rides back up. Stops do not ride to each other.
+- Repairs live in the save (`mine_elevator.repaired`), are shared by both players, and last through season resets, while the rest of the mine re-rolls. Older saves get an empty default, and any rock, shaft, ladder or lantern that sat in the centre of an old floor is moved aside.
+- No rock, hidden-ladder stone, ladder, lantern or shaft up is ever placed in the centre of floor 1 or a fifth floor, and the guaranteed runestone floor (6 to 9) is unaffected.
+- Art: the floor 1 car is Storybook `mine_elevator.png`; new Storybook and Classic sprites exist for the stop and the final platform; a repaired stop shows the car on it.
+- Waystones and a homeward rune (see the magic idea) are still a later alternative.
 
 ## Idea: sprinklers (Rick, 2026-11-29)
 Priority: tracked in the Priorities table.

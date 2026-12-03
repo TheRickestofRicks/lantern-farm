@@ -53,7 +53,7 @@ pickaxe (40G, up to two on the farm). The honour store also sells a basic hoe (2
 pack pries the boards. Floors 1–25 re-roll each season. Break rocks
 for copper, iron, gold, and runestone ore as you go deeper (the ladder
 down is hidden under a rock). Plain stone on floors 1–4 can drop
-quartz. Each season one floor from 6 to 9 is all runestone, with one Pure Runestone Ore, and every winter has a guaranteed aurora night. Every fifth floor has a lantern (`rest` once a day). Grey
+quartz. Each season one floor from 6 to 9 is all runestone, with one Pure Runestone Ore, and every winter has a guaranteed aurora night. Every fifth floor has a lantern (`rest` once a day). The mine has an elevator: a car always stands in the middle of floor 1, and floors 5, 10, 15 and 20 have a broken elevator stop in the middle (floor 25 a final platform with no shaft). `repair elevator` there costs 5 wood and 10 energy; then `elevator <floor>` on the floor 1 car rides to any repaired stop for 5 energy, and `elevator 1` rides back up. Repairs are shared and last through season resets. Grey
 slimes appear from floor 6 on, never on safe floors; a floor can have
 several. `strike` when you stand on the same tile as one. Walking off that
 tile, or breaking a rock on it, gives the slime a free hit (its normal 8

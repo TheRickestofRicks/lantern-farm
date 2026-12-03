@@ -173,6 +173,8 @@
     "mine_ladder_up": "overlays/mine_ladder_up.png",
     "mine_lantern": "overlays/mine_lantern.png",
     "mine_elevator": "overlays/mine_elevator.png",
+    "mine_elevator_stop": "overlays/mine_elevator_stop.png",
+    "mine_elevator_platform": "overlays/mine_elevator_platform.png",
     "cabin_bed": "overlays/cabin_bed.png",
     "cabin_bed_single": "overlays/cabin_bed_single.png",
     "cabin_chest": "overlays/cabin_chest.png",

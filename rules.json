@@ -39,7 +39,9 @@
     "enchant": 0,
     "build_bed": 25,
     "upgrade_bed": 25,
-    "give": 0
+    "give": 0,
+    "repair_elevator": 10,
+    "ride_elevator": 5
   },
   "weeds": {
     "min_new_per_day": 1,
@@ -455,6 +457,11 @@
     "runestone_floor": {
       "min": 6,
       "max": 9
+    },
+    "elevator": {
+      "repair": {
+        "wood": 5
+      }
     }
   },
   "cabin_comfort": {

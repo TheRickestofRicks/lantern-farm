@@ -16,6 +16,7 @@ CLASSIC_TREES = Path(__file__).resolve().parent / "static" / "classic" / "trees"
 CLASSIC_WOOD = Path(__file__).resolve().parent / "static" / "classic" / "wood"
 CLASSIC_SEEDS = Path(__file__).resolve().parent / "static" / "classic" / "seeds"
 CLASSIC_RINGS = Path(__file__).resolve().parent / "static" / "classic" / "rings"
+CLASSIC_MINE = Path(__file__).resolve().parent / "static" / "classic" / "mine"
 WOOD_KINDS = TREE_KINDS
 TREE_SEED_ITEMS = ("chestnut", "acorn", "maple_seed")
 RING_ITEMS = ("pure_runestone_ore", "promise_ring", "ring_of_self_reliance")
@@ -143,6 +144,7 @@ def sprite_key(tile: dict, weather: str | None = None, row: int | None = None, c
                     key += "_shaft"
             if tile.get("lantern"):
                 key += "_lantern"
+            key += _elevator_key_suffix(tile)
         if tile.get("slime"):
             key += "_slime_" + str(tile.get("slime") or "grey").replace(" ", "_")
         if tile.get("drop"):
@@ -1253,10 +1255,31 @@ def _vine_overlay(direction: str, outgoing: bool = False) -> str:
 
 
 
+def _elevator_key_suffix(tile: dict) -> str:
+    """Sprite key tail for the elevator tile: car, stop or platform, plus _car once repaired."""
+    kind = tile.get("elevator")
+    if kind == "car":
+        return "_elevator"
+    if kind in {"stop", "platform"}:
+        return f"_elevator_{kind}" + ("_car" if tile.get("elevator_ok") else "")
+    return ""
+
+
+_ELEVATOR_KEY_SUFFIXES = (
+    ("_elevator_platform_car", ("platform", True)),
+    ("_elevator_platform", ("platform", False)),
+    ("_elevator_stop_car", ("stop", True)),
+    ("_elevator_stop", ("stop", False)),
+    ("_elevator", ("car", True)),
+)
+
+
 def _parse_mine_sprite_key(key: str) -> dict | None:
     raw = key or ""
     rock = None
-    ladder = shaft = lantern = elevator = False
+    ladder = shaft = lantern = False
+    elevator = None
+    elevator_car = False
     slime = drop = None
     at = raw.rfind("_drop_")
     if at != -1:
@@ -1279,9 +1302,11 @@ def _parse_mine_sprite_key(key: str) -> dict | None:
     if raw.endswith("_rock"):
         rock = "stone"
         raw = raw[: -len("_rock")]
-    if raw.endswith("_elevator"):
-        elevator = True
-        raw = raw[: -len("_elevator")]
+    for suffix, (ekind, ecar) in _ELEVATOR_KEY_SUFFIXES:
+        if raw.endswith(suffix):
+            elevator, elevator_car = ekind, ecar
+            raw = raw[: -len(suffix)]
+            break
     if raw.endswith("_lantern"):
         lantern = True
         raw = raw[: -len("_lantern")]
@@ -1307,6 +1332,7 @@ def _parse_mine_sprite_key(key: str) -> dict | None:
         "shaft": shaft,
         "lantern": lantern,
         "elevator": elevator,
+        "elevator_car": elevator_car,
         "slime": slime,
         "drop": drop,
         "mine": True,
@@ -1396,13 +1422,28 @@ def _lantern_overlay() -> str:
     )
 
 
-def _elevator_overlay() -> str:
-    return (
+def _elevator_overlay(small: bool = False) -> str:
+    """The elevator car. On a stop it is drawn smaller so the shaft shows around it."""
+    car = (
         '<rect x="52" y="50" width="56" height="70" rx="4" fill="#3a4a52"/>'
         '<rect x="58" y="56" width="44" height="52" fill="#1f2a30"/>'
         '<rect x="70" y="74" width="20" height="6" fill="#c9a227"/>'
         '<rect x="64" y="120" width="32" height="8" fill="#2a241c"/>'
     )
+    if small:
+        return f'<g transform="translate(80 80) scale(0.5) translate(-80 -85)">{car}</g>'
+    return car
+
+
+@functools.lru_cache(maxsize=4)
+def _classic_elevator_image(kind: str) -> str | None:
+    """The classic elevator stop or final platform (PIL-drawn, see static/classic/sources) as an <image>."""
+    if kind not in {"stop", "platform"}:
+        return None
+    uri = _classic_item_png(CLASSIC_MINE, f"mine_elevator_{kind}")
+    if not uri:
+        return None
+    return f'<image href="{uri}" x="0" y="0" width="{SIZE}" height="{SIZE}"/>'
 
 
 def _slime_overlay(kind: str | None = None) -> str:
@@ -1440,7 +1481,14 @@ def svg_mine_tile(info: dict) -> str:
         layers.append(_shaft_overlay())
     if info.get("lantern"):
         layers.append(_lantern_overlay())
-    if info.get("elevator"):
+    ekind = info.get("elevator")
+    if ekind in {"stop", "platform"}:
+        art = _classic_elevator_image(ekind)
+        if art:
+            layers.append(art)
+        if info.get("elevator_car"):
+            layers.append(_elevator_overlay(small=True))
+    elif ekind:
         layers.append(_elevator_overlay())
     if info.get("drop"):
         drop = _drop_overlay(info.get("drop"))

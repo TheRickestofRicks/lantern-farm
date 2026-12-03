@@ -6780,6 +6780,9 @@ def legal_actions(
                 actions.append("leave mine")
         if tile.get("lantern"):
             actions.append("rest")
+        if tile.get("elevator"):
+            from mine import elevator_legal_actions
+            actions.extend(elevator_legal_actions(state, actor, floor, tile, energy, rules))
         from mine import slime_in_reach
         if actor and slime_in_reach(state, actor, rules):
             if energy >= energy_cost("strike", rules):
@@ -7631,6 +7634,13 @@ def action_descriptor(
         return f"+{gained} energy"
     if verb == "drink":
         return "+10 energy tomorrow if you sleep in the cabin"
+    if verb == "repair" and args and " ".join(args).lower() in {"elevator", "lift", "stop", "platform"}:
+        from mine import elevator_repair_cost
+        from inventory import item_name as inv_item_name
+        parts = " and ".join(inv_item_name(k, v, crops, rules, state=state) for k, v in elevator_repair_cost(rules).items()) or "materials"
+        return f"{parts}, {cost_word(energy_cost('repair_elevator', rules))}"
+    if verb in {"elevator", "ride"}:
+        return cost_word(energy_cost("ride_elevator", rules))
     if verb == "build" and args and args[0].lower() == "table":
         from creation import table_build_cost
         from inventory import item_name as inv_item_name
@@ -8256,6 +8266,10 @@ def _do_action_core(
             cost_verb = "upgrade_chest"
     elif verb == "lay":
         cost_verb = "lay_floor"
+    elif verb == "repair":
+        cost_verb = "repair_elevator"
+    elif verb in {"elevator", "ride"}:
+        cost_verb = "ride_elevator"
     if cost_verb in {"enter_cabin", "leave_cabin"}:
         cost = 0
     elif cost_verb in {"till", "water", "chop", "mine"}:
@@ -8373,9 +8387,21 @@ def _do_action_core(
     elif verb == "rest":
         from mine import rest_at_lantern
         ok, msg = rest_at_lantern(state, actor, rules)
-    elif verb == "elevator":
+    elif verb == "repair":
+        what = " ".join(args).lower()
+        if what in {"elevator", "the elevator", "lift", "elevator stop", "stop", "platform", "the platform", "final platform"}:
+            from mine import repair_elevator
+            ok, msg = repair_elevator(state, actor, rules, crops)
+        else:
+            return False, "Usage: repair elevator   (on a broken elevator stop or the final platform in the mine)"
+    elif verb in {"elevator", "ride"}:
+        words = [w for w in args]
+        if verb == "ride":
+            if not words or words[0].lower() not in {"elevator", "lift"}:
+                return False, "Usage: elevator <floor>   or: ride elevator <floor>"
+            words = words[1:]
         from mine import take_elevator
-        ok, msg = take_elevator(state, actor, " ".join(args), rules)
+        ok, msg = take_elevator(state, actor, " ".join(words), rules)
     elif verb in {"strike", "hit", "attack"}:
         from mine import strike_slime
         ok, msg = strike_slime(state, actor, rules)
@@ -8468,7 +8494,7 @@ def _do_action_core(
             False,
             "Unknown action. Try look, move, go cabin, go town, go north, enter cabin, leave cabin, enter mine, climb, mine, rest, "
             "strike, forge, till, plant, water, harvest, pluck, unearth, fertilize, chop, forage, "
-            "eat, buy, sell, sell now, take, drop, craft, recipes, build chest, build table, build bed, build double bed, upgrade chest, upgrade table, upgrade bed, lay oak floor (or chestnut / maple), enchant, carve, call ringbearer, equip, fuel fireplace, fuel stove, or end turn.",
+            "eat, buy, sell, sell now, take, drop, craft, recipes, build chest, build table, build bed, build double bed, upgrade chest, upgrade table, upgrade bed, repair elevator, elevator <floor>, lay oak floor (or chestnut / maple), enchant, carve, call ringbearer, equip, fuel fireplace, fuel stove, or end turn.",
         )
 
     if ok and cost:

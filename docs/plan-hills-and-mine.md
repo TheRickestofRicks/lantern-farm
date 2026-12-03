@@ -676,3 +676,7 @@ well. Design notes only; not built yet.
   upgrade exists. Together rest (both sleeping in the cabin) is already
   in the engine and is a separate bonus.
 
+
+## Update 2026-12-03
+
+The "no elevator" decision above was revisited: a player-built mine elevator (a car on floor 1, repairable stops on floors 5, 10, 15 and 20, and a final platform on floor 25) now exists. See docs/RULES.md ("Mine elevator") and docs/PATCH_NOTES.md. Waystones and the homeward rune remain future ideas.

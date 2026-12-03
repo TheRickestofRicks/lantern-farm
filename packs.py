@@ -267,7 +267,13 @@ def layers_for_key(key: str, manifest: dict | None) -> list[dict] | None:
                     return None
             if parsed.get("lantern") and not add_ov("mine_lantern"):
                 return None
-            if parsed.get("elevator") and not add_ov("mine_elevator"):
+            ekind = parsed.get("elevator")
+            if ekind in {"stop", "platform"}:
+                if not add_ov(f"mine_elevator_{ekind}"):
+                    return None
+                if parsed.get("elevator_car") and not add_ov("mine_elevator"):
+                    return None
+            elif ekind and not add_ov("mine_elevator"):
                 return None
         if parsed.get("drop"):
             dkey = "mine_drop_" + str(parsed.get("drop"))

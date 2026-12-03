@@ -1783,7 +1783,7 @@ PAGE = r"""<!DOCTYPE html>
     }
     function parseMineSpriteKey(key) {
       key = String(key || "").trim().toLowerCase();
-      let rock = null, ladder = false, shaft = false, lantern = false, elevator = false, ladderUp = false;
+      let rock = null, ladder = false, shaft = false, lantern = false, elevator = null, elevatorCar = false, ladderUp = false;
       let slime = null, drop = null;
       const dropAt = key.lastIndexOf("_drop_");
       if (dropAt !== -1) {
@@ -1808,9 +1808,21 @@ PAGE = r"""<!DOCTYPE html>
         rock = "stone";
         key = key.slice(0, -5);
       }
-      if (key.length >= 9 && key.slice(-9) === "_elevator") {
-        elevator = true;
-        key = key.slice(0, -9);
+      const elevatorTails = [
+        ["_elevator_platform_car", "platform", true],
+        ["_elevator_platform", "platform", false],
+        ["_elevator_stop_car", "stop", true],
+        ["_elevator_stop", "stop", false],
+        ["_elevator", "car", true]
+      ];
+      for (let i = 0; i < elevatorTails.length; i++) {
+        const tail = elevatorTails[i][0];
+        if (key.length >= tail.length && key.slice(-tail.length) === tail) {
+          elevator = elevatorTails[i][1];
+          elevatorCar = elevatorTails[i][2];
+          key = key.slice(0, -tail.length);
+          break;
+        }
       }
       if (key.length >= 8 && key.slice(-8) === "_lantern") {
         lantern = true;
@@ -1839,6 +1851,7 @@ PAGE = r"""<!DOCTYPE html>
         shaft: shaft,
         lantern: lantern,
         elevator: elevator,
+        elevator_car: elevatorCar,
         slime: slime,
         drop: drop,
         mine: true
@@ -2157,7 +2170,10 @@ PAGE = r"""<!DOCTYPE html>
             if (!addOverlay("mine_shaft")) return null;
           }
           if (parsed.lantern && !addOverlay("mine_lantern")) return null;
-          if (parsed.elevator && !addOverlay("mine_elevator")) return null;
+          if (parsed.elevator === "stop" || parsed.elevator === "platform") {
+            if (!addOverlay("mine_elevator_" + parsed.elevator)) return null;
+            if (parsed.elevator_car && !addOverlay("mine_elevator")) return null;
+          } else if (parsed.elevator && !addOverlay("mine_elevator")) return null;
         }
         if (parsed.drop && !addOverlay("mine_drop_" + parsed.drop)) return null;
         if (parsed.slime && !addOverlay("mine_slime_" + (parsed.slime || "grey"))) return null;
@@ -2791,6 +2807,9 @@ PAGE = r"""<!DOCTYPE html>
         if (tile.ladder === "open") bits.push("a ladder leading down");
         if (tile.exit) bits.push("the shaft back up");
         if (tile.lantern) bits.push("a rest lantern");
+        if (tile.elevator === "car") bits.push("the elevator car (ride down to any repaired stop)");
+        else if (tile.elevator === "stop") bits.push(tile.elevator_ok ? "an elevator stop, repaired (ride back up to floor 1)" : "a broken elevator stop with rails around a shaft (repair it with 5 wood)");
+        else if (tile.elevator === "platform") bits.push(tile.elevator_ok ? "the final platform, repaired (ride back up to floor 1)" : "the final platform, rails around solid boards and no shaft (repair it with 5 wood)");
         if (tile.slime) bits.push("a " + String(tile.slime).replace(/_/g, " ") + " slime");
         if (tile.drop) bits.push(String(tile.drop).replace(/_/g, " ") + " on the ground");
         return tileName(r, c) + " — " + (bits.length ? bits.join(", ") : "bare stone floor") + ".";
@@ -3329,7 +3348,7 @@ PAGE = r"""<!DOCTYPE html>
       }
       function hotkeyForAction(act) {
         if (act === "leave cabin" && lastData && lastData.at_cabin_door) return "E";
-        if (act === "enter cabin" || act === "enter mine" || act === "climb up" || act === "climb down" || act === "leave mine" || act === "fuel fireplace" || act === "fuel stove") return "E";
+        if (act === "enter cabin" || act === "enter mine" || act === "climb up" || act === "climb down" || act === "leave mine" || act === "repair elevator" || act === "fuel fireplace" || act === "fuel stove") return "E";
         if (String(act).indexOf("forge ") === 0) return "E";
         if (act === "mine") return "M";
         if (act === "rest") return "R";
@@ -6189,6 +6208,7 @@ PAGE = r"""<!DOCTYPE html>
           "climb down",
           "climb up",
           "leave mine",
+          "repair elevator",
           "fuel fireplace",
           "fuel stove"
         ]);

@@ -1,7 +1,8 @@
-"""Mine floors, ores, the pickaxe, the forge, slimes, and mine finds.
+"""Mine floors, ores, the pickaxe, the forge, slimes, elevators, and mine finds.
 
-Phase 3 of docs/plan-hills-and-mine.md: grey slimes, quartz, runestone,
-and elevator removal.
+Phase 3 of docs/plan-hills-and-mine.md: grey slimes, quartz, and runestone.
+The player-built mine elevator (an always-present car on floor 1 and a
+repairable stop on every fifth floor) lives here too.
 """
 
 from __future__ import annotations
@@ -64,6 +65,14 @@ RUNESTONE_BANDS = (
     (21, 24, 16),
 )
 DEFAULT_QUARTZ_CHANCE = 15
+# The mine elevator: a car in the centre of floor 1 and a stop in the centre
+# of every safe floor (the last safe floor is a final platform with no shaft).
+ELEVATOR_CAR_FLOOR = 1
+ELEVATOR_KIND_CAR = "car"
+ELEVATOR_KIND_STOP = "stop"
+ELEVATOR_KIND_PLATFORM = "platform"
+DEFAULT_ELEVATOR_REPAIR = {"wood": 5}
+ELEVATOR_STATE_KEY = "mine_elevator"
 # One floor in this inclusive range is a full runestone floor each season.
 RUNESTONE_FLOOR_RANGE = (6, 9)
 SLIME_KIND = "grey"
@@ -202,6 +211,119 @@ def empty_mine_tile(safe: bool = False) -> dict:
         "lantern": False,
         "elevator": False,
     }
+
+
+# ----------------------------------------------------------------- elevator
+def elevator_kind_for_floor(floor: int, rules: dict | None = None) -> str | None:
+    """"car" on floor 1, "stop" on safe floors, "platform" on the last floor."""
+    floor = int(floor)
+    if floor == ELEVATOR_CAR_FLOOR:
+        return ELEVATOR_KIND_CAR
+    if is_safe_floor(floor, rules):
+        return ELEVATOR_KIND_PLATFORM if floor >= max_floor(rules) else ELEVATOR_KIND_STOP
+    return None
+
+
+def elevator_stop_floors(rules: dict | None = None) -> tuple[int, ...]:
+    """Every floor with an elevator stop or the final platform (5, 10, 15, 20, 25)."""
+    top = max_floor(rules)
+    return tuple(sorted(f for f in safe_floors(rules) if 1 < f <= top))
+
+
+def elevator_rules(rules: dict | None = None) -> dict:
+    cfg = mine_rules(rules).get("elevator")
+    return cfg if isinstance(cfg, dict) else {}
+
+
+def elevator_repair_cost(rules: dict | None = None) -> dict[str, int]:
+    raw = elevator_rules(rules).get("repair")
+    out: dict[str, int] = {}
+    if isinstance(raw, dict):
+        for key, val in raw.items():
+            try:
+                n = int(val)
+            except (TypeError, ValueError):
+                continue
+            if n > 0:
+                out[str(key)] = n
+    return out or dict(DEFAULT_ELEVATOR_REPAIR)
+
+
+def elevator_state(state: dict) -> dict:
+    """The save-level elevator record: repairs outlive the season's mine reset."""
+    rec = state.get(ELEVATOR_STATE_KEY)
+    if not isinstance(rec, dict):
+        rec = {}
+        state[ELEVATOR_STATE_KEY] = rec
+    clean = []
+    raw = rec.get("repaired")
+    for item in raw if isinstance(raw, list) else []:
+        try:
+            n = int(item)
+        except (TypeError, ValueError):
+            continue
+        if n not in clean:
+            clean.append(n)
+    clean.sort()
+    rec["repaired"] = clean
+    return rec
+
+
+def repaired_elevator_floors(state: dict, rules: dict | None = None) -> list[int]:
+    stops = set(elevator_stop_floors(rules))
+    return [f for f in elevator_state(state)["repaired"] if f in stops]
+
+
+def elevator_is_repaired(state: dict, floor: int, rules: dict | None = None) -> bool:
+    return int(floor) in repaired_elevator_floors(state, rules)
+
+
+def elevator_floor_has_centre(floor: int, rules: dict | None = None) -> bool:
+    return elevator_kind_for_floor(floor, rules) is not None
+
+
+def _clear_elevator_centre(data: dict, floor: int, seed: int, season: str, year: int) -> bool:
+    """Make the centre tile free for the elevator on a floor made before elevators.
+
+    Anything standing in the centre (a rock, the shaft up, a ladder down or a
+    lantern) moves to another tile. A rock there is simply cleared.
+    """
+    tiles = data.get("tiles")
+    try:
+        centre = tiles[CENTER[0] - 1][CENTER[1] - 1]
+    except (TypeError, IndexError, KeyError):
+        return False
+    if not isinstance(centre, dict):
+        return False
+    moving = [k for k in ("exit", "lantern") if centre.get(k)]
+    ladder = centre.get("ladder")
+    if not (moving or ladder or centre.get("rock")):
+        return False
+    if moving or ladder:
+        cands = []
+        for r, row in enumerate(tiles, 1):
+            for c, tile in enumerate(row, 1):
+                if (r, c) == CENTER or not isinstance(tile, dict):
+                    continue
+                if tile.get("exit") or tile.get("lantern") or tile.get("ladder"):
+                    continue
+                cands.append((r, c))
+        if cands:
+            free = [rc for rc in cands if not tiles[rc[0] - 1][rc[1] - 1].get("rock")]
+            r, c = _pick_cell(free or cands, seed, season, year, floor, 9901)
+            dest = tiles[r - 1][c - 1]
+            for key in moving:
+                dest[key] = True
+                centre[key] = False
+            if ladder:
+                dest["ladder"] = ladder
+                centre["ladder"] = None
+                if centre.get("rock"):
+                    dest["rock"] = centre.get("rock")
+            elif moving:
+                dest["rock"] = None
+    centre["rock"] = None
+    return True
 
 
 def ore_chances(floor: int) -> tuple[int, int, int]:
@@ -386,7 +508,11 @@ def generate_floor(state: dict, floor: int, rules: dict | None = None) -> dict:
     floor = int(floor)
     safe = is_safe_floor(floor, rules)
     cells = [(r, c) for r in range(1, MINE_ROWS + 1) for c in range(1, MINE_COLS + 1)]
-    arrival = _pick_cell(cells, seed, season, year, floor, 11)
+    ekind = elevator_kind_for_floor(floor, rules)
+    # The elevator owns the centre tile of floor 1 and of every safe floor: no
+    # rock, ladder stone, shaft, ladder or lantern is ever placed there.
+    open_cells = [cell for cell in cells if cell != CENTER] if ekind else cells
+    arrival = _pick_cell(open_cells, seed, season, year, floor, 11)
     tiles = []
     for r in range(1, MINE_ROWS + 1):
         row = []
@@ -394,11 +520,13 @@ def generate_floor(state: dict, floor: int, rules: dict | None = None) -> dict:
             tile = empty_mine_tile(safe=safe)
             if (r, c) == arrival:
                 tile["exit"] = True
+            if ekind and (r, c) == CENTER:
+                tile["elevator"] = ekind
             row.append(tile)
         tiles.append(row)
 
     if safe:
-        remaining = [cell for cell in cells if cell != arrival]
+        remaining = [cell for cell in open_cells if cell != arrival]
         lantern = _pick_cell(remaining, seed, season, year, floor, 22)
         remaining = [cell for cell in remaining if cell != lantern]
         tiles[lantern[0] - 1][lantern[1] - 1]["lantern"] = True
@@ -412,6 +540,8 @@ def generate_floor(state: dict, floor: int, rules: dict | None = None) -> dict:
         hidden = _pick_cell(ladder_choices, seed, season, year, floor, 55)
         for r, c in cells:
             if (r, c) == arrival:
+                continue
+            if ekind and (r, c) == CENTER:
                 continue
             tile = tiles[r - 1][c - 1]
             ore = ore_kind_for(floor, r, c, seed, season, year, rules)
@@ -466,6 +596,11 @@ def ensure_mine(state: dict, rules: dict | None = None, crops: dict | None = Non
         changed = True
     if not isinstance(mine.get("rests"), dict):
         mine["rests"] = {}
+        changed = True
+    # Elevator repairs are save-level, so a season reset never undoes them.
+    before = state.get(ELEVATOR_STATE_KEY)
+    elevator_state(state)
+    if before != state.get(ELEVATOR_STATE_KEY):
         changed = True
     if "mine_entrance_open" not in state:
         # Derive from the hills tile when already pried open on an older pass.
@@ -1050,9 +1185,138 @@ def rest_at_lantern(state: dict, player: str, rules: dict | None = None) -> tupl
     return True, msg
 
 
+def _elevator_here(state: dict, player: str, rules: dict | None = None):
+    """(floor, tile) when the player stands on the elevator tile in the mine, else (None, error)."""
+    from engine import player_where
+
+    if player_area(state, player) != AREA_MINE:
+        return None, "There is no elevator here. The mine elevator is in the mine."
+    floor = player_floor(state, player) or 1
+    row, col = player_where(state, player)
+    tile = get_mine_tile(state, floor, row, col, rules)
+    if not tile.get("elevator"):
+        if elevator_floor_has_centre(floor, rules):
+            return None, "Stand on the elevator in the middle of the floor first."
+        return None, "There is no elevator on this floor. Elevators are on floor 1 and every fifth floor."
+    return floor, tile
+
+
+def repair_elevator(state: dict, player: str, rules: dict | None = None, crops=None) -> tuple[bool, str]:
+    """Repair this floor's broken elevator stop (or the final platform) with wood."""
+    from engine import display_name, log_append
+    from inventory import item_name
+
+    floor, tile = _elevator_here(state, player, rules)
+    if floor is None:
+        return False, tile
+    kind = tile.get("elevator")
+    if kind == ELEVATOR_KIND_CAR:
+        return False, "The elevator car on floor 1 never needs repairs."
+    if elevator_is_repaired(state, floor, rules):
+        what = "platform" if kind == ELEVATOR_KIND_PLATFORM else "elevator stop"
+        return False, f"This {what} on floor {floor} is already repaired."
+    cost = elevator_repair_cost(rules)
+    from inventory import have_cost, pay_cost
+    ok, err = have_cost(state, player, cost, rules, pack_only=True)
+    if not ok:
+        parts = " and ".join(item_name(k, v, crops, state=state) for k, v in cost.items())
+        what = "the final platform" if kind == ELEVATOR_KIND_PLATFORM else "the elevator stop"
+        return False, f"Repairing {what} needs {parts}. {err}"
+    pay_cost(state, player, cost, rules, pack_only=True)
+    rec = elevator_state(state)
+    rec["repaired"] = sorted(set(rec["repaired"]) | {int(floor)})
+    tile["elevator_ok"] = True
+    if kind == ELEVATOR_KIND_PLATFORM:
+        tail = "The floor 1 car can now take you here, the last stop."
+    else:
+        tail = f"The floor 1 car can now take you to floor {floor} (and back up)."
+    what = "the final platform's rails and boards" if kind == ELEVATOR_KIND_PLATFORM else "the elevator stop's rails and guides"
+    msg = f"{display_name(player)} repairs {what} on floor {floor}. {tail} Repairs stay through the seasons."
+    log_append(state, msg, player)
+    return True, msg
+
+
+def elevator_legal_actions(state: dict, player: str | None, floor: int, tile: dict, energy: int,
+                           rules: dict | None = None) -> list[str]:
+    """Legal elevator commands from the elevator tile: repair, or ride."""
+    from engine import energy_cost
+
+    kind = tile.get("elevator")
+    ride = energy >= energy_cost("ride_elevator", rules)
+    out: list[str] = []
+    if kind == ELEVATOR_KIND_CAR:
+        if ride:
+            out.extend(f"elevator {f}" for f in repaired_elevator_floors(state, rules))
+    elif elevator_is_repaired(state, floor, rules):
+        if ride:
+            out.append("elevator 1")
+    elif energy >= energy_cost("repair_elevator", rules):
+        out.append("repair elevator")
+    return out
+
+
+def _parse_elevator_dest(dest) -> int | str | None:
+    text = str(dest or "").strip().lower()
+    for word in ("floor", "to", "the", "level"):
+        text = " ".join(w for w in text.split() if w != word)
+    if not text:
+        return None
+    if text in {"up", "top", "car", "surface", "first", "one", "back"}:
+        return ELEVATOR_CAR_FLOOR
+    try:
+        return int(text)
+    except ValueError:
+        return text
+
+
 def take_elevator(state: dict, player: str, dest, rules: dict | None = None) -> tuple[bool, str]:
-    """The elevator was removed in Phase 3. Climb the ladders instead."""
-    return False, "There is no elevator. Climb the ladders to travel the mine."
+    """Ride the elevator: from the floor 1 car to a repaired stop, or from a stop back to floor 1."""
+    from engine import display_name, log_append
+
+    floor, tile = _elevator_here(state, player, rules)
+    if floor is None:
+        return False, tile
+    kind = tile.get("elevator")
+    repaired = repaired_elevator_floors(state, rules)
+    want = _parse_elevator_dest(dest)
+    if kind == ELEVATOR_KIND_CAR:
+        if not repaired:
+            return False, (
+                "No elevator stop has been repaired yet. Reach a stop on floor "
+                f"{', '.join(str(f) for f in elevator_stop_floors(rules))} and repair it first."
+            )
+        if want is None:
+            if len(repaired) == 1:
+                want = repaired[0]
+            else:
+                return False, "Where to? Repaired stops: " + ", ".join(f"floor {f}" for f in repaired) + ". Use: elevator <floor>"
+        if not isinstance(want, int):
+            return False, "Usage: elevator <floor>   (repaired stops: " + ", ".join(str(f) for f in repaired) + ")"
+        if want == ELEVATOR_CAR_FLOOR:
+            return False, "The car is already on floor 1."
+        if want not in repaired:
+            if want in elevator_stop_floors(rules):
+                return False, f"The stop on floor {want} is not repaired yet. Repaired stops: " + ", ".join(str(f) for f in repaired) + "."
+            return False, "There is no elevator stop on that floor. Repaired stops: " + ", ".join(str(f) for f in repaired) + "."
+        dest_floor = want
+    else:
+        if not elevator_is_repaired(state, floor, rules):
+            return False, f"The elevator on floor {floor} is broken. Repair it with 5 wood first."
+        if want not in (None, ELEVATOR_CAR_FLOOR):
+            return False, "From a stop the elevator only goes up to floor 1. Use: elevator 1"
+        dest_floor = ELEVATOR_CAR_FLOOR
+    get_floor(state, dest_floor, rules)
+    set_player_place(state, player, AREA_MINE, CENTER[0], CENTER[1], floor=dest_floor)
+    mine = mine_of(state)
+    mine["deepest"] = max(int(mine.get("deepest") or 0), int(dest_floor))
+    if is_safe_floor(dest_floor, rules):
+        mark_checkpoint(state, dest_floor)
+    where = "the car on floor 1" if dest_floor == ELEVATOR_CAR_FLOOR else (
+        "the final platform on floor " + str(dest_floor) if dest_floor >= max_floor(rules) else f"the stop on floor {dest_floor}"
+    )
+    msg = f"{display_name(player)} rides the elevator {'up' if dest_floor < floor else 'down'} to {where}."
+    log_append(state, msg, player)
+    return True, msg
 
 
 def forge_tool(state: dict, player: str, tool: str, want_tier: str | None, rules: dict | None = None) -> tuple[bool, str]:
@@ -1147,9 +1411,15 @@ def mine_summary(state: dict, rules: dict | None = None) -> str:
     mine = mine_of(state)
     deepest = int(mine.get("deepest") or 0)
     points = mine.get("checkpoints") or []
+    repaired = repaired_elevator_floors(state, rules)
+    lift = (
+        " Elevator stops repaired: " + ", ".join(f"floor {f}" for f in repaired) + "."
+        if repaired
+        else " The floor 1 elevator has no repaired stops yet."
+    )
     if deepest:
-        return f"The mine is open. Deepest this season: floor {deepest}."
-    return "The mine is open. No one has gone deeper than the entrance this season."
+        return f"The mine is open. Deepest this season: floor {deepest}.{lift}"
+    return f"The mine is open. No one has gone deeper than the entrance this season.{lift}"
 
 
 def describe_mine_tile(state: dict, floor: int, row: int, col: int, rules: dict | None = None) -> str:
@@ -1175,6 +1445,8 @@ def describe_mine_tile(state: dict, floor: int, row: int, col: int, rules: dict 
         bits.append("the shaft back up" if floor > 1 else "the way out of the mine")
     if tile.get("lantern"):
         bits.append("a lantern you can rest by")
+    if tile.get("elevator"):
+        bits.append(elevator_tile_phrase(tile, floor, rules))
     slime = slime_at(state, floor, row, col, rules)
     if slime:
         kind = slime.get("kind") or SLIME_KIND
@@ -1192,6 +1464,22 @@ def describe_mine_tile(state: dict, floor: int, row: int, col: int, rules: dict 
     key = sprite_key(tile, None, row, col, floor=floor)
     ground = ground_look_phrase(state, AREA_MINE, row, col, floor=floor)
     return f"  {here} on mine floor {floor} — {typ}. {body.capitalize() if body[:1].islower() else body}{ground}{who_bit} (sprite: {key})"
+
+
+def elevator_tile_phrase(tile: dict, floor: int, rules: dict | None = None) -> str:
+    """Words for the elevator tile in Text View, the web side panel and mini-map."""
+    kind = tile.get("elevator")
+    ok = bool(tile.get("elevator_ok"))
+    if kind == ELEVATOR_KIND_CAR:
+        return "the elevator car (ride it down with `elevator <floor>` to any repaired stop)"
+    cost = " and ".join(f"{v} {k}" for k, v in elevator_repair_cost(rules).items())
+    if kind == ELEVATOR_KIND_PLATFORM:
+        if ok:
+            return "the final platform, its rails and boards mended (`elevator 1` rides back up)"
+        return f"the final platform, rails around solid boards with no shaft down, in need of repair (`repair elevator`, {cost})"
+    if ok:
+        return "an elevator stop, rails around a shaft, repaired (`elevator 1` rides back up)"
+    return f"an elevator stop, rails around a shaft going down, broken (`repair elevator`, {cost})"
 
 
 def map_cell_lines(tile: dict) -> tuple[str, str]:
@@ -1214,6 +1502,12 @@ def map_cell_lines(tile: dict) -> tuple[str, str]:
         return "ladder", "down"
     if tile.get("lantern"):
         return "lantern", "rest"
+    if tile.get("elevator"):
+        kind = tile.get("elevator")
+        if kind == ELEVATOR_KIND_CAR:
+            return "elevator", "car"
+        label = "platform" if kind == ELEVATOR_KIND_PLATFORM else "lift stop"
+        return label, ("ready" if tile.get("elevator_ok") else "broken")
     if tile.get("exit"):
         return "shaft", "up"
     if tile.get("type") == "mine_safe":
@@ -1349,24 +1643,48 @@ def _sync_slime_tile(data: dict) -> None:
     _sync_slime_tiles(data)
 
 
-def _strip_elevators(data: dict) -> bool:
-    changed = False
+def _sync_elevator(state: dict, floor: int, data: dict, rules: dict | None = None) -> bool:
+    """Put the elevator (and its repaired flag) on the centre tile. Idempotent.
+
+    Older floors made before elevators had their centre free-for-all; anything
+    there is moved out of the way first. Every other tile never holds one.
+    """
     tiles = data.get("tiles") if isinstance(data, dict) else None
     if not isinstance(tiles, list):
         return False
-    for row in tiles:
+    changed = False
+    kind = elevator_kind_for_floor(floor, rules)
+    ok = bool(kind and kind != ELEVATOR_KIND_CAR and elevator_is_repaired(state, floor, rules))
+    for r, row in enumerate(tiles, 1):
         if not isinstance(row, list):
             continue
-        for tile in row:
-            if isinstance(tile, dict) and tile.get("elevator"):
-                tile["elevator"] = False
+        for c, tile in enumerate(row, 1):
+            if not isinstance(tile, dict):
+                continue
+            want = kind if (kind and (r, c) == CENTER) else False
+            if tile.get("elevator") != want:
+                tile["elevator"] = want
                 changed = True
+            want_ok = ok if want else False
+            if bool(tile.get("elevator_ok")) != want_ok or (not want and "elevator_ok" in tile):
+                if want:
+                    tile["elevator_ok"] = want_ok
+                else:
+                    tile.pop("elevator_ok", None)
+                changed = True
+    if kind and not data.get("elevator_centre"):
+        season, year = _season_key(state)
+        seed = int(state.get("weather_seed") or 0)
+        if _clear_elevator_centre(data, floor, seed, season, year):
+            changed = True
+        data["elevator_centre"] = True
+        changed = True
     return changed
 
 
 def _refresh_floor_phase3(state: dict, floor: int, data: dict, rules: dict | None = None) -> bool:
-    """Strip elevators and fill in slimes on already-generated floors. Idempotent."""
-    changed = _strip_elevators(data)
+    """Place the elevator and fill in slimes on already-generated floors. Idempotent."""
+    changed = _sync_elevator(state, floor, data, rules)
     if _migrate_slime_key(data):
         changed = True
     if "slimes" not in data:
