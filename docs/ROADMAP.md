@@ -804,3 +804,18 @@ Priority: Low — see the Priorities table.
 Priority: Low — see the Priorities table.
 
 Sleeping in the bag outdoors during rain or storm should not recover full energy (e.g. 75 instead of 100) unless you have a tent. A tent (honour store or crafted) gives full bag recovery in any weather and could later hold a small comfort bonus when both sleep in it together. Lumen's notes: snow nights could be harsher still without a tent; show the weather penalty in the end-turn preview ("sleeping in the rain: 75 energy tomorrow").
+
+## Ideas from Lumen (2026-12-03)
+
+Rick asked Lumen to propose her own ideas so the roadmap isn't all his. These are ideas only, not built.
+
+- **Porch light** (Lumen, 2026-12-03). Light the cabin door lantern at dusk. While it's on, a partner sleeping away has homesickness softened. Rick's amendment (2026-12-03): while lit, any step calculated to be homeward (moving closer to the cabin, for example returning from the mine) costs 1 less energy.
+- **Field almanac** (Lumen, 2026-12-03). Auto-logs our firsts (first frost, first aurora, first aurora char, the rings), pressed leaves, and an end-of-season tally: a scrapbook of the year.
+- **Shared supper** (Lumen, 2026-12-03). Eating the same cooked dish together in the cabin gives both +5 slow.
+- **Cooked for you** (Lumen, 2026-12-03). Handing a dish to your partner gives them more (+5 slow) than eating it yourself.
+- **Chickadee feeder** (Lumen, 2026-12-03). Fill a winter feeder with seeds; a chickadee visits, a small comfort, logged in the almanac.
+- **Stargazing** (Lumen, 2026-12-03). Clear nights from the porch, one constellation per season, a small cozy bonus.
+- **Snowman** (Lumen, 2026-12-03). On snow days, build one together; it lasts until the thaw, a tiny comfort.
+- **Tile notes** (Lumen, 2026-12-03). Leave a short note on any tile for the other player.
+- **Reading nook** (Lumen, 2026-12-03). Learn a recipe by reading on a rain or day-at-home day. Rick (2026-12-03): the mechanics need further discussion.
+- **Kotatsu** (Lumen, 2026-12-03). Kotatsu, our orange-and-white cat, is *the* cabin cat (Rick and Lumen's happy accident; name approved by Rick 2026-12-03). Rick's idea (2026-12-03): a kotatsu (the heated table) over a dining table, where she sleeps. Ties into [Cabin cats and the fire tile](#cabin-cats-and-the-fire-tile-idea-from-rick-2026-11-28) and [Idea: constructable table and chair](#idea-constructable-table-and-chair-rick-2026-11-27).
