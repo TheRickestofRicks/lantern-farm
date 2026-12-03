@@ -4,9 +4,10 @@ Two top-down tiles in the flat Classic mine palette (the same browns as the
 ladder and shaft overlays in sprites.py):
 
 * mine_elevator_stop.png     a plank landing with safety rails around an open
-                             shaft (the way down, with two guide rails in it).
-* mine_elevator_platform.png  the final platform: the same rails and landing,
-                             solid boards and no shaft.
+                             shaft (the way down, with two guide rails in it)
+                             and a wide open front gate so you can walk in.
+* mine_elevator_platform.png  the final platform: the same rails, open front
+                             gate, and landing, solid boards and no shaft.
 
 Everything is laid out on the 160 unit grid the SVG overlays use, drawn at 4x
 and reduced with Lanczos to 256x256 with a transparent background.
@@ -56,23 +57,24 @@ def _landing(d):
 
 
 def _rails(d):
-    """Safety rails on three sides (a gap on the south side to step on), with corner posts."""
+    """Safety rails on three sides and a wide open south gate you walk in through."""
     rail, cap = BEAM, LIGHT
     # north, west, east rails: dark bar with a light top edge
     for (x0, y0, x1, y1) in ((20, 20, 140, 20), (20, 20, 20, 140), (140, 20, 140, 140)):
         _line(d, x0, y0, x1, y1, rail, 5.0)
         _line(d, x0, y0, x1, y1, PLANK, 2.2)
-    # south rail in two halves, leaving a 40 wide gap in the middle
-    for (x0, x1) in ((20, 60), (100, 140)):
+    # short stubs on the south corners only — the front is an open walk-in gate
+    for (x0, x1) in ((20, 36), (124, 140)):
         _line(d, x0, 140, x1, 140, rail, 5.0)
         _line(d, x0, 140, x1, 140, PLANK, 2.2)
-    # corner posts and gate posts
-    for (x, y) in ((20, 20), (140, 20), (20, 140), (140, 140), (60, 140), (100, 140)):
+    # corner posts and wide-set front gate posts (no rail across the opening)
+    gate_w, gate_e = 48, 112
+    for (x, y) in ((20, 20), (140, 20), (20, 140), (140, 140), (gate_w, 140), (gate_e, 140)):
         _rect(d, x - 5, y - 5, x + 5, y + 5, BEAM)
         _rect(d, x - 3.4, y - 3.4, x + 3.4, y + 3.4, cap)
-    # hazard studs on the landing near the gate
-    for x in (68, 80, 92):
-        _rect(d, x - 2, 129, x + 2, 133, GOLD)
+    # gold threshold markers on the floor in the opening, not a closed rail
+    for x in (64, 80, 96):
+        _rect(d, x - 2, 134, x + 2, 138, GOLD)
 
 
 def _shaft(d):
