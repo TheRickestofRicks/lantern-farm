@@ -3,7 +3,7 @@
 ## 2026-12-03
 
 - Each season one mine floor from 6 to 9 is a full runestone floor with exactly one Pure Runestone Ore, picked deterministically from the farm seed, season and year (`mine.runestone_floor`). Other floors keep their usual odds.
-- Every winter now has a guaranteed aurora night, picked from the weather seed (`weather.guaranteed_aurora`), and the forecast shows it accurately ahead of time. Days before the change are untouched.
+- Every winter now has a guaranteed aurora night, picked from the weather seed (`weather.guaranteed_aurora`), and the forecast shows it accurately ahead of time. A save already part-way through a winter picks its aurora from the next day on (`aurora_from`), so days that already happened are untouched.
 - The forecast strip and the top bar now draw an aurora icon (a night sky with green and teal ribbons) instead of falling back to the sun.
 - The Text View notes describe both, and there are tests for the runestone floor, the winter aurora and the icon.
 

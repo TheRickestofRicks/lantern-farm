@@ -1741,11 +1741,15 @@ def guaranteed_aurora_day(
     crops: dict | None = None,
     rules: dict | None = None,
     seed: int | None = None,
+    from_day: int = 0,
 ) -> int | None:
     """The one day of day's season that is always an aurora night, or None.
 
     Each winter has exactly one, picked from the weather seed and the winter's
-    first day, so it is the same on every reload and for every forecast.
+    first day, so it is the same on every reload and for every forecast. A save
+    that was already part-way through a winter when this was added carries an
+    `aurora_from` day: the night is then picked from that day on, so no day that
+    already happened changes.
     """
     rules = rules or load_rules()
     seasons = (rules.get("weather") or {}).get("guaranteed_aurora")
@@ -1755,7 +1759,11 @@ def guaranteed_aurora_day(
         return None
     n = days_per_season(crops)
     start = ((int(day) - 1) // n) * n + 1
-    return start + weather_mix(int(seed or 0), start, salt=0xA0A0) % n
+    end = start + n - 1
+    first = max(start, int(from_day or 0))
+    if first > end:
+        return None
+    return first + weather_mix(int(seed or 0), start, salt=0xA0A0) % (end - first + 1)
 
 
 def weather_for_day(
@@ -1764,8 +1772,11 @@ def weather_for_day(
     rules: dict | None = None,
     seed: int | None = None,
     state: dict | None = None,
+    aurora_from: int | None = None,
 ) -> str:
     """Deterministic weather from the farm seed and the day number. No RNG is used."""
+    if aurora_from is None and state is not None:
+        aurora_from = state.get("aurora_from")
     if seed is None and state is not None:
         raw = state.get("weather_seed")
         if raw is not None and raw != "":
@@ -1773,7 +1784,7 @@ def weather_for_day(
     if seed is None:
         seed = 0
     rules = rules or load_rules()
-    if guaranteed_aurora_day(day, crops, rules, seed) == int(day):
+    if guaranteed_aurora_day(day, crops, rules, seed, aurora_from or 0) == int(day):
         return "aurora"
     season = season_for_day(day, crops)
     weights = season_weather_weights(season, rules)
@@ -1798,16 +1809,24 @@ def find_weather_seed(
 
 
 def ensure_weather_seed(state: dict, rules: dict | None = None, crops: dict | None = None) -> bool:
-    """Add weather_seed if missing, without changing today's already-set weather."""
+    """Add weather_seed if missing, without changing today's already-set weather.
+
+    Also stamps `aurora_from` on a save that lacks it (tomorrow), so the winter
+    aurora guarantee never rewrites a day that has already happened.
+    """
     rules = rules or load_rules()
     crops = crops or load_crops()
+    stamped = False
+    if "aurora_from" not in state:
+        state["aurora_from"] = int(state.get("day") or 1) + 1
+        stamped = True
     if state.get("weather_seed") is not None and str(state.get("weather_seed")) != "":
         try:
             state["weather_seed"] = int(state["weather_seed"])
         except (TypeError, ValueError):
             state["weather_seed"] = 0
             return True
-        return False
+        return stamped
     day = int(state.get("day") or 1)
     current = str(state.get("weather") or "sun")
     if current not in WEATHER_KINDS:
@@ -1848,10 +1867,11 @@ def forecast_weather(
     seed: int,
     crops: dict | None = None,
     rules: dict | None = None,
+    aurora_from: int = 0,
 ) -> str:
     """Predicted weather for target_day, as forecast on made_on (deterministic)."""
     rules = rules or load_rules()
-    actual = weather_for_day(target_day, crops, rules, seed=seed)
+    actual = weather_for_day(target_day, crops, rules, seed=seed, aurora_from=aurora_from)
     lead = int(target_day) - int(made_on)
     if lead <= 0:
         return actual
@@ -1885,7 +1905,7 @@ def weather_forecast(state: dict, crops: dict | None = None, rules: dict | None 
     out = []
     for lead in range(1, n + 1):
         target = made_on + lead
-        predicted = forecast_weather(target, made_on, seed, crops, rules)
+        predicted = forecast_weather(target, made_on, seed, crops, rules, int(state.get("aurora_from") or 0))
         from moon import moon_phase, crescent_side
         from rings import is_anniversary_day
 
@@ -2451,6 +2471,7 @@ def fresh_state(crops: dict | None = None, weather_seed: int | None = None, rule
         "days_per_season": days_per_season(crops),
         "weather": weather,
         "weather_seed": weather_seed,
+        "aurora_from": 0,
         "gold": int(crops.get("starting_gold", 80)),
         "inventory": inventory,
         "tiles": tiles,
@@ -5129,7 +5150,7 @@ def advance_day(state: dict, crops: dict, rules: dict | None = None) -> tuple[bo
     archive_journal_if_needed(state, crops)
     ensure_weather_seed(state, rules, crops)
     state["weather"] = weather_for_day(
-        state["day"], crops, rules, seed=int(state["weather_seed"])
+        state["day"], crops, rules, seed=int(state["weather_seed"]), state=state
     )
 
     for r, c, tile in iter_tiles(state):

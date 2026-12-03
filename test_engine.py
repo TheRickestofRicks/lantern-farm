@@ -17106,6 +17106,33 @@ class GuaranteedRunestoneFloorAndWinterAurora(unittest.TestCase):
                             forecast_weather(target, made_on, seed, self.crops, self.rules), "aurora"
                         )
 
+    def test_a_save_part_way_through_winter_keeps_its_past_and_gets_a_future_aurora(self):
+        from engine import weather_for_day, weather_forecast, guaranteed_aurora_day, ensure_weather_seed
+        no_guarantee = copy.deepcopy(self.rules)
+        no_guarantee["weather"]["guaranteed_aurora"] = []
+        for seed in (7, 99, 31337):
+            for today in (46, 50, 53, 59, 60):
+                state = self._state_for(seed, today)
+                state.pop("aurora_from", None)  # a save from before the guarantee
+                self.assertTrue(ensure_weather_seed(state, self.rules, self.crops))
+                self.assertEqual(state["aurora_from"], today + 1)
+                for d in range(46, today + 1):
+                    self.assertEqual(
+                        weather_for_day(d, self.crops, self.rules, seed=seed, state=state),
+                        weather_for_day(d, self.crops, no_guarantee, seed=seed),
+                    )
+                night = guaranteed_aurora_day(46, self.crops, self.rules, seed, state["aurora_from"])
+                if today == 60:
+                    self.assertIsNone(night)
+                    continue
+                self.assertGreater(night, today)
+                self.assertLessEqual(night, 60)
+                self.assertEqual(weather_for_day(night, self.crops, self.rules, seed=seed, state=state), "aurora")
+                shown = {i["day"]: i["weather"] for i in weather_forecast(state, self.crops, self.rules, days=7)}
+                if night in shown:
+                    self.assertEqual(shown[night], "aurora")
+                self.assertFalse(ensure_weather_seed(state, self.rules, self.crops))
+
     def test_other_seasons_have_no_guaranteed_aurora(self):
         from engine import guaranteed_aurora_day
         for day in (1, 16, 31):

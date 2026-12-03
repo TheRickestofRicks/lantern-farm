@@ -147,7 +147,7 @@ Odds out of 100:
 
 The 7-day forecast is made fresh each morning. Tomorrow is right 90% of the time. That chance falls in a straight line to 50% on day 7. Misses are expected; they are not a bug.
 
-Every winter has one guaranteed aurora night. Its day is picked from the weather seed and the winter's first day, so it is stable across reloads; the weather table above still applies to every other day, so a winter can have more than one. The setting is `weather.guaranteed_aurora` in `rules.json` (a list of seasons, default `["winter"]`). The forecast shows the guaranteed night ahead of time, drawn with an aurora icon in the forecast strip and the top bar.
+Every winter has one guaranteed aurora night. Its day is picked from the weather seed and the winter's first day, so it is stable across reloads (a save that was already part-way through a winter when this was added stamps `aurora_from` and picks the night from the next day on, so past days never change); the weather table above still applies to every other day, so a winter can have more than one. The setting is `weather.guaranteed_aurora` in `rules.json` (a list of seasons, default `["winter"]`). The forecast shows the guaranteed night ahead of time, drawn with an aurora icon in the forecast strip and the top bar.
 
 Aurora nights are always forecast accurately, and they never appear as a mistaken forecast for some other day. An aurora is a clear night, made for work at the Creation Table.
 
