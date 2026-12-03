@@ -3354,6 +3354,7 @@ PAGE = r"""<!DOCTYPE html>
         if (act === "mine") return "M";
         if (act === "rest") return "R";
         if (act === "strike") return "K";
+        if (act === "fish") return "F";
         return "";
       }
       // List every action the engine says is legal from the tile you
@@ -5416,7 +5417,8 @@ PAGE = r"""<!DOCTYPE html>
         work = ' &middot; <kbd>P</kbd> plant'
           + ' &middot; <kbd>H</kbd> or <kbd>G</kbd> forage'
           + ' &middot; <kbd>C</kbd> chop'
-          + ' &middot; <kbd>U</kbd> unearth';
+          + ' &middot; <kbd>U</kbd> unearth'
+          + ((data && data.at_pond) ? ' &middot; <kbd>F</kbd> fish at the pond' : '');
       } else if (area === "mine") {
         work = ' &middot; <kbd>M</kbd> mine'
           + ' &middot; <kbd>R</kbd> rest'
@@ -5863,8 +5865,8 @@ PAGE = r"""<!DOCTYPE html>
       const xp = inv.xp || {};
       const levelEl = $("inventory-level");
       if (levelEl) {
-        const cap = xp.overall_cap || 60;
-        levelEl.textContent = "Overall level " + (xp.overall_level || 6) + "/" + cap +
+        const cap = xp.overall_cap || 70;
+        levelEl.textContent = "Overall level " + (xp.overall_level || 7) + "/" + cap +
           " — " + (xp.total_xp || 0) + " total XP.";
       }
       const gear = $("inventory-gear");
@@ -5897,7 +5899,7 @@ PAGE = r"""<!DOCTYPE html>
       if (skills) {
         skills.innerHTML = "";
         const rows = (xp.skills) || {};
-        const order = ["mining", "woodcutting", "farming", "foraging", "fishing", "combat"];
+        const order = ["mining", "woodcutting", "farming", "foraging", "fishing", "magic", "combat"];
         order.forEach(function (name) {
           const rec = rows[name] || {level: 1, xp: 0, next: 0, into: 0};
           const row = document.createElement("div");
@@ -6221,6 +6223,12 @@ PAGE = r"""<!DOCTYPE html>
         unearthConfirm = false;
         plantPick = null;
         if (!needTurn()) return;
+        // F is fish at the pond (fertilize is never legal there), fertilize everywhere else.
+        if (lastData && lastData.at_pond) {
+          if (firstLegalCommand(["fish"])) actCmd("fish");
+          else showToast(lastData.fish_blocker || "You can't fish here right now.", false);
+          return;
+        }
         keyFertilize();
         return;
       }
@@ -7066,6 +7074,7 @@ def api_payload(
         "fish_book": __import__("fishing").book_pages(state, rules),
         "at_pond": bool(viewer and __import__("fishing").at_pond(state, viewer)),
         "pond_note": __import__("fishing").pond_summary(state, viewer, rules),
+        "fish_blocker": (__import__("fishing").fish_blocker(state, viewer, rules) if viewer else None),
         "crafting_book": _crafting_book_payload(state, crops, rules, viewer),
         "discovered_recipes": discovered_recipe_ids(state, rules),
         "year": year_for_day(int(state.get("day") or 1), crops),

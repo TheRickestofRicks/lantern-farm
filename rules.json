@@ -592,6 +592,10 @@
       "uncommon": 10,
       "rare": 20,
       "miss": 1
+    },
+    "magic": {
+      "ring": 50,
+      "energy_per_xp": 2
     }
   },
   "creation": {

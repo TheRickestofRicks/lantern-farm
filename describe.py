@@ -121,6 +121,21 @@ def _pack_line(state: dict, crops: dict | None, viewer: str | None) -> str:
     return "  " + ", ".join(parts) + (f"  · {empty} open slot(s)" if empty else "  · backpack is full")
 
 
+def _skills_lines(state: dict, viewer: str | None, rules: dict | None = None) -> list[str]:
+    """One line for the viewer's skills: overall level and each skill's level and XP."""
+    if not viewer:
+        return []
+    from xp import xp_view, SKILLS
+
+    view = xp_view(state, viewer, rules)
+    bits = []
+    for skill in SKILLS:
+        rec = view["skills"][skill]
+        tail = f"{rec['xp']} XP" if rec["capped"] else f"{rec['xp']} XP, {rec['next']} to next"
+        bits.append(f"{skill} {rec['level']} ({tail})")
+    return [f"Skills (overall {view['overall_level']}/{view['overall_cap']}): " + "; ".join(bits)]
+
+
 def _chest_heading(state: dict) -> str:
     from chest import chest_is_built, chest_display_name
     if not chest_is_built(state):
@@ -657,6 +672,7 @@ def describe_state(
         "Backpack:",
         _pack_line(state, crops, viewer),
         *_wearing_lines(state, crops, viewer),
+        *_skills_lines(state, viewer, rules),
         (_chest_heading(state) + ":"),
         _chest_line(state, crops),
         "",
@@ -738,6 +754,7 @@ def describe_state(
         "Fish sell at the stall, and the kitchen cooks any fish into grilled fish, or fish chowder with a potato and milk (the cheapest fish goes in first). "
         "Fishing has its own skill and XP (common 5, uncommon 10, rare 20, a miss 1). The Magic Fishing Rod is earned, not bought: a Magic enchant on the rod (fishing level 7, 10 runestones, 100 energy, at the Creation Table on an aurora night) adds bite chance, better odds of uncommon and rare fish, and 3 less energy a cast. "
         "`fishbook` (or `fish book`) shows the farm's shared fish book with season and weather notes. "
+        "Magic is the seventh skill (overall level is out of 70 and starts at 7). It earns 50 XP the first time each player puts on each Promise Ring (one ring per forging, once per player, never daily) and about 1 XP per 2 energy spent on an enchant (100 energy is 50 XP, the axe Yield's 50 is 25). It uses the same XP curve as the other skills, shown in the Skills line here and in the web skill panel; for now it unlocks nothing by itself (spells are still a roadmap idea). "
         "A planted or tilled plot may sprout a gentle weed at day turn; "
         "pluck it with `pluck <row> <col>` (5 energy, key Q) before the next "
         "day, or the plot grows weedy: weeds slow growth and wear the plant down. "

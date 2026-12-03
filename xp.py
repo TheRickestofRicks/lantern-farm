@@ -2,8 +2,8 @@
 
 Numbers live in a single ``xp`` table in ``rules.json`` so they are easy to
 tune. XP is granted during play from that table. Each skill's level is capped
-at 10; XP may still accumulate. Overall level is the sum of the six skill
-levels (each starts at 1), shown as N/60, and is capped at 60.
+at 10; XP may still accumulate. Overall level is the sum of the seven skill
+levels (each starts at 1), shown as N/70, and is capped at 70.
 """
 
 from __future__ import annotations
@@ -39,9 +39,15 @@ DEFAULT_XP = {
         "rare": 20,
         "miss": 1,
     },
+    # Magic: a flat amount the first time a player wears each Promise Ring (one per
+    # forging, once per player), and an enchant earns 1 XP per `energy_per_xp` energy spent.
+    "magic": {
+        "ring": 50,
+        "energy_per_xp": 2,
+    },
 }
 
-SKILLS = ("mining", "woodcutting", "farming", "combat", "foraging", "fishing")
+SKILLS = ("mining", "woodcutting", "farming", "combat", "foraging", "fishing", "magic")
 
 # Cumulative XP thresholds for levels 1 through 10.
 DEFAULT_LEVELS = [0, 40, 100, 200, 350, 550, 800, 1100, 1500, 2000]
@@ -130,6 +136,87 @@ def fishing_xp(rarity: str | None = "common", rules: dict | None = None) -> int:
     if key not in section:
         key = "common"
     return _amount(section, key, 5)
+
+
+def magic_ring_xp(rules: dict | None = None) -> int:
+    """XP for wearing a Promise Ring for the first time (per ring, per player)."""
+    return _amount(_section("magic", rules), "ring", 50)
+
+
+def magic_enchant_xp(energy: int, rules: dict | None = None) -> int:
+    """XP for an enchant: about 1 XP per `energy_per_xp` energy spent (100 energy is 50 XP)."""
+    per = max(1, _amount(_section("magic", rules), "energy_per_xp", 2))
+    try:
+        spent = max(0, int(energy or 0))
+    except (TypeError, ValueError):
+        spent = 0
+    return spent // per
+
+
+def grant_ring_wear_xp(state: dict, player: str | None, stack: dict | None, rules: dict | None = None) -> int:
+    """Grant the one-time Magic XP for putting on a Promise Ring. Returns the XP granted.
+
+    A ring is identified by its forging mark (forged_<day>, shared by the pair), recorded per
+    player in ``magic_rings`` on their slot, so taking it off and on again earns nothing.
+    """
+    if not player or not isinstance(stack, dict):
+        return 0
+    from gear import PROMISE_RING
+    from engine import player_slot
+
+    if stack.get("item") != PROMISE_RING:
+        return 0
+    mark = str(stack.get("enchant") or "forged_unknown")
+    slot = player_slot(state, player)
+    seen = slot.get("magic_rings")
+    if not isinstance(seen, list):
+        seen = []
+        slot["magic_rings"] = seen
+    if mark in seen:
+        return 0
+    seen.append(mark)
+    return grant_xp(state, player, "magic", magic_ring_xp(rules), rules)
+
+
+def migrate_magic(state: dict, rules: dict | None = None) -> bool:
+    """One-time catch-up for the Magic skill on saves that predate it. Idempotent.
+
+    - Each player already wearing a Promise Ring gets the ring XP once (recorded in
+      ``magic_rings``, so wearing it again later earns nothing).
+    - Enchants already logged in the event log (type "enchant") earn 1 XP per 2 energy
+      spent, read from that entry's energy before and after.
+    Rings still in a backpack are not counted: they earn the XP when first worn.
+    """
+    if not isinstance(state, dict) or state.get("magic_migrated"):
+        return False
+    players = state.get("players")
+    if not isinstance(players, dict) or not players:
+        return False
+    from gear import PROMISE_RING
+
+    for name, slot in players.items():
+        if not isinstance(slot, dict):
+            continue
+        ring = slot.get("ring")
+        if isinstance(ring, dict) and ring.get("item") == PROMISE_RING:
+            grant_ring_wear_xp(state, name, ring, rules)
+    log = state.get("event_log")
+    if isinstance(log, list):
+        for entry in log:
+            if not isinstance(entry, dict) or entry.get("type") != "enchant":
+                continue
+            who = entry.get("player")
+            energy = entry.get("energy")
+            if who not in players or not isinstance(energy, list) or len(energy) != 2:
+                continue
+            try:
+                spent = int(energy[0]) - int(energy[1])
+            except (TypeError, ValueError):
+                continue
+            if spent > 0:
+                grant_xp(state, who, "magic", magic_enchant_xp(spent, rules), rules)
+    state["magic_migrated"] = 1
+    return True
 
 
 def combat_xp(kind: str | None = "slime", rules: dict | None = None) -> int:
@@ -242,12 +329,12 @@ def skill_level(state: dict, player: str | None, skill: str, rules: dict | None 
 
 
 def overall_cap(rules: dict | None = None) -> int:
-    """Maximum overall level: skill cap times the number of skills (10 x 6 = 60)."""
+    """Maximum overall level: skill cap times the number of skills (10 x 7 = 70)."""
     return level_cap(rules) * len(SKILLS)
 
 
 def overall_level(state: dict, player: str | None, rules: dict | None = None) -> int:
-    """Sum of the six skill levels, starting at 6 and capped at 60."""
+    """Sum of the seven skill levels, starting at 7 and capped at 70."""
     total = sum(skill_level(state, player, skill, rules) for skill in SKILLS)
     return min(max(0, total), overall_cap(rules))
 

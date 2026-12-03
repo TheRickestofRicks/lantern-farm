@@ -169,7 +169,7 @@ This table is the single source of truth for open and finished work. High means 
 | Low | Tree seeds dropped from chopping | Rick (2026-11-28): later. Design: [Idea: tree seeds dropped from chopping](#idea-trees-drop-seeds-when-chopped-rick-2026-11-28). |
 | Low | Snow slows outdoor walking (and later snowshoes) | Walking a tile would cost 1 more energy on snowy days; hiking boots would not apply; snowshoes would cancel the penalty. Design: [Idea: snow slows walking](#idea-snow-slows-walking-rick-2026-11-28). |
 | Low | Player colours and tiny avatars | Colour presets or a typed hex, and later tiny SVG avatars. Design: [Idea: player colours and tiny avatars](#idea-player-colours-and-tiny-avatars-rick-2026-11-28). |
-| Low | Magic, rune altars, Shatter, waystones, and a homeward rune | Flavour and late-game identity, after fishing and the first runestones. Enchanting is already In. Still parked: healing and ranged spells, imbued altars, Shatter (splash mining), waystones, and a homeward rune. Design: [Idea: magic system](#idea-magic-system-rick-2026-11-27) and [Idea: rune altars in the mine](#idea-rune-altars-in-the-mine-rick-2026-11-27). |
+| Low | Magic, rune altars, Shatter, waystones, and a homeward rune | Flavour and late-game identity, after fishing and the first runestones. Enchanting is already In, and the Magic skill is In (2026-12-03: seventh skill, XP from Promise Rings and enchants; it unlocks nothing yet, so spell and altar unlocks would be tied to Magic level when built). Still parked: healing and ranged spells, imbued altars, Shatter (splash mining), waystones, and a homeward rune. Design: [Idea: magic system](#idea-magic-system-rick-2026-11-27) and [Idea: rune altars in the mine](#idea-rune-altars-in-the-mine-rick-2026-11-27). |
 | Low | Jewellery follow-ups (aurora music, cozy renewal, rings as gifts, further moon-phase jewellery) | Promise Rings, Ringbearer's Call, the ring of self-reliance, and the moon cycle are In. These are the remaining flavour notes. Design: [Rings, jewellery and the moon](#rings-jewellery-and-the-moon-agreed-with-rick-2026-11-27) and [Idea: aurora nights and the ring](#idea-aurora-nights-and-the-ring-rick-2026-11-28-in-2026-12-02-the-promise-ring-ringbearers-call-and-the-anniversary-reminder-are-built-see-in-2026-12-02-aurora-music-and-the-optional-cozy-renewal-moment-are-still-open). |
 | Low | Solar flares as a later rare event | Parked until sprinklers are In, then as a rare later event, not the first drought. Design: [Idea: solar flares](#idea-solar-flares-rick-2026-11-29). |
 | Low | Bag of holding (rare, gold + 2 runestones at the Creation Table, 16 slots, not upgradeable) | Late-game comfort. Design: [Idea: bag of holding](#bag-of-holding-idea). |
@@ -453,6 +453,12 @@ Priority: tracked in the Priorities table.
 - Pits to Plums (silly spell, named after RuneScape's Bones to Bananas): turns all stone in your backpack into plums.
 - Speak with Creature (see befriending slimes) also belongs here. Lumen's suggestion: imbued rune kinds from the altars could fuel different schools of spells.
 
+### Built 2026-12-03: the Magic skill
+- Seventh skill; overall level starts at 7 and caps at 70. Same XP curve as the others.
+- XP: 50 for the first time each player wears each Promise Ring (once per ring per player), and 1 per 2 energy spent on an enchant. Saves were caught up once on load.
+- Nothing is unlocked by Magic level yet. The sketches above would hang off it when built: healing and ranged spells, Pits to Plums, Speak with Creature, waystones and the homeward rune. Not built, and no thresholds are chosen.
+- Open: Nimble (overall 10) and Travel (overall 20) were set for a 5-skill total of 50. At 70 they are easier relative to the cap; proportional values would be about 14 and 28.
+
 ## Idea: keepsake display case (Rick, 2026-11-27)
 Priority: tracked in the Priorities table.
 
@@ -515,7 +521,7 @@ Built 2026-12-03 (see docs/RULES.md, Fishing, for the full numbers). The design 
 - Fish: weights common 60, uncommon 25, rare 8; favourite weather ×2.5; storms and aurora ×3 rares; clear days ×1.5 commons and ×0.5 rares. Spring: minnow, sunfish, rainbow trout, golden carp. Summer: minnow, bluegill, catfish, largemouth bass, sturgeon. Autumn: perch, carp, pike, salmon. Winter ice set: smelt, burbot, lake trout, aurora char. Stall prices 4G to 120G.
 - Bait: dough bait (store 3G, commons only), worms (`dig worms` with a shovel on a farm plot, 10 energy, 35% clear / 50% cloud / 80% rain or storm, 2 when wet, none in winter, once per plot a day), and minnows (pike and sturgeon take only a minnow).
 - Rods: fishing rod 60G at the honour store; Magic Fishing Rod is a Creation Table enchant on an aurora night (fishing level 7, 10 runestones, 100 energy).
-- Fishing skill XP: common 5, uncommon 10, rare 20, a miss 1. Six skills now, so overall level caps at 60 and every player went up 1 overall.
+- Fishing skill XP: common 5, uncommon 10, rare 20, a miss 1. Fishing made six skills (cap 60); Magic made seven on the same day (cap 70, starts at 7).
 - Fish sell at the stall and cook at the kitchen (grilled fish, eat 30; fish chowder with a potato and milk, eat 62; cheapest fish first).
 - Fish book in the CLI (`fishbook`) and a web panel, with season, weather and bait notes, shared by the farm.
 - Overfishing: light weekly per-species pressure (see the sketch above).

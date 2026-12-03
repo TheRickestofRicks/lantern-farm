@@ -2,6 +2,9 @@
 
 ## 2026-12-03
 
+- Magic is the seventh skill, so overall level is out of 70 and starts at 7 (everyone's overall level goes up by 1 again). It uses the same XP curve. XP: 50 the first time each player puts on each Promise Ring (once per ring per player, never daily), and 1 XP per 2 energy spent on an enchant (Magic Rod 50, axe Yield 25). Saves from before this are caught up once on load: a Promise Ring already worn pays 50, and enchants already in the event log pay too (none in the current farm). Magic shows in the web skill panel and as a `Skills (overall N/70)` line in Text View, and unlocks nothing yet. Nimble (overall 10) and Travel (overall 20) are unchanged.
+- F is the web hotkey for Fish at the pond (F is still Fertilize on the farm; they can never both be legal). The Fish button shows `F` in its label, the key legend shows `F fish at the pond`, and F with no rod or bait says what is missing.
+- Fixed: the chestnut that drops on a chopped stump (and any bare forage chestnut) used the flat classic-style sprite in the Storybook pack. There is now a painted `overlays/forage_chestnut_painted.png`, and the manifest points forage_chestnut at it (the old file is kept, untouched). A new test checks every forage kind is painted art.
 - Fishing is in. The centre hills tile (row 2 col 2) is now a pond. On older farms, a tree or log that stood there moves to the first empty hills tile, or onto a plain stump (that stump's wood is left on the pond bank). Forage that grew there is left on the bank.
 - With a fishing rod (honour store, 60G) in your hands or backpack, `fish` at the pond casts with your leftmost bait. Each cast spends one bait and 10 energy (15 in a storm). The legal action and the web button name the bait, the energy, the minutes and the bite chance, e.g. `fish (worm, 10 energy, 20 min, about 50% bite)`.
 - Bait:

@@ -469,6 +469,10 @@ def equip_from_pack(
     set_gear(state, player, dest, src)
     sync_inventory_view(state, rules)
     label = item_label(item, state=state)
+    if dest == SLOT_RING and item == PROMISE_RING:
+        # Magic XP, once per ring per player (first time it is put on).
+        from xp import grant_ring_wear_xp
+        grant_ring_wear_xp(state, player, src, rules)
     if dest == SLOT_HANDS:
         return True, f"You take the {label} in your hands."
     if dest == SLOT_BOOTS:

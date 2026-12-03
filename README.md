@@ -84,10 +84,19 @@ Minnows are a catch and a bait; pike and sturgeon want one. Rain brings more
 bites, storms bring rare fish, and clear days favour commons. Each season has
 3 to 5 fish; in winter the pond freezes and you ice fish for a separate winter
 set. Fish sell at the stall and cook into grilled fish or fish chowder.
-Fishing is the sixth skill, so overall level now caps at 60. The Magic
+Fishing is a skill, and so is Magic (the seventh, see below), so overall
+level is out of 70. In the web, **F** fishes at the pond (and fertilizes on
+the farm); the button reads `Fish with worm (…, F)`. The Magic
 Fishing Rod is earned at the Creation Table on an aurora night (fishing
 level 7, 10 runestones). `python3 cli.py fishbook` (or `fish book` in play)
 shows the farm's fish book. Full numbers are in docs/RULES.md (Fishing).
+
+**Magic** is the seventh skill (overall level starts at 7 and caps at 70). It
+earns 50 XP the first time each player puts on each Promise Ring (once per
+ring per player, never daily) and about 1 XP per 2 energy spent on an
+enchant (the Magic Rod's 100 energy is 50 XP, the axe Yield's 50 is 25). It
+uses the same XP curve as every other skill and is shown in the web skill
+panel and the Skills line in `look`. It does not unlock anything yet.
 
 `look` always names the area you are in, summarises the other areas,
 and says where the other player is standing. The web page keeps those

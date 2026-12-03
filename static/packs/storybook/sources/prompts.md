@@ -243,3 +243,20 @@ New files only; no existing art was changed.
 - Prompt pattern: "Storybook ink-and-watercolour illustration of a single
   <fish>, side view, soft warm paper colours, fine ink outline, gentle
   shading, centred, on a flat solid magenta (#FF00FF) background, no text."
+
+## Forage chestnut, painted (2026-12-03)
+
+`overlays/forage_chestnut.png` was a flat vector-style sprite that did not match
+the painted forage overlays (berry, onion, mushrooms), so it showed up as
+"classic" art on a chopped stump. It is left untouched on disk; the manifest's
+`forage_chestnut` now points at the new `overlays/forage_chestnut_painted.png`.
+
+- Prompt: "Storybook ink-and-watercolour game sprite of a small foraged pair of
+  chestnuts lying together on the ground: on the left a green spiky chestnut
+  burr split open showing a glossy mahogany-brown nut inside, on the right one
+  loose glossy brown chestnut with a pale tan base patch ... on a flat solid
+  magenta (#FF00FF) background, no text, no ground, no shadow." (references:
+  `items/chestnut.png`, `overlays/forage_wild_berry.png`)
+- `originals/forage_chestnut_painted.jpg` is the generated image;
+  `forage_chestnut_key.py` keys the background out and places the cluster in
+  the bottom-left of the 512px tile, clear of the stump.

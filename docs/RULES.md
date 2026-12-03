@@ -325,7 +325,7 @@ The boarded mine entrance is on the north-centre hill (row 1, column 2). Finding
 
 The centre hills tile (row 2, column 2) is a pond. Older farms get it on load: a tree or mushroom log that stood there moves to the first empty hills tile (or replaces a plain stump, whose wood is left on the pond bank), and any forage there is left on the bank.
 
-**Casting.** Stand on the pond with a fishing rod in your hands or backpack and bait in your backpack, then `fish`. A cast always uses your leftmost bait and spends one of it, catch or not. The legal action names the bait, its energy, minutes, and the bite chance, for example `fish (worm, 10 energy, 20 min, about 50% bite)`; the web button reads `Fish with worm (...)`. Move a different bait left in the backpack to use it. `fish worm` is accepted only when worm is already the leftmost bait.
+**Casting.** In the web, **F** casts (F is Fertilize on the farm and Fish at the pond; if you can't cast, it says why). Stand on the pond with a fishing rod in your hands or backpack and bait in your backpack, then `fish`. A cast always uses your leftmost bait and spends one of it, catch or not. The legal action names the bait, its energy, minutes, and the bite chance, for example `fish (worm, 10 energy, 20 min, about 50% bite)`; the web button reads `Fish with worm (...)`. Move a different bait left in the backpack to use it. `fish worm` is accepted only when worm is already the leftmost bait.
 
 **Energy.** A cast costs 10 energy, 15 in a storm. The Magic Fishing Rod takes 3 off.
 
@@ -395,8 +395,8 @@ Enchanting happens only on an aurora night, at the table:
 |---|---|---|---|---|
 | Improved Yield | Pickaxe | Mining level 5 | 5 runestones, 50 energy | 25% chance of +1 ore; +5 quartz chance |
 | Superior Yield | Pickaxe | Mining level 10 | 10 runestones, 100 energy | 50% chance of +1 ore; +10 quartz chance. Replaces Improved Yield. |
-| Nimble | Boots you are wearing | Overall level 10 (out of 60) | 10 runestones, 100 energy | Paid steps cost 1 less. Cabin walking stays free. |
-| Travel | Boots you are wearing | Overall level 20 (out of 60) | 15 runestones, 100 energy | Keeps Nimble's energy discount; walking takes 0 minutes (energy is still spent). Replaces Nimble. Shown as Travel Boots. |
+| Nimble | Boots you are wearing | Overall level 10 (out of 70) | 10 runestones, 100 energy | Paid steps cost 1 less. Cabin walking stays free. |
+| Travel | Boots you are wearing | Overall level 20 (out of 70) | 15 runestones, 100 energy | Keeps Nimble's energy discount; walking takes 0 minutes (energy is still spent). Replaces Nimble. Shown as Travel Boots. |
 | Yield | Axe (hands or backpack) | Woodcutting level 5 | 5 runestones, 50 energy | Guaranteed +1 wood per chop (3-4 total). |
 
 Carving rings (also at the table, see Rings and the moon below) needs Pure Runestone Ore.
@@ -483,7 +483,7 @@ Rows and columns are 1-indexed. Row 1 is the top, column 1 is the left.
 
 ## Skills
 
-There are six skills, each capped at level 10. Overall level is the sum of the six (it starts at 6 and caps at 60). Fishing became the sixth skill on 2026-12-03, so every player's overall level went up by 1 that day. Thresholds for levels 1–10 are 0, 40, 100, 200, 350, 550, 800, 1100, 1500, and 2000 XP.
+There are seven skills, each capped at level 10. Overall level is the sum of the seven (it starts at 7 and caps at 70). Fishing became the sixth skill and Magic the seventh on 2026-12-03, so every player's overall level went up by 2 that day (by 3 with the Promise Ring catch-up below). Nimble (overall 10) and Travel (overall 20) were not moved. Thresholds for levels 1–10 are 0, 40, 100, 200, 350, 550, 800, 1100, 1500, and 2000 XP.
 
 | Skill | XP |
 |---|---|
@@ -493,6 +493,9 @@ There are six skills, each capped at level 10. Overall level is the sum of the s
 | Foraging | 3 per pick |
 | Combat | 10 per slime |
 | Fishing | Common fish 5, uncommon 10, rare 20; a cast with no catch 1 |
+| Magic | 50 the first time each player puts on each Promise Ring (a ring is one forging, `forged_<day>`; wearing it again earns nothing; a ring of a later forging earns again). An enchant earns 1 per 2 energy spent: Magic Rod 50 (100 energy), Superior Yield and Nimble and Travel 50, Improved Yield and the axe Yield 25 (50 energy). Ring carving earns none. Magic unlocks nothing yet. |
+
+Saves from before Magic existed were caught up once on load: a Promise Ring already being worn paid its 50, and enchants already in the event log paid 1 XP per 2 energy they cost. A ring still in a backpack pays when it is first worn.
 
 ---
 

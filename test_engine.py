@@ -7219,14 +7219,14 @@ class FarmPlotActionsArea(unittest.TestCase):
 
 
 class HillsHotkeysWeb(unittest.TestCase):
-    def _run(self, payload, html):
+    def _run(self, payload, html, runner_name="hills-hotkeys.test.js"):
         import shutil
         import subprocess
         import tempfile
         node = shutil.which("node")
         if not node:
             self.skipTest("node is not installed")
-        runner = Path(__file__).resolve().parent / "tests" / "hills-hotkeys.test.js"
+        runner = Path(__file__).resolve().parent / "tests" / runner_name
         self.assertTrue(runner.is_file(), str(runner))
         with tempfile.TemporaryDirectory(prefix="lantern-hotkeys-jsdom-") as tmp:
             tmp = Path(tmp)
@@ -13135,10 +13135,10 @@ class MainRoundCreationInventoryAndSkills(unittest.TestCase):
         self.assertTrue(ok, msg)
         self.assertEqual(before - int(self.state["players"][P1]["energy"]), 4)
 
-        # Nimble needs overall 10 out of 60, aurora, table, 10 runestones, 100 energy.
-        # Six skills (fishing added): mining 10 plus five at 1 is overall 15.
+        # Nimble needs overall 10 out of 70, aurora, table, 10 runestones, 100 energy.
+        # Seven skills (fishing, then magic): mining 10 plus six at 1 is overall 16.
         grant_xp(self.state, P1, "mining", 2000, self.rules)
-        self.assertEqual(overall_level(self.state, P1, self.rules), 15)
+        self.assertEqual(overall_level(self.state, P1, self.rules), 16)
         self.state["weather"] = "aurora"
         inside(self.state, P1, "table")
         self.assertTrue(build_table(self.state, P1, self.rules)[0] or True)
@@ -13219,35 +13219,36 @@ class MainRoundCreationInventoryAndSkills(unittest.TestCase):
         self.assertGreaterEqual(player_xp_map(self.state, P1)["mining"], 2000)
         self.assertEqual(level_for_xp(1999, self.rules), 9)
         self.assertEqual(level_for_xp(2000, self.rules), 10)
-        self.assertEqual(overall_level(self.state, P1, self.rules), 15)
+        self.assertEqual(overall_level(self.state, P1, self.rules), 16)
         view = xp_view(self.state, P1, self.rules)
         self.assertTrue(view["skills"]["mining"]["capped"])
         self.assertEqual(view["level_cap"], 10)
-        self.assertEqual(view["overall_level"], 15)
-        self.assertEqual(view["overall_cap"], 60)
+        self.assertEqual(view["overall_level"], 16)
+        self.assertEqual(view["overall_cap"], 70)
 
-    def test_overall_level_is_the_sum_of_skill_levels_capped_at_sixty(self):
+    def test_overall_level_is_the_sum_of_skill_levels_capped_at_seventy(self):
         from xp import (
             grant_xp, overall_level, overall_cap, skill_level, xp_view, SKILLS,
         )
         from creation import enchant_info, ENCHANT_NIMBLE
         import web
 
-        self.assertEqual(len(SKILLS), 6)
+        self.assertEqual(len(SKILLS), 7)
         self.assertIn("fishing", SKILLS)
-        self.assertEqual(overall_cap(self.rules), 60)
-        self.assertEqual(overall_level(self.state, P1, self.rules), 6)
+        self.assertIn("magic", SKILLS)
+        self.assertEqual(overall_cap(self.rules), 70)
+        self.assertEqual(overall_level(self.state, P1, self.rules), 7)
         view = xp_view(self.state, P1, self.rules)
-        self.assertEqual(view["overall_level"], 6)
-        self.assertEqual(view["overall_cap"], 60)
-        # One skill at 5 (350 XP) plus five at 1 is overall 10 — Nimble's requirement.
-        grant_xp(self.state, P1, "mining", 350, self.rules)
-        self.assertEqual(skill_level(self.state, P1, "mining", self.rules), 5)
+        self.assertEqual(view["overall_level"], 7)
+        self.assertEqual(view["overall_cap"], 70)
+        # One skill at 4 (200 XP) plus six at 1 is overall 10 — Nimble's requirement.
+        grant_xp(self.state, P1, "mining", 200, self.rules)
+        self.assertEqual(skill_level(self.state, P1, "mining", self.rules), 4)
         self.assertEqual(overall_level(self.state, P1, self.rules), 10)
         self.assertEqual(int(enchant_info(ENCHANT_NIMBLE, self.rules).get("overall_level") or 0), 10)
         html = web.PAGE
-        self.assertIn('textContent = "Overall level " + (xp.overall_level || 6) + "/" + cap', html)
-        self.assertIn("xp.overall_cap || 60", html)
+        self.assertIn('textContent = "Overall level " + (xp.overall_level || 7) + "/" + cap', html)
+        self.assertIn("xp.overall_cap || 70", html)
 
     def test_aurora_is_rare_accurate_and_counts_as_clear(self):
         from engine import (
@@ -18000,3 +18001,190 @@ class Fishing20261203(unittest.TestCase):
         self.assertIn("A still hill pond", look)
         from hills import hills_summary
         self.assertIn("the pond is open for fishing", hills_summary(self.state))
+
+
+class MagicSkill20261203(unittest.TestCase):
+    """Magic, the seventh skill: Promise Ring and enchant XP, the catch-up migration, and where it shows."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = no_weed_rules()
+        self.state = fresh_state(self.crops, weather_seed=7, rules=self.rules)
+        self.state["current_player"] = P1
+        self.state["players"][P1]["energy"] = 200
+
+    def _ring(self, day):
+        return {"item": "promise_ring", "count": 1, "enchant": f"forged_{day}"}
+
+    def test_a_promise_ring_gives_50_magic_xp_once_per_ring_per_player(self):
+        from inventory import pack_of
+        from xp import player_xp_map, skill_level
+        from gear import gear_of, SLOT_RING
+        for _ in range(2):  # wear, remove, wear again
+            pack = pack_of(self.state, P1, self.rules)
+            idx = next((i for i, s in enumerate(pack) if not s), None)
+            pack[idx] = self._ring(55) if not any(s and s.get("item") == "promise_ring" for s in pack) else pack[idx]
+            ok, msg = do_action(self.state, self.crops, "wear promise ring", player=P1, rules=self.rules)
+            self.assertTrue(ok, msg)
+            self.assertEqual(player_xp_map(self.state, P1)["magic"], 50)
+            ok, msg = do_action(self.state, self.crops, "remove ring", player=P1, rules=self.rules)
+            self.assertTrue(ok, msg)
+        self.assertEqual(skill_level(self.state, P1, "magic", self.rules), 2)
+        # The partner's ring from the same forging earns the partner their own 50.
+        pack = pack_of(self.state, P2, self.rules)
+        pack[0] = self._ring(55)
+        self.state["current_player"] = P2
+        ok, msg = do_action(self.state, self.crops, "wear promise ring", player=P2, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(player_xp_map(self.state, P2)["magic"], 50)
+        # A ring from a new forging is a different ring: another 50.
+        do_action(self.state, self.crops, "remove ring", player=P2, rules=self.rules)
+        pack = pack_of(self.state, P2, self.rules)
+        for i, slot in enumerate(pack):
+            if slot and slot.get("item") == "promise_ring":
+                pack[i] = None
+        pack[next(i for i, s in enumerate(pack) if not s)] = self._ring(90)
+        ok, msg = do_action(self.state, self.crops, "wear promise ring", player=P2, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(player_xp_map(self.state, P2)["magic"], 100)
+        # The self-reliance ring carries no magic XP.
+        from xp import grant_ring_wear_xp
+        self.assertEqual(grant_ring_wear_xp(self.state, P1, {"item": "ring_of_self_reliance", "count": 1}, self.rules), 0)
+
+    def test_enchants_grant_one_xp_per_two_energy(self):
+        from creation import install_creation_table
+        from inventory import add_to_pack, TOOL_AXE
+        from xp import grant_xp, player_xp_map, magic_enchant_xp
+        self.assertEqual(magic_enchant_xp(100, self.rules), 50)
+        self.assertEqual(magic_enchant_xp(50, self.rules), 25)
+        self.assertEqual(magic_enchant_xp(0, self.rules), 0)
+        install_creation_table(self.state)
+        inside(self.state, P1, "table")
+        self.state["weather"] = "aurora"
+        add_to_pack(self.state, P1, TOOL_AXE, 1, self.rules)
+        add_to_pack(self.state, P1, "runestone", 15, self.rules)
+        grant_xp(self.state, P1, "woodcutting", 2000, self.rules)
+        ok, msg = do_action(self.state, self.crops, "enchant axe yield", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(player_xp_map(self.state, P1)["magic"], 25)
+        # A refused enchant earns nothing.
+        ok, msg = do_action(self.state, self.crops, "enchant axe yield", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertEqual(player_xp_map(self.state, P1)["magic"], 25)
+
+    def test_migration_gives_worn_rings_and_logged_enchants_their_xp_once(self):
+        from xp import migrate_magic, player_xp_map
+        self.state["players"][P1]["ring"] = self._ring(55)
+        self.state["players"][P2]["pack"] = [self._ring(55), None, None, None]  # in a pack: not worn yet
+        self.state["event_log"] = [
+            {"n": 1, "player": P1, "type": "enchant", "energy": [200, 100], "details": {"cmd": "enchant rod magic"}},
+            {"n": 2, "player": P1, "type": "enchant", "energy": [90, 40], "details": {"cmd": "enchant axe yield"}},
+            {"n": 3, "player": P1, "type": "enchant", "energy": [60, 60], "details": {"cmd": "enchant axe yield"}},
+            {"n": 4, "player": P1, "type": "carve", "energy": [110, 70], "details": {}},
+        ]
+        self.assertTrue(migrate_magic(self.state, self.rules))
+        self.assertEqual(player_xp_map(self.state, P1)["magic"], 50 + 50 + 25)
+        self.assertEqual(player_xp_map(self.state, P2)["magic"], 0)
+        self.assertFalse(migrate_magic(self.state, self.rules))
+        self.assertEqual(player_xp_map(self.state, P1)["magic"], 125)
+        # Wearing the ring that was already counted does not pay again.
+        from xp import grant_ring_wear_xp
+        self.assertEqual(grant_ring_wear_xp(self.state, P1, self._ring(55), self.rules), 0)
+        # migrate_state runs it on load, once.
+        state2 = fresh_state(self.crops, weather_seed=7, rules=self.rules)
+        state2["players"][P1]["ring"] = self._ring(55)
+        state2.pop("magic_migrated", None)
+        migrate_state(state2, self.rules)
+        migrate_state(state2, self.rules)
+        self.assertEqual(player_xp_map(state2, P1)["magic"], 50)
+
+    def test_magic_shows_in_the_text_view_and_the_web_skill_panel(self):
+        from describe import describe_state
+        import web
+        from xp import grant_xp
+        grant_xp(self.state, P1, "magic", 50, self.rules)
+        look = describe_state(self.state, self.crops, viewer=P1)
+        self.assertIn("Skills (overall 8/70):", look)
+        self.assertIn("magic 2 (50 XP, 50 to next)", look)
+        self.assertIn("Magic is the seventh skill", look)
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        self.assertEqual(payload["inventory"]["xp"]["skills"]["magic"]["level"], 2)
+        self.assertEqual(payload["inventory"]["xp"]["overall_cap"], 70)
+        self.assertIn('"fishing", "magic", "combat"', web.PAGE)
+
+    def test_nimble_and_travel_thresholds_are_unchanged_out_of_seventy(self):
+        from creation import enchant_info, ENCHANT_NIMBLE, ENCHANT_TRAVEL
+        self.assertEqual(int(enchant_info(ENCHANT_NIMBLE, self.rules).get("overall_level") or 0), 10)
+        self.assertEqual(int(enchant_info(ENCHANT_TRAVEL, self.rules).get("overall_level") or 0), 20)
+
+
+class FishHotkeyAndForageArt20261203(unittest.TestCase):
+    """F fishes at the pond; the chestnut forage art is painted, not the flat sprite."""
+
+    _run = HillsHotkeysWeb._run  # the same jsdom runner, with another script
+
+    def _pond_state(self, bait=True):
+        import web
+        from hills import set_player_place, AREA_HILLS
+        from inventory import add_to_pack
+        crops = load_crops()
+        rules = load_rules()
+        state = fresh_state(crops, weather_seed=1, rules=rules)
+        state["current_player"] = P1
+        state["players"][P1]["energy"] = 80
+        state["season"] = "spring"
+        state["weather"] = "sun"
+        set_player_place(state, P1, AREA_HILLS, 2, 2)
+        add_to_pack(state, P1, "fishing_rod", 1, rules)
+        if bait:
+            add_to_pack(state, P1, "worm", 2, rules)
+        return web.api_payload(state, crops, player=P1), web.render_page(viewer=P1)
+
+    def test_f_casts_at_the_pond_and_the_legend_and_button_say_so(self):
+        payload, html = self._pond_state()
+        self.assertIn("fish", payload["actions"])
+        data = self._run(payload, html, "fish-hotkey.test.js")
+        self.assertEqual(data["commands"], ["fish"], data)
+        self.assertRegex(data["keysText"].lower(), r"\bf\b fish at the pond")
+        self.assertTrue(any(b.startswith("Fish with worm (") and b.endswith(", F)") for b in data["buttons"]), data["buttons"])
+
+    def test_f_at_the_pond_without_bait_explains_instead_of_casting(self):
+        payload, html = self._pond_state(bait=False)
+        self.assertNotIn("fish", payload["actions"])
+        data = self._run(payload, html, "fish-hotkey.test.js")
+        self.assertEqual(data["commands"], [])
+        self.assertIn("bait", data["toast"].lower())
+
+    def test_f_is_still_fertilize_on_the_farm_and_every_other_key_is_unique(self):
+        import re
+        import web
+        html = web.PAGE
+        self.assertIn('<kbd>F</kbd> fertilize', html)
+        self.assertIn('<kbd>F</kbd> fish at the pond', html)
+        letters = re.findall(r'if \(letter === "([a-z])"\)', html)
+        self.assertEqual(sorted(set(letters)), sorted(letters), "each letter key has one handler")
+        self.assertIn("if (lastData && lastData.at_pond)", html)
+
+    def test_every_forage_kind_has_painted_storybook_art(self):
+        from PIL import Image
+        from hills import FORAGE_INFO
+        from packs import load_manifest, layers_for_key
+        man = load_manifest("storybook")
+        root = Path(__file__).resolve().parent / "static/packs/storybook"
+        for kind in FORAGE_INFO:
+            rel = man["overlays"].get(f"forage_{kind}")
+            self.assertTrue(rel, kind)
+            path = root / rel
+            self.assertTrue(path.is_file(), kind)
+            im = Image.open(path).convert("RGBA")
+            self.assertEqual(im.size, (512, 512), kind)
+            im = im.crop(im.getbbox())
+            colours = {(r // 4, g // 4, b // 4) for r, g, b, a in im.getdata() if a > 200}
+            # The old flat chestnut sprite has ~400 colours; painted art has thousands.
+            self.assertGreater(len(colours), 800, f"{kind} looks like flat classic art")
+            for ground in ("hills_grass", "hillside", "hills_grass_snow", "hillside_snow"):
+                for tree in ("", "_tree_chestnut_stump", "_tree_oak_young", "_tree_mushroom_log"):
+                    self.assertTrue(layers_for_key(f"{ground}{tree}_forage_{kind}", man), (ground, tree, kind))
+        self.assertEqual(man["overlays"]["forage_chestnut"], "overlays/forage_chestnut_painted.png")
+        # The flat original is kept on disk, untouched, as a fallback.
+        self.assertTrue((root / "overlays/forage_chestnut.png").is_file())

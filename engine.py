@@ -3083,6 +3083,9 @@ def migrate_state(state: dict, rules: dict | None = None) -> bool:
         from town import migrate_town
         if migrate_town(state, rules):
             changed = True
+        from xp import migrate_magic
+        if migrate_magic(state, rules):
+            changed = True
         return changed
     apply_new_day_turns(state, rules)
     from hills import migrate_hills
@@ -8209,6 +8212,9 @@ def _do_action_core(
         ok, msg = do_enchant(state, actor, args, rules, crops)
         if ok and cost:
             player_slot(state, actor)["energy"] = energy - cost
+        if ok and cost:
+            from xp import grant_xp, magic_enchant_xp
+            grant_xp(state, actor, "magic", magic_enchant_xp(cost, rules), rules)
         return ok, msg
     if verb == "carve":
         from rings import (
