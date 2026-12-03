@@ -15064,8 +15064,9 @@ class RingbearersCall(unittest.TestCase):
         self.assertTrue(payload["ring_call"]["ready"])
         self.assertIn("call ringbearer", payload["actions"])
         html = web.render_page(viewer=P1)
-        self.assertIn("function renderRingCall", html)
-        self.assertIn("call ringbearer", html)
+        self.assertNotIn("function renderRingCall", html)
+        self.assertNotIn("ring-call-btn", html)
+        self.assertNotIn("Call ringbearer (free)", html)
 
 
 class CabinBeds20261202(unittest.TestCase):
@@ -17141,7 +17142,7 @@ class GuaranteedRunestoneFloorAndWinterAurora(unittest.TestCase):
         import web
         html = web.PAGE
         start = html.index("function forecastIcon")
-        body = html[start:html.index("function renderRingCall", start)]
+        body = html[start:html.index("function moonIcon", start)]
         self.assertIn('kind === "aurora"', body)
         self.assertLess(body.index('kind === "aurora"'), body.index('<circle cx="16" cy="16" r="7"'))
         self.assertIn("viewBox=\"0 0 32 32\"", body)

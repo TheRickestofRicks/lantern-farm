@@ -2929,23 +2929,6 @@ PAGE = r"""<!DOCTYPE html>
       }
       return '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="7" fill="#e8b86a"/><path d="M16 4 v4 M16 24 v4 M4 16 h4 M24 16 h4 M7 7 l3 3 M22 22 l3 3 M7 25 l3-3 M22 10 l3-3" stroke="#e8b86a" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>';
     }
-    function renderRingCall(data) {
-      // A Ringbearer's Call button next to the status line, only while a charge can be used.
-      const status = $("status");
-      if (!status) return;
-      const old = $("ring-call-btn");
-      if (old) old.remove();
-      const acts = (data && data.actions) || [];
-      if (!(data && data.your_turn && acts.indexOf("call ringbearer") >= 0)) return;
-      const b = document.createElement("button");
-      b.type = "button";
-      b.id = "ring-call-btn";
-      b.className = "btn";
-      b.textContent = "Call ringbearer (free)";
-      b.title = "Ringbearer's Call: teleport to your partner. One charge a year, it refreshes on your Promise Ring anniversary.";
-      b.addEventListener("click", function () { actCmd("call ringbearer"); });
-      status.appendChild(b);
-    }
     function moonIcon(phase, side) {
       // Small inline SVG for the five phases. Lit part is cream, dark part is a deep blue disc.
       // Dark crescent alternates: odd cycles lit on the left, even cycles on the right.
@@ -3093,7 +3076,6 @@ PAGE = r"""<!DOCTYPE html>
         "<span class='playing-as'>Playing as " + displayName(PLAYER) +
           (data.your_turn ? "" : " — waiting, it's " + displayName(current) + "'s turn") +
         "</span>";
-      renderRingCall(data);
       renderBackpack(data);
       renderRecipeBook(data);
       renderCraftingBook(data);
