@@ -6509,6 +6509,28 @@ def _tool_shop_catalog(state: dict, rules: dict | None = None) -> dict:
         "unique": False,
         "description": hike_info.get("description") or "",
     }
+    from inventory import tool_shop_items, tool_shop_price
+    for item in tool_shop_items(rules):
+        info = TOOLS.get(item) or {}
+        price = tool_shop_price(item, rules)
+        if price is None:
+            continue
+        out[item] = {
+            "name": info.get("name") or item.replace("_", " "),
+            "name_plural": info.get("name_plural") or "",
+            "shop_name": info.get("name") or item.replace("_", " "),
+            "stock": "",
+            "seed_price": int(price),
+            "price": int(price),
+            "sell_price": None,
+            "available": True,
+            "affordable": gold >= int(price),
+            "unique": False,
+            "description": (
+                f"A basic {info.get('name') or item.replace('_', ' ')}. "
+                "The store sells these if one is lost."
+            ),
+        }
     if not pickaxe_unlocked(state) or pickaxe_count(state, rules) >= 2:
         return out
     price = pickaxe_price(rules)

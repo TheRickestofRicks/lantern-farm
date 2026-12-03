@@ -1322,6 +1322,9 @@ class ConfigAndMCP(unittest.TestCase):
         self.assertTrue(ok, msg)
         ok, msg = mcp_server.farm_do(p1, "till 1 1")
         self.assertTrue(ok, msg)
+        # Only one starting can; leave it on the plot for the other player.
+        ok, msg = mcp_server.farm_do(p1, "drop watering_can 1")
+        self.assertTrue(ok, msg)
         # Second look as p1 should show the tilled plot.
         look = mcp_server.farm_look(p1, path=path)
         self.assertIn("tilled", look.lower())
@@ -1334,17 +1337,9 @@ class ConfigAndMCP(unittest.TestCase):
         # It is now the other player's turn on the temp save, not the live one.
         ok, msg = mcp_server.farm_do(p1, "water 1 1")
         self.assertFalse(ok)
-        ok, msg = mcp_server.farm_do(p2, "enter cabin")
-        self.assertTrue(ok, msg)
-        ok, msg = mcp_server.farm_do(p2, "move to 1 2")
+        ok, msg = mcp_server.farm_do(p2, "move to 1 1")
         self.assertTrue(ok, msg)
         ok, msg = mcp_server.farm_do(p2, "take watering_can")
-        self.assertTrue(ok, msg)
-        ok, msg = mcp_server.farm_do(p2, "move to 3 1")
-        self.assertTrue(ok, msg)
-        ok, msg = mcp_server.farm_do(p2, "leave cabin")
-        self.assertTrue(ok, msg)
-        ok, msg = mcp_server.farm_do(p2, "move to 1 1")
         self.assertTrue(ok, msg)
         ok, msg = mcp_server.farm_do(p2, "water 1 1")
         self.assertTrue(ok, msg)
@@ -3308,7 +3303,7 @@ class PackChestAndCraft(unittest.TestCase):
         row, col = build_tile(self.rules)
         floor = ground_of(self.state, AREA_CABIN, row, col)
         self.assertEqual(stack_count(floor, TOOL_HOE), 1)
-        self.assertEqual(stack_count(floor, TOOL_CAN), 2)
+        self.assertEqual(stack_count(floor, TOOL_CAN), 1)
         self.assertEqual(stack_count(floor, TOOL_SHOVEL), 1)
         self.assertEqual(stack_count(floor, TOOL_AXE), 1)
         self.assertEqual(stack_count(floor, "strawberry_seed"), 2)
@@ -3441,7 +3436,7 @@ class PackChestAndCraft(unittest.TestCase):
         self.assertEqual(item_count(loaded, "strawberry_seed"), 3)
         self.assertEqual(stack_count(chest_of(loaded), "kabocha"), 1)
         self.assertEqual(item_count(loaded, TOOL_HOE), 1)
-        self.assertEqual(item_count(loaded, TOOL_CAN), 2)
+        self.assertEqual(item_count(loaded, TOOL_CAN), 1)
         for player in (P1, P2):
             if player in (loaded.get("players") or {}):
                 self.assertTrue(all(s is None for s in pack_of(loaded, player)))
@@ -12660,7 +12655,7 @@ class ChestBuildingAndWindow(unittest.TestCase):
         row, col = build_tile(self.rules)
         floor = ground_of(self.state, AREA_CABIN, row, col)
         self.assertEqual(stack_count(floor, TOOL_HOE), 1)
-        self.assertEqual(stack_count(floor, TOOL_CAN), 2)
+        self.assertEqual(stack_count(floor, TOOL_CAN), 1)
         self.assertEqual(stack_count(floor, TOOL_AXE), 1)
         self.assertEqual(stack_count(floor, TOOL_SHOVEL), 1)
         inside(self.state, P1, "chest")
@@ -12671,7 +12666,7 @@ class ChestBuildingAndWindow(unittest.TestCase):
         self.assertIn("floor go into the chest", msg.lower())
         chest = chest_of(self.state, self.rules)
         self.assertEqual(stack_count(chest, TOOL_HOE), 1)
-        self.assertEqual(stack_count(chest, TOOL_CAN), 2)
+        self.assertEqual(stack_count(chest, TOOL_CAN), 1)
         self.assertEqual(stack_count(chest, TOOL_AXE), 1)
         self.assertEqual(stack_count(chest, TOOL_SHOVEL), 1)
         self.assertEqual(stack_count(chest, "strawberry_seed"), 2)
@@ -17159,3 +17154,154 @@ class GuaranteedRunestoneFloorAndWinterAurora(unittest.TestCase):
             src = fh.read()
         self.assertIn("guaranteed aurora night", src)
         self.assertIn("full runestone floor", src)
+
+
+class StoreToolsGiveAndTableMessage(unittest.TestCase):
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=7, rules=self.rules)
+
+    def test_new_games_start_with_one_watering_can(self):
+        from inventory import starting_tool_counts, TOOL_CAN, TOOL_HOE, world_item_count
+        counts = starting_tool_counts(self.rules)
+        self.assertEqual(counts[TOOL_CAN], 1)
+        self.assertEqual(counts[TOOL_HOE], 1)
+        self.assertEqual(world_item_count(self.state, TOOL_CAN, self.rules), 1)
+
+    def test_honour_store_sells_basic_tools_at_set_prices(self):
+        from inventory import TOOL_HOE, TOOL_CAN, TOOL_AXE, TOOL_SHOVEL, pack_has, tool_shop_price
+        from engine import shop_listing, format_legal_action
+        listing = shop_listing(self.crops, self.state["season"], self.rules, state=self.state)
+        for item, price in ((TOOL_HOE, 20), (TOOL_CAN, 25), (TOOL_SHOVEL, 20), (TOOL_AXE, 25)):
+            self.assertIn(item, listing)
+            self.assertEqual(tool_shop_price(item, self.rules), price)
+        at_town(self.state, P1, "store")
+        actions = legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertIn("buy hoe 1", actions)
+        self.assertIn("buy watering_can 1", actions)
+        line = format_legal_action("buy hoe 1", self.state, self.crops, P1, self.rules)
+        self.assertIn("20", line)
+        gold = int(self.state["gold"])
+        ok, msg = do_action(self.state, self.crops, "buy watering can 1", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(int(self.state["gold"]), gold - 25)
+        self.assertTrue(pack_has(self.state, P1, TOOL_CAN, 1, self.rules))
+        self.assertIn("watering can", msg.lower())
+        import web
+        tools = (web.api_payload(self.state, self.crops, player=P1).get("tools") or {})
+        self.assertEqual(int((tools.get("hoe") or {}).get("price") or 0), 20)
+        self.assertEqual(int((tools.get("axe") or {}).get("price") or 0), 25)
+
+    def test_walking_to_the_table_uses_the_current_stage_name(self):
+        from creation import install_crafting_table, install_creation_table
+        from cabin import CABIN_TABLE
+        inside(self.state, P1, "door")
+        ok, msg = do_action(self.state, self.crops, f"move to {CABIN_TABLE[0]} {CABIN_TABLE[1]}", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertNotIn("Creation Table", msg)
+        self.assertNotIn("Crafting Table", msg)
+        self.assertIn("row 2 col 2", msg)
+        inside(self.state, P1, "door")
+        install_crafting_table(self.state)
+        ok, msg = do_action(self.state, self.crops, f"move to {CABIN_TABLE[0]} {CABIN_TABLE[1]}", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("Crafting Table", msg)
+        self.assertNotIn("Creation Table", msg)
+        inside(self.state, P1, "door")
+        install_creation_table(self.state)
+        ok, msg = do_action(self.state, self.crops, f"move to {CABIN_TABLE[0]} {CABIN_TABLE[1]}", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("Creation Table", msg)
+
+    def test_take_and_drop_name_a_can_tier_and_refuse_a_bare_name_when_mixed(self):
+        from inventory import add_to_pack, TOOL_CAN, pack_of, add_to_chest
+        from chest import install_built_chest
+        from cabin import CABIN_CHEST
+        from hills import set_player_place, AREA_CABIN
+        from mine import tool_tier
+        install_built_chest(self.state, self.rules)
+        self.state["players"][P1]["pack"] = [None] * 4
+        add_to_pack(self.state, P1, TOOL_CAN, 1, self.rules, tier="basic")
+        add_to_pack(self.state, P1, TOOL_CAN, 1, self.rules, tier="copper")
+        set_player_place(self.state, P1, AREA_CABIN, *CABIN_CHEST)
+        ok, msg = do_action(self.state, self.crops, "drop watering can 1", player=P1, rules=self.rules)
+        self.assertFalse(ok, msg)
+        self.assertIn("more than one", msg.lower())
+        self.assertIn("watering can (copper)", msg)
+        self.assertIn("watering can (basic)", msg)
+        ok, msg = do_action(self.state, self.crops, "drop watering can (copper) 1", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("copper watering can", msg)
+        left = [s for s in pack_of(self.state, P1, self.rules) if s and s["item"] == TOOL_CAN]
+        self.assertEqual([(s.get("tier") or "basic") for s in left], ["basic"])
+        add_to_chest(self.state, TOOL_CAN, 1, self.rules, tier="basic")
+        ok, msg = do_action(self.state, self.crops, "take watering can all", player=P1, rules=self.rules)
+        self.assertFalse(ok, msg)
+        self.assertIn("more than one", msg.lower())
+        ok, msg = do_action(self.state, self.crops, "take watering can (basic)", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(tool_tier(self.state, TOOL_CAN, player=P1), "basic")
+        # Prefix form still works for drop after putting a copper can back in the pack.
+        add_to_pack(self.state, P1, TOOL_CAN, 1, self.rules, tier="copper")
+        ok, msg = do_action(self.state, self.crops, "drop copper watering can 1", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("copper", msg)
+
+    def test_give_hands_an_item_to_a_partner_on_the_same_tile(self):
+        from inventory import add_to_pack, pack_has, TOOL_HOE, pack_of
+        from hills import set_player_place, AREA_FARM
+        self.state["players"][P1]["pack"] = [None] * 4
+        self.state["players"][P2]["pack"] = [None] * 4
+        add_to_pack(self.state, P1, TOOL_HOE, 1, self.rules)
+        set_player_place(self.state, P1, AREA_FARM, 1, 1)
+        set_player_place(self.state, P2, AREA_FARM, 1, 1)
+        self.state["current_player"] = P1
+        actions = legal_actions(self.state, self.crops, P1, self.rules)
+        expected = f"give hoe 1 to {N2}"
+        self.assertIn(expected, actions)
+        ok, msg = do_action(self.state, self.crops, expected, player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("gives", msg.lower())
+        self.assertTrue(pack_has(self.state, P2, TOOL_HOE, 1, self.rules))
+        self.assertFalse(pack_has(self.state, P1, TOOL_HOE, 1, self.rules))
+        log = " ".join(e.get("text") or "" for e in (self.state.get("log") or []))
+        self.assertIn("gives", log.lower())
+        types = [e.get("type") for e in (self.state.get("event_log") or [])]
+        self.assertIn("give", types)
+
+    def test_give_is_refused_when_the_backpack_is_full_or_they_are_apart(self):
+        from inventory import add_to_pack, TOOL_HOE, pack_has
+        from hills import set_player_place, AREA_FARM
+        self.state["players"][P1]["pack"] = [None] * 4
+        self.state["players"][P2]["pack"] = [None] * 4
+        add_to_pack(self.state, P1, TOOL_HOE, 1, self.rules)
+        add_to_pack(self.state, P1, "wood", 3, self.rules)
+        # Fill the partner's four slots so a hoe cannot fit.
+        for item in ("carrot", "turnip", "kabocha", "potato"):
+            add_to_pack(self.state, P2, item, 1, self.rules)
+        set_player_place(self.state, P1, AREA_FARM, 1, 1)
+        set_player_place(self.state, P2, AREA_FARM, 1, 1)
+        actions = legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertFalse(any(a.startswith("give hoe") for a in actions))
+        # wood can still stack if the partner has none and no empty slot? no, wood needs a slot too.
+        self.assertFalse(any(a.startswith("give ") for a in actions))
+        ok, msg = do_action(self.state, self.crops, f"give hoe 1 to {N2}", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("full", msg.lower())
+        self.assertTrue(pack_has(self.state, P1, TOOL_HOE, 1, self.rules))
+        set_player_place(self.state, P2, AREA_FARM, 1, 2)
+        # After moving them apart, even an empty pack would be refused; refill a slot so we test "not here".
+        ok, msg = do_action(self.state, self.crops, f"give hoe 1 to {N2}", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("isn't standing", msg.lower())
+        ok, msg = do_action(self.state, self.crops, f"give hoe 1 to {N1}", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("yourself", msg.lower())
+
+    def test_notes_mention_the_new_store_give_and_tier_rules(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "describe.py")) as fh:
+            src = fh.read()
+        self.assertIn("one watering can", src)
+        self.assertIn("give <item> <n> to <player>", src)
+        self.assertIn("watering can (copper)", src)

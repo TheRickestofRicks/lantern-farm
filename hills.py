@@ -997,13 +997,13 @@ def area_title(area: str | None, floor: int | None = None) -> str:
     return "the farm"
 
 
-def describe_place(area: str, row: int, col: int, floor: int | None = None) -> str:
+def describe_place(area: str, row: int, col: int, floor: int | None = None, state: dict | None = None) -> str:
     from engine import CABIN_ROW, CABIN_COL, position_name
 
     area = normalize_area(area)
     if area == AREA_CABIN:
         from cabin import describe_cabin_place
-        return describe_cabin_place(row, col)
+        return describe_cabin_place(row, col, state)
     if is_cabin_place(area, row, col):
         return f"the cabin, row {int(row)} col {int(col)}"
     here = position_name(row, col)

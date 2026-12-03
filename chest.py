@@ -409,7 +409,7 @@ def _pay_cost(state: dict, player: str, cost: dict[str, int], rules: dict | None
 def place_starting_goods(state: dict, crops: dict | None = None, rules: dict | None = None) -> bool:
     """Put starting tools and seeds on the cabin chest-site floor. Once only.
 
-    New games have no chest; the hoe, shovel, axe, two watering cans, and
+    New games have no chest; the hoe, shovel, axe, one watering can, and
     the starting strawberry seeds sit on the floor at row 1 col 2 (the
     tile where the chest is later built).
     """

@@ -2250,9 +2250,12 @@ def shop_listing(
             day = None
         if not season:
             season = state.get("season")
-    from inventory import equipment_shop_items, SLEEPING_BAG
+    from inventory import equipment_shop_items, SLEEPING_BAG, tool_shop_items
     items = shop_kinds(crops, season, day=day) + staple_shop_items(rules, season) + fertilizer_shop_items(season, rules)
     for item in equipment_shop_items(rules):
+        if item not in items:
+            items.append(item)
+    for item in tool_shop_items(rules):
         if item not in items:
             items.append(item)
     if state is not None:
@@ -3197,7 +3200,7 @@ def walk_player_home(
     chere = player_where(state, carrier)
     phere = player_where(state, passenger)
     if carea != parea or chere != phere:
-        where = describe_area_where(parea, *phere)
+        where = describe_area_where(parea, *phere, state=state)
         return False, (
             f"Stand on the same tile as {display_name(passenger)} ({where}), "
             "then carry them to bed."
@@ -4259,6 +4262,28 @@ def buy(state: dict, crops: dict, kind, n, player: str | None = None) -> tuple[b
         msg = _honour_buy_msg(player, "a pickaxe", price, where, state["gold"])
         log_append(state, msg, player)
         return True, msg
+    from inventory import tool_shop_items, tool_shop_price, is_tool
+    if picked and picked in tool_shop_items(load_rules()):
+        count, err = _parse_count(n)
+        if err:
+            return False, err
+        unit = tool_shop_price(picked, load_rules())
+        if unit is None:
+            return False, "The shop isn't selling that."
+        price = int(unit) * count
+        gold = int(state["gold"])
+        label = inv_item_name(picked, count, crops)
+        if gold < price:
+            return False, f"Not enough gold. {label} cost {price}G; you have {gold}G."
+        if player and not _player_at_honour_store(state, player):
+            return False, _honour_store_too_far()
+        state["gold"] = gold - price
+        prefer = "pack" if player and pack_space_for(state, player, picked, count) else "chest"
+        store_item(state, picked, count, player, prefer=prefer if player else "chest")
+        where = "the backpack" if prefer == "pack" and player else "the cabin chest"
+        msg = _honour_buy_msg(player, label, price, where, state["gold"])
+        log_append(state, msg, player)
+        return True, msg
     from inventory import (
         is_equipment,
         equipment_info,
@@ -5276,7 +5301,7 @@ def move_one(state: dict, player: str, direction: str, rules: dict | None = None
         slot["energy"] = energy - cost
         paid = f" ({cost} energy)" if cost else ""
         msg = (
-            f"{display_name(player)} walks {word} to {describe_area_place(dest_area, dest_r, dest_c)}{paid}."
+            f"{display_name(player)} walks {word} to {describe_area_place(dest_area, dest_r, dest_c, state=state)}{paid}."
         )
         if hit:
             msg = f"{msg} {hit}"
@@ -5300,7 +5325,7 @@ def move_one(state: dict, player: str, direction: str, rules: dict | None = None
     slot["energy"] = energy - cost
     paid = f" ({cost} energy)" if cost else ""
     msg = (
-        f"{display_name(player)} walks {word} to {describe_area_place(area, dest[0], dest[1])}{paid}."
+        f"{display_name(player)} walks {word} to {describe_area_place(area, dest[0], dest[1], state=state)}{paid}."
     )
     if hit:
         msg = f"{msg} {hit}"
@@ -5317,7 +5342,7 @@ def move_to(state: dict, player: str, row, col, rules: dict | None = None) -> tu
     area = player_area(state, player)
     dest = (dest_r, dest_c)
     if src == dest:
-        return True, f"{display_name(player)} is already {describe_area_where(area, *dest)}."
+        return True, f"{display_name(player)} is already {describe_area_where(area, *dest, state=state)}."
     steps = path_steps(src, dest)
     from hills import AREA_CABIN
     cost = travel_cost(state, player, [(area, r, c) for r, c in steps], rules, start_area=area)
@@ -5336,10 +5361,10 @@ def move_to(state: dict, player: str, row, col, rules: dict | None = None) -> tu
     set_player_place(state, player, area, dest_r, dest_c)
     slot["energy"] = energy - cost
     if cost == 0:
-        msg = f"{display_name(player)} walks to {describe_area_place(area, *dest)}."
+        msg = f"{display_name(player)} walks to {describe_area_place(area, *dest, state=state)}."
     else:
         msg = (
-            f"{display_name(player)} walks to {describe_area_place(area, *dest)} "
+            f"{display_name(player)} walks to {describe_area_place(area, *dest, state=state)} "
             f"({steps_phrase(len(steps))}, {cost} energy)."
         )
     if hit:
@@ -5361,7 +5386,7 @@ def go_cabin(state: dict, player: str, rules: dict | None = None) -> tuple[bool,
             "Leave the mine first. Climb up to the entrance, then walk home."
         )
     if is_cabin_place(area, *src):
-        return True, f"{display_name(player)} is already {describe_area_where(area, *src)}."
+        return True, f"{display_name(player)} is already {describe_area_where(area, *src, state=state)}."
     places = path_places(area, src, AREA_FARM, (CABIN_ROW, CABIN_COL))
     if not places:
         return False, "There's no path to the cabin from here."
@@ -5403,7 +5428,7 @@ def go_town(state: dict, player: str, rules: dict | None = None) -> tuple[bool, 
             "Leave the cabin first. Step out through the door, then walk east into town."
         )
     if area == AREA_TOWN:
-        return True, f"{display_name(player)} is already {describe_area_where(area, *src)}."
+        return True, f"{display_name(player)} is already {describe_area_where(area, *src, state=state)}."
     if is_cabin_place(area, *src):
         return move_one(state, player, "east", rules)
     places = path_places(area, src, AREA_TOWN, TOWN_ENTRANCE)
@@ -5466,7 +5491,7 @@ def go_town_feature(state: dict, player: str, feature: str, rules: dict | None =
     set_player_place(state, player, AREA_TOWN, dest[0], dest[1])
     slot["energy"] = energy - cost
     paid = f" ({steps_phrase(len(steps))}, {cost} energy)" if cost else ""
-    return True, f"{display_name(player)} walks to {describe_area_place(AREA_TOWN, *dest)}{paid}."
+    return True, f"{display_name(player)} walks to {describe_area_place(AREA_TOWN, *dest, state=state)}{paid}."
 
 
 def do_move_command(
@@ -5716,6 +5741,155 @@ def _counts_by_item(slots) -> dict[str, int]:
     return held
 
 
+
+def players_share_tile(state: dict, a: str | None, b: str | None) -> bool:
+    """True when two different players stand on the same tile (same mine floor too)."""
+    if not a or not b or a == b:
+        return False
+    from hills import player_area, AREA_MINE
+    if player_where(state, a) != player_where(state, b):
+        return False
+    if player_area(state, a) != player_area(state, b):
+        return False
+    if player_area(state, a) == AREA_MINE:
+        from mine import player_floor
+        return player_floor(state, a) == player_floor(state, b)
+    return True
+
+
+def parse_give_command(args: list[str]) -> tuple[str | None, object, str | None, str | None]:
+    """Parse `give <item> [n|all] to <player>`. Returns item, count, recipient, error."""
+    from inventory import parse_item_and_count, requested_tier
+    words = [str(a) for a in (args or [])]
+    lower = [w.lower() for w in words]
+    if "to" not in lower:
+        return None, None, None, "Usage: give <item> <n> to <player>   example: give hoe 1 to " + (
+            display_name(known_players()[-1]) if known_players() else "a friend"
+        )
+    idx = len(lower) - 1 - lower[::-1].index("to")
+    target_words = words[idx + 1:]
+    item_words = words[:idx]
+    if not item_words or not target_words:
+        return None, None, None, "Usage: give <item> <n> to <player>"
+    who = resolve_player_name(" ".join(target_words))
+    if not who:
+        names = " or ".join(display_name(p) for p in known_players())
+        return None, None, None, f"Give to whom? Players are {names}."
+    item, n, err = parse_item_and_count(item_words)
+    if err:
+        return None, None, who, err
+    return item, n, who, None
+
+
+def give_item_to_player(
+    state: dict,
+    args,
+    giver: str,
+    rules: dict | None = None,
+    crops: dict | None = None,
+) -> tuple[bool, str]:
+    """Hand items to another player standing on the same tile. Free."""
+    from inventory import (
+        pack_of, stack_count, pack_space_for, pack_space_count, prefer_available_stock,
+        item_name, requested_tier, resolve_move_tier, remove_stacks_from_pack,
+        add_stacks_to_pack, sync_inventory_view,
+    )
+    rules = rules or load_rules()
+    crops = crops or load_crops()
+    raw = args if isinstance(args, list) else str(args or "").split()
+    item, n, other, err = parse_give_command(raw)
+    if err:
+        return False, err
+    if other == giver:
+        return False, "You can't give something to yourself."
+    if not players_share_tile(state, giver, other):
+        return False, (
+            f"{display_name(other)} isn't standing on this tile. "
+            "Walk to them first, then give."
+        )
+    tier = requested_tier(raw)
+    item = prefer_available_stock(item, [pack_of(state, giver, rules)], crops, rules)
+    tier, terr = resolve_move_tier(
+        item, pack_of(state, giver, rules), tier, "give", crops, rules, state, "in the backpack",
+    )
+    if terr:
+        return False, terr
+    have = stack_count(pack_of(state, giver, rules), item, tier)
+    giving_all = _is_all_count(n)
+    if giving_all:
+        n = have
+    if n < 1 or have < 1:
+        return False, f"No {item_name(item, 1, crops, rules, state=state, tier=tier)} in the backpack."
+    if have < n:
+        return False, f"No {item_name(item, n, crops, rules, state=state, tier=tier)} in the backpack."
+    if not pack_space_for(state, other, item, n, rules):
+        room = pack_space_count(state, other, item, rules)
+        if room < 1:
+            return False, f"{display_name(other)}'s backpack is full."
+        return False, (
+            f"{display_name(other)}'s backpack has no room for "
+            f"{item_name(item, n, crops, rules, state=state, tier=tier)}."
+        )
+    moved = remove_stacks_from_pack(state, giver, item, n, rules, tier=tier)
+    leftover = add_stacks_to_pack(state, other, moved, rules)
+    if leftover:
+        add_stacks_to_pack(state, giver, leftover, rules)
+        return False, f"{display_name(other)}'s backpack has no room for that."
+    sync_inventory_view(state, rules)
+    given = sum(int(s.get("count") or 0) for s in moved)
+    label = item_name(item, given, crops, rules, state=state, tier=_moved_tier(moved))
+    msg = f"{display_name(giver)} gives {label} to {display_name(other)}."
+    log_append(state, msg, giver)
+    import eventlog
+    eventlog.add(
+        state, "give", giver,
+        {"item": item, "qty": given, "to": other, "tier": _moved_tier(moved)},
+        rules=rules,
+    )
+    return True, msg
+
+
+def legal_give_actions(state: dict, actor: str, rules: dict | None = None, crops: dict | None = None) -> list[str]:
+    """`give <item> 1 to <name>` when a partner shares this tile and can take the item."""
+    from inventory import pack_of, pack_space_for, stack_count, TOOLS, tool_tiers_in, item_label
+    rules = rules or load_rules()
+    crops = crops or load_crops()
+    others = [p for p in known_players() if p != actor and players_share_tile(state, actor, p)]
+    if not others:
+        return []
+    pack = pack_of(state, actor, rules)
+    out: list[str] = []
+    seen = set()
+    for slot in pack or []:
+        if not slot or not slot.get("item"):
+            continue
+        item = str(slot["item"])
+        if item in seen:
+            continue
+        seen.add(item)
+        tiers = tool_tiers_in(pack, item) if item in TOOLS else [None]
+        mixed = item in TOOLS and len(tiers) > 1
+        if not mixed:
+            tiers = [None]
+        for other in others:
+            who = display_name(other)
+            for tier in tiers:
+                have = stack_count(pack, item, tier)
+                if have < 1:
+                    continue
+                if not pack_space_for(state, other, item, 1, rules):
+                    continue
+                if mixed:
+                    noun = f"{tier} {item.replace('_', ' ')}"
+                else:
+                    noun = item.replace("_", " ")
+                cmd = f"give {noun} 1 to {who}"
+                out.append(cmd)
+                if have > 1 and pack_space_for(state, other, item, have, rules):
+                    out.append(f"give {noun} all to {who}")
+    return out
+
+
 def take_drop_actions(verb: str, item: str, have: int, *, room_for=None) -> list[str]:
     """Legal take/drop commands. Counts are always explicit so a label cannot lie.
 
@@ -5734,18 +5908,36 @@ def take_drop_actions(verb: str, item: str, have: int, *, room_for=None) -> list
 
 def _tier_take_actions(stacks, actor, state: dict, rules: dict) -> list[str]:
     """`take <tier> <tool> 1` for tools sitting in the chest or on the ground in 2+ tiers."""
-    from inventory import TOOLS, pack_space_for, _slot_tier
-    tiers: dict[str, set] = {}
-    for slot in stacks or []:
-        if slot and slot.get("item") in TOOLS and int(slot.get("count") or 0) > 0:
-            tiers.setdefault(str(slot["item"]), set()).add(_slot_tier(slot))
+    from inventory import TOOLS, pack_space_for, tool_tiers_in
+    items = {str(slot["item"]) for slot in stacks or [] if slot and slot.get("item") in TOOLS}
     out: list[str] = []
-    for item, found in tiers.items():
+    for item in items:
+        found = tool_tiers_in(stacks, item)
         if len(found) < 2 or not pack_space_for(state, actor, item, 1, rules):
             continue
-        for tier in sorted(found):
+        for tier in found:
             out.append(f"take {tier} {item.replace('_', ' ')} 1")
     return out
+
+
+def _tier_drop_actions(stacks, actor, state: dict, rules: dict) -> list[str]:
+    """`drop <tier> <tool> 1` when the pack holds the same tool in 2+ tiers."""
+    from inventory import TOOLS, tool_tiers_in
+    items = {str(slot["item"]) for slot in stacks or [] if slot and slot.get("item") in TOOLS}
+    out: list[str] = []
+    for item in items:
+        found = tool_tiers_in(stacks, item)
+        if len(found) < 2:
+            continue
+        for tier in found:
+            out.append(f"drop {tier} {item.replace('_', ' ')} 1")
+    return out
+
+
+def _mixed_tool_items(stacks) -> set[str]:
+    from inventory import TOOLS, tool_tiers_in
+    items = {str(slot["item"]) for slot in stacks or [] if slot and slot.get("item") in TOOLS}
+    return {item for item in items if len(tool_tiers_in(stacks, item)) > 1}
 
 
 def take_item(state: dict, item, n, player: str, rules: dict | None = None, crops: dict | None = None) -> tuple[bool, str]:
@@ -5787,13 +5979,19 @@ def take_item(state: dict, item, n, player: str, rules: dict | None = None, crop
         if err:
             return False, err
         n = count
-    from inventory import prefer_available_stock, ground_of, player_ground_place, pack_space_count
+    from inventory import prefer_available_stock, ground_of, player_ground_place, pack_space_count, resolve_move_tier
     place = player_ground_place(state, player)
     ground_stacks = []
     if place:
         area_g, row_g, col_g, floor_g = place
         ground_stacks = ground_of(state, area_g, row_g, col_g, floor_g, rules)
     item = prefer_available_stock(item, [chest_of(state, rules), ground_stacks], crops, rules)
+    tier, err = resolve_move_tier(
+        item, list(chest_of(state, rules)) + list(ground_stacks),
+        tier, "take", crops, rules, state, "here",
+    )
+    if err:
+        return False, err
     have_chest = stack_count(chest_of(state, rules), item, tier)
     have_ground = stack_count(ground_stacks, item, tier) if ground_stacks else 0
     have = have_chest + have_ground
@@ -5963,8 +6161,13 @@ def drop_item(state: dict, item, n, player: str, rules: dict | None = None, crop
         if err:
             return False, err
         n = count
-    from inventory import pack_of, stack_count, prefer_available_stock
+    from inventory import pack_of, stack_count, prefer_available_stock, resolve_move_tier
     item = prefer_available_stock(item, [pack_of(state, player, rules)], crops, rules)
+    tier, err = resolve_move_tier(
+        item, pack_of(state, player, rules), tier, "drop", crops, rules, state, "in the backpack",
+    )
+    if err:
+        return False, err
     have = stack_count(pack_of(state, player, rules), item, tier)
     if _is_all_count(n):
         n = have
@@ -6022,6 +6225,10 @@ def _take_from_ground(state, item, n, player, rules, crops) -> tuple[bool, str]:
     area, row, col, floor = place
     stacks = ground_of(state, area, row, col, floor, rules)
     item = prefer_available_stock(item, [stacks], crops, rules)
+    from inventory import resolve_move_tier
+    tier, err = resolve_move_tier(item, stacks, tier, "take", crops, rules, state, "on the ground here")
+    if err:
+        return False, err
     have = stack_count(stacks, item, tier)
     taking_all = _is_all_count(n)
     if tier and have < 1:
@@ -6079,6 +6286,12 @@ def _drop_on_ground(state, item, n, player, rules, crops) -> tuple[bool, str]:
         return False, "You can't leave things on the ground here."
     area, row, col, floor = place
     item = prefer_available_stock(item, [pack_of(state, player, rules)], crops, rules)
+    from inventory import resolve_move_tier
+    tier, err = resolve_move_tier(
+        item, pack_of(state, player, rules), tier, "drop", crops, rules, state, "in the backpack",
+    )
+    if err:
+        return False, err
     have = stack_count(pack_of(state, player, rules), item, tier)
     if _is_all_count(n):
         n = have
@@ -6664,6 +6877,9 @@ def legal_actions(
         for item in equipment_shop_items(rules):
             # Always list equipment, even if gold is short, so the store can show the price.
             actions.append(f"buy {item} 1")
+        from inventory import tool_shop_items
+        for item in tool_shop_items(rules):
+            actions.append(f"buy {item} 1")
         from inventory import TOOL_PICKAXE, item_count, item_label
         from mine import pickaxe_count
         if pickaxe_unlocked(state) and pickaxe_count(state, rules) < 2:
@@ -6747,6 +6963,7 @@ def legal_actions(
     if actor:
         actions.extend(legal_table_actions(state, actor, rules))
         actions.extend(legal_bed_actions(state, actor, rules))
+        actions.extend(legal_give_actions(state, actor, rules, crops))
         from rings import call_blocker, call_energy
         if energy >= call_energy(rules) and call_blocker(state, actor, rules) is None:
             actions.append("call ringbearer")
@@ -6759,7 +6976,13 @@ def legal_actions(
             for item, have in ground_counts(state, area_g, row_g, col_g, floor_g, rules).items():
                 take_counts[item] = take_counts.get(item, 0) + have
         if actor:
+            tier_stacks = list(chest_of(state, rules))
+            if place:
+                tier_stacks += list(ground_of(state, place[0], place[1], place[2], place[3], rules))
+            mixed_take = _mixed_tool_items(tier_stacks)
             for item, have in take_counts.items():
+                if item in mixed_take:
+                    continue
                 actions.extend(take_drop_actions(
                     "take",
                     item,
@@ -6767,29 +6990,41 @@ def legal_actions(
                     room_for=lambda n, item=item: pack_space_for(state, actor, item, n, rules),
                 ))
             # A tool stored in more than one forge tier can be taken by tier ("take copper hoe 1").
-            tier_stacks = list(chest_of(state, rules))
-            if place:
-                tier_stacks += list(ground_of(state, place[0], place[1], place[2], place[3], rules))
             actions.extend(_tier_take_actions(tier_stacks, actor, state, rules))
-            for item, have in _counts_by_item(pack_of(state, actor, rules)).items():
+            pack_stacks = pack_of(state, actor, rules)
+            mixed_drop = _mixed_tool_items(pack_stacks)
+            for item, have in _counts_by_item(pack_stacks).items():
+                if item in mixed_drop:
+                    continue
                 actions.extend(take_drop_actions("drop", item, have))
+            actions.extend(_tier_drop_actions(pack_stacks, actor, state, rules))
         else:
             for item, have in take_counts.items():
                 actions.extend(take_drop_actions("take", item, have))
-    from inventory import can_use_ground, ground_counts, pack_space_for, player_ground_place
+    from inventory import can_use_ground, ground_counts, pack_space_for, player_ground_place, ground_of
     if actor and can_use_ground(state, actor):
         place = player_ground_place(state, actor)
         if place:
             area_g, row_g, col_g, floor_g = place
+            ground_stacks = ground_of(state, area_g, row_g, col_g, floor_g, rules)
+            mixed_take = _mixed_tool_items(ground_stacks)
             for item, have in ground_counts(state, area_g, row_g, col_g, floor_g, rules).items():
+                if item in mixed_take:
+                    continue
                 actions.extend(take_drop_actions(
                     "take",
                     item,
                     have,
                     room_for=lambda n, item=item: pack_space_for(state, actor, item, n, rules),
                 ))
-            for item, have in _counts_by_item(pack_of(state, actor, rules)).items():
+            actions.extend(_tier_take_actions(ground_stacks, actor, state, rules))
+            pack_stacks = pack_of(state, actor, rules)
+            mixed_drop = _mixed_tool_items(pack_stacks)
+            for item, have in _counts_by_item(pack_stacks).items():
+                if item in mixed_drop:
+                    continue
                 actions.extend(take_drop_actions("drop", item, have))
+            actions.extend(_tier_drop_actions(pack_stacks, actor, state, rules))
     if player_at_cabin_tile(state, actor, "kitchen"):
         ensure_discovered_recipes(state, rules)
         if stove_is_fueled(state) and energy >= energy_cost("craft", rules):
@@ -6841,8 +7076,18 @@ _ACTION_DESCRIPTOR = re.compile(r" \(([^()]*)\)\s*$")
 
 
 def strip_action_descriptor(command: str) -> str:
-    """Remove a trailing '(descriptor)' so pasted look lines still parse."""
-    return _ACTION_DESCRIPTOR.sub("", (command or "").strip()).strip()
+    """Remove a trailing '(descriptor)' so pasted look lines still parse.
+
+    A trailing forge-tier tag such as `(copper)` is part of the command,
+    not a look-line descriptor, and is left in place.
+    """
+    text = (command or "").strip()
+    m = _ACTION_DESCRIPTOR.search(text)
+    if not m:
+        return text
+    if m.group(1).strip().lower() in {"basic", "copper", "iron", "gold"}:
+        return text
+    return _ACTION_DESCRIPTOR.sub("", text).strip()
 
 
 def action_item_phrase(
@@ -6932,6 +7177,22 @@ def humanize_action_command(command: str, crops: dict | None = None, rules: dict
     elif verb == "pickup":
         display_verb = "pick up"
         verb = "take"
+    if verb == "give":
+        item, count, who, err = parse_give_command(args)
+        if err or not item:
+            return raw
+        phrase = action_item_phrase(
+            " ".join(args[:args.index("to") if "to" in [a.lower() for a in args] else len(args)]),
+            crops, rules, _phrase_count(count), state=state,
+        )
+        # Rebuild from the parsed item so a parenthetical tier still reads clearly.
+        from inventory import requested_tier, item_name
+        tier = requested_tier(args)
+        phrase = action_item_phrase(item, crops, rules, _phrase_count(count), state=state)
+        if tier and tier not in phrase:
+            phrase = f"{tier} {phrase}"
+        who_txt = display_name(who) if who else "them"
+        return f"give {phrase} {count} to {who_txt}" if count is not None else f"give {phrase} to {who_txt}"
     if verb in {"take", "drop", "sell"}:
         if not args:
             return display_verb
@@ -7242,6 +7503,14 @@ def action_descriptor(
             if gold < price:
                 return f"{price}G (you have {gold}G)"
             return f"−{price}G, leaves {gold - price}G"
+        from inventory import tool_shop_price, tool_shop_items
+        if item in tool_shop_items(rules):
+            unit = tool_shop_price(item, rules) or 0
+            price = int(unit) * count
+            gold = int(state.get("gold") or 0)
+            if gold < price:
+                return f"{price}G (you have {gold}G)"
+            return f"−{price}G, leaves {gold - price}G"
         from inventory import is_equipment, sleeping_bag_price, equipment_info, SLEEPING_BAG
         if is_equipment(item):
             unit = sleeping_bag_price(rules) if item == SLEEPING_BAG else int((equipment_info(item, rules) or {}).get("price") or 0)
@@ -7277,6 +7546,14 @@ def action_descriptor(
             return ""
         gained = int(price) * int(count or 1)
         return f"+{gained}G"
+    if verb == "give":
+        item, count, who, err = parse_give_command(args)
+        if err or not item or not who:
+            return "free"
+        from inventory import pack_space_for, pack_space_count, requested_tier, stack_count, pack_of
+        if not pack_space_for(state, who, item, 1, rules):
+            return f"{display_name(who)}'s backpack is full"
+        return "free"
     if verb in {"take", "drop", "pick", "pickup"}:
         if verb == "pick" and args and args[0].lower() == "up":
             verb = "take"
@@ -7845,6 +8122,13 @@ def _do_action_core(
         if kind not in GEAR_SLOTS:
             return False, "Usage: unequip clothes|boots|hands|ring"
         ok, msg = unequip_to_pack(state, actor, kind, rules)
+        return ok, msg
+
+    if verb == "give":
+        if not args:
+            ok, msg = give_item_to_player(state, [], actor, rules, crops)
+            return ok, msg
+        ok, msg = give_item_to_player(state, args, actor, rules, crops)
         return ok, msg
 
     if verb in {"take", "drop", "put", "stow", "craft"}:

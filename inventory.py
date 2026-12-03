@@ -24,21 +24,25 @@ TOOLS = {
         "name": "hoe",
         "name_plural": "hoes",
         "starting": 1,
+        "price": 20,
     },
     TOOL_CAN: {
         "name": "watering can",
         "name_plural": "watering cans",
-        "starting": 2,
+        "starting": 1,
+        "price": 25,
     },
     TOOL_SHOVEL: {
         "name": "shovel",
         "name_plural": "shovels",
         "starting": 1,
+        "price": 20,
     },
     TOOL_AXE: {
         "name": "axe",
         "name_plural": "axes",
         "starting": 1,
+        "price": 25,
     },
     TOOL_PICKAXE: {
         "name": "pickaxe",
@@ -46,6 +50,9 @@ TOOLS = {
         "starting": 0,
     },
 }
+
+# Honour-store replacements (not the pickaxe, which is unlocked separately).
+SHOP_TOOLS = (TOOL_HOE, TOOL_CAN, TOOL_SHOVEL, TOOL_AXE)
 
 SLEEPING_BAG = "sleeping_bag"
 DEFAULT_SLEEPING_BAG_PRICE = 120
@@ -819,20 +826,42 @@ TIER_WORDS = ("basic", "copper", "iron", "gold")
 
 
 def requested_tier(raw) -> str | None:
-    """The forge tier typed before a tool name ("copper hoe"), else None.
+    """The forge tier named with a tool, else None.
 
-    Accepts a string or a list of words. "copper ore" is not a tool, so it gives None.
+    Accepts a string or a list of words. Forms: "copper watering can",
+    "watering can (copper)", "watering can copper". "copper ore" is not a
+    tool, so it gives None.
     """
     if raw is None:
         return None
-    words = [str(w).strip().lower() for w in (raw if isinstance(raw, (list, tuple)) else str(raw).split())]
-    words = [w for w in words if w]
+    text = " ".join(
+        str(w).strip() for w in (raw if isinstance(raw, (list, tuple)) else str(raw).split())
+    ).strip().lower()
+    if not text:
+        return None
+    import re
+    paren = re.search(r"\((basic|copper|iron|gold)\)", text)
+    if paren:
+        rest = (text[:paren.start()] + " " + text[paren.end():]).strip()
+        rest_words = [w for w in rest.split() if w and not w.isdigit() and w != "all"]
+        if rest_words and normalize_item(" ".join(rest_words)) in TOOLS:
+            return paren.group(1)
+        return None
+    words = [w for w in re.sub(r"[()]", " ", text).split() if w]
+    def _tool_words(ws):
+        rest = [w for w in ws if not w.isdigit() and w != "all" and w not in TIER_WORDS]
+        return rest and normalize_item(" ".join(rest)) in TOOLS
     for i, word in enumerate(words):
         if word in TIER_WORDS and i + 1 < len(words):
-            rest = [w for w in words[i + 1:] if not w.isdigit() and w != "all"]
-            if rest and normalize_item(" ".join(rest)) in TOOLS:
+            if _tool_words(words[i + 1:]):
                 return word
-            return None
+            # "copper ore" and other non-tools must not count as a tier.
+            if i == 0:
+                return None
+    # Trailing tier: "watering can copper" or "watering can copper 1".
+    tail = [w for w in words if not w.isdigit() and w != "all"]
+    if len(tail) >= 2 and tail[-1] in TIER_WORDS and _tool_words(tail[:-1]):
+        return tail[-1]
     return None
 
 
@@ -840,6 +869,11 @@ def normalize_item(raw: str | None) -> str | None:
     if raw is None:
         return None
     text = _folded_item_text(raw)
+    if not text:
+        return None
+    import re
+    text = re.sub(r"\((basic|copper|iron|gold)\)", " ", text)
+    text = " ".join(text.split())
     if not text:
         return None
     compact = text.replace(" ", "")
@@ -2137,11 +2171,88 @@ def starting_tool_counts(rules: dict | None = None) -> dict[str, int]:
             item = normalize_item(key) or key
             if item not in TOOLS:
                 continue
+            if isinstance(val, dict):
+                val = val.get("starting", out[item])
             try:
                 out[item] = max(0, int(val))
             except (TypeError, ValueError):
                 continue
     return out
+
+
+def tool_shop_price(item: str, rules: dict | None = None) -> int | None:
+    """Honour-store price for a basic replacement tool, or None if it is not sold."""
+    item = normalize_item(item) or item
+    if item == TOOL_PICKAXE:
+        from mine import pickaxe_price
+        return pickaxe_price(rules)
+    if item not in SHOP_TOOLS:
+        return None
+    price = TOOLS[item].get("price")
+    custom = (rules or {}).get("tools") if isinstance(rules, dict) else None
+    if isinstance(custom, dict):
+        raw = custom.get(item) or custom.get(item.replace("_", " "))
+        if isinstance(raw, dict) and raw.get("price") is not None:
+            price = raw.get("price")
+        elif raw is not None and not isinstance(raw, dict):
+            pass
+    try:
+        n = int(price)
+    except (TypeError, ValueError):
+        return None
+    return n if n >= 0 else None
+
+
+def tool_shop_items(rules: dict | None = None) -> list[str]:
+    """Basic tools always sold at the honour store (not the pickaxe)."""
+    return [item for item in SHOP_TOOLS if tool_shop_price(item, rules) is not None]
+
+
+def tool_tiers_in(stacks, item: str) -> list[str]:
+    """Distinct forge tiers of `item` in these stacks, in TOOLS order."""
+    found = set()
+    for slot in stacks or []:
+        if slot and slot.get("item") == item and int(slot.get("count") or 0) > 0:
+            found.add(_slot_tier(slot))
+    return [t for t in TIER_WORDS if t in found]
+
+
+def ambiguous_tool_tier_message(
+    verb: str,
+    item: str,
+    tiers: list[str],
+    crops: dict | None = None,
+    rules: dict | None = None,
+    state: dict | None = None,
+    where: str = "here",
+) -> str:
+    noun = item_label(item, crops, rules, state=state)
+    options = ", or ".join(f"{verb} {noun} ({t}) 1" for t in tiers)
+    return (
+        f"There is more than one {noun} {where}. "
+        f"Say which tier: {options}."
+    )
+
+
+def resolve_move_tier(
+    item: str,
+    stacks,
+    requested: str | None,
+    verb: str,
+    crops: dict | None = None,
+    rules: dict | None = None,
+    state: dict | None = None,
+    where: str = "here",
+) -> tuple[str | None, str | None]:
+    """Pick a forge tier for take/drop, or an error if the bare name is ambiguous."""
+    if item not in TOOLS:
+        return requested, None
+    if requested:
+        return requested, None
+    tiers = tool_tiers_in(stacks, item)
+    if len(tiers) > 1:
+        return None, ambiguous_tool_tier_message(verb, item, tiers, crops, rules, state, where)
+    return (tiers[0] if len(tiers) == 1 else requested), None
 
 
 def world_item_count(state: dict, item: str, rules: dict | None = None) -> int:

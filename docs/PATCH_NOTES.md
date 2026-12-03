@@ -2,6 +2,11 @@
 
 ## 2026-12-03
 
+- The honour store now sells a basic hoe (20G), watering can (25G), shovel (20G) and axe (25G), so a lost tool can be replaced. New games start with one watering can, not two; existing saves are left as they are.
+- Walking to the cabin table now names it correctly: an empty tile, a Crafting Table, or the Creation Table. The move message used to say Creation Table even when the table was not built or not yet upgraded, because it did not use the farm's current state.
+- `take` and `drop` accept a tool's forge tier, including `drop watering can (copper) 1`, `take watering can (basic)`, and `copper watering can`. If a bare name could mean more than one tier, the command is refused with the forms to use, instead of grabbing both or picking one at random.
+- `give <item> <n> to <player>` hands items to the other player when you share a tile. It is free, it is not a legal action if their backpack cannot hold the gift, and you cannot give to yourself. It is written to the game log and the event log.
+
 - Each season one mine floor from 6 to 9 is a full runestone floor with exactly one Pure Runestone Ore, picked deterministically from the farm seed, season and year (`mine.runestone_floor`). Other floors keep their usual odds.
 - Every winter now has a guaranteed aurora night, picked from the weather seed (`weather.guaranteed_aurora`), and the forecast shows it accurately ahead of time. A save already part-way through a winter picks its aurora from the next day on (`aurora_from`), so days that already happened are untouched.
 - The forecast strip and the top bar now draw an aurora icon (a night sky with green and teal ribbons) instead of falling back to the sun.

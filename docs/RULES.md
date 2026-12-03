@@ -41,7 +41,7 @@ Base energy to wake in the cabin is 100. Comfort bonuses can raise that (see Sle
 | Enchant (Improved Yield) | 50 |
 | Enchant (Superior Yield or Nimble) | 100 |
 | Enchant (Travel) | 100 |
-| Harvest, buy, sell (overnight stall), take, drop, eat, drink, end turn | 0 |
+| Harvest, buy, sell (overnight stall), take, drop, give, eat, drink, end turn | 0 |
 | Sell now at the stall | 50 |
 
 Planting always costs 10. Only till, water, chop, and breaking rock get cheaper as the matching tool is upgraded at the forge.
@@ -202,7 +202,7 @@ Walk east from the cabin to town. You arrive at row 1, column 1. The market stal
 
 Buy at the honour store, standing on that tile. Coins come straight from the purse. Sell at the stall: drop goods there and they sell overnight when the day ends, or `sell now` for 50 energy. The stall does not buy foraged goods, or cooked meals other than jam. Leftover unsellable goods stay in the stall.
 
-The shop sells a seed when the days left in this season, plus the following consecutive growing seasons, are enough for that crop to finish (planting today still gets tonight's growth). Perennial starters and crowns use a fixed shop-season list instead of that window: everbearing starters in spring and summer, rhubarb and asparagus crowns in spring. Staples, the sleeping bag, and hiking boots are year-round. Fertilizer is spring and summer only. A pickaxe (40G) appears after someone finds the mine entrance, and the farm may have up to two.
+The shop sells a seed when the days left in this season, plus the following consecutive growing seasons, are enough for that crop to finish (planting today still gets tonight's growth). Perennial starters and crowns use a fixed shop-season list instead of that window: everbearing starters in spring and summer, rhubarb and asparagus crowns in spring. Staples, the sleeping bag, hiking boots, and basic tools (hoe 20G, watering can 25G, shovel 20G, axe 25G) are year-round. Fertilizer is spring and summer only. A pickaxe (40G) appears after someone finds the mine entrance, and the farm may have up to two.
 
 Annual shop windows today (day of the season, inclusive):
 
@@ -251,7 +251,7 @@ You may eat up to two snacks a turn, from the backpack. Eating spends the item i
 
 Each player has a 4-slot backpack. Ordinary items stack to 8 in the pack. Tools, clothes, boots, and a sleeping bag each take their own pack slot (stack of 1). Harvest goes into the backpack.
 
-There is no starting chest. The hoe, shovel, axe, two watering cans, and the starting strawberry seeds begin on the cabin floor at row 1, column 2. Stand there and `build chest` for 5 wood (25 energy). A wooden chest has 12 slots, in one row of 12, with stacks of 16.
+There is no starting chest. The hoe, shovel, axe, one watering can, and the starting strawberry seeds begin on the cabin floor at row 1, column 2. Stand there and `build chest` for 5 wood (25 energy). A wooden chest has 12 slots, in one row of 12, with stacks of 16.
 
 Upgrade the chest at the chest tile (5 energy), paying ore from the backpack or chest:
 
@@ -262,13 +262,13 @@ Upgrade the chest at the chest tile (5 energy), paying ore from the backpack or 
 | Iron | 10 iron ore | 36 (3×12) |
 | Gold | 12 gold ore | 48 (4×12) |
 
-`take` and `drop` at the chest move stacks between the backpack and the chest. Anywhere else except the stall, `drop` leaves items on the tile, and `take` or `pick up` retrieves them. Items left in the mine disappear when the mine resets. Drops on the farm, in the hills, and in town stay put.
+`take` and `drop` at the chest move stacks between the backpack and the chest. Anywhere else except the stall, `drop` leaves items on the tile, and `take` or `pick up` retrieves them. When two of the same tool are different forge tiers, name the tier: `drop watering can (copper) 1` or `take copper watering can`. An unqualified `take watering can all` or `drop watering can 1` is refused if more than one tier is there. `give <item> <n> to <player>` hands items to the other player when you share a tile (free); it is not a legal action if their backpack is full or cannot hold that quantity, and you cannot give to yourself. Items left in the mine disappear when the mine resets. Drops on the farm, in the hills, and in town stay put.
 
 ---
 
 ## Tools and the forge
 
-Starting tools: 1 hoe, 2 watering cans, 1 shovel, 1 axe. A pickaxe is bought after the mine entrance is found, up to two on the farm.
+Starting tools: 1 hoe, 1 watering can, 1 shovel, 1 axe. The honour store sells replacements (hoe 20G, watering can 25G, shovel 20G, axe 25G), always the basic tier. A pickaxe is bought after the mine entrance is found, up to two on the farm.
 
 Till needs the hoe in your backpack. Water needs a watering can. Unearth needs the shovel. Chop needs the axe. Breaking rock needs the pickaxe.
 
