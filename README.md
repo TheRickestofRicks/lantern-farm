@@ -53,7 +53,7 @@ pickaxe (40G, up to two on the farm). `enter mine` with the pickaxe in your
 pack pries the boards. Floors 1–25 re-roll each season. Break rocks
 for copper, iron, gold, and runestone ore as you go deeper (the ladder
 down is hidden under a rock). Plain stone on floors 1–4 can drop
-quartz. Every fifth floor has a lantern (`rest` once a day). Grey
+quartz. Each season one floor from 6 to 9 is all runestone, with one Pure Runestone Ore, and every winter has a guaranteed aurora night. Every fifth floor has a lantern (`rest` once a day). Grey
 slimes appear from floor 6 on, never on safe floors; a floor can have
 several. `strike` when you stand on the same tile as one. Walking off that
 tile, or breaking a rock on it, gives the slime a free hit (its normal 8

@@ -17011,3 +17011,124 @@ class TravelEnchantAndCostLabels20261202(unittest.TestCase):
         self.state["gold"] = 80
         labels = described_legal_actions(self.state, self.crops, P1, self.rules)
         assert_costs(labels, "town store")
+
+
+class GuaranteedRunestoneFloorAndWinterAurora(unittest.TestCase):
+    """One full runestone floor a season, and at least one aurora night each winter."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = load_rules()
+
+    def _state_for(self, seed, day):
+        state = fresh_state(self.crops, weather_seed=seed, rules=self.rules)
+        state["day"] = day
+        state["season"] = season_for_day(day, self.crops)
+        return state
+
+    def test_each_season_has_exactly_one_runestone_floor_among_6_to_9(self):
+        from mine import (
+            ensure_mine, get_floor, guaranteed_runestone_floor, runestone_drop, is_safe_floor,
+        )
+        span = engine.days_per_season(self.crops)
+        picked = set()
+        for seed in (7, 123, 4242):
+            for day in (1, 1 + span, 1 + 2 * span, 1 + 3 * span, 1 + 4 * span):
+                state = self._state_for(seed, day)
+                ensure_mine(state, self.rules)
+                full = guaranteed_runestone_floor(state, self.rules)
+                self.assertIn(full, (6, 7, 8, 9))
+                picked.add(full)
+                self.assertEqual(full, guaranteed_runestone_floor(state, self.rules))
+                full_floors = []
+                pure_total = 0
+                for floor in range(1, 25):
+                    if is_safe_floor(floor, self.rules):
+                        continue
+                    data = get_floor(state, floor, self.rules)
+                    rocks = [
+                        (r, c, t) for r, row in enumerate(data["tiles"], 1)
+                        for c, t in enumerate(row, 1) if t.get("rock")
+                    ]
+                    runes = [x for x in rocks if x[2]["rock"] == "runestone_ore"]
+                    if floor in (6, 7, 8, 9) and len(runes) == len(rocks) - 1:
+                        full_floors.append(floor)
+                    if data.get("pure_rock"):
+                        self.assertEqual(floor, full)
+                        for r, c, t in runes:
+                            item, n = runestone_drop(state, floor, r, c, self.rules)
+                            if item == "pure_runestone_ore":
+                                pure_total += 1
+                            else:
+                                self.assertEqual(item, "runestone_ore")
+                self.assertEqual(full_floors, [full], (seed, day))
+                self.assertEqual(pure_total, 1, (seed, day))
+        self.assertGreater(len(picked), 1)
+
+    def test_the_runestone_floor_is_stable_across_reloads_and_new_each_season(self):
+        from mine import ensure_mine, get_floor, guaranteed_runestone_floor
+        state = self._state_for(7, 1)
+        ensure_mine(state, self.rules)
+        floor = guaranteed_runestone_floor(state, self.rules)
+        first = copy.deepcopy(get_floor(state, floor, self.rules))
+        reloaded = json.loads(json.dumps(state))
+        self.assertEqual(guaranteed_runestone_floor(reloaded, self.rules), floor)
+        self.assertEqual(get_floor(reloaded, floor, self.rules)["pure_rock"], first["pure_rock"])
+        fresh = self._state_for(7, 1)
+        ensure_mine(fresh, self.rules)
+        self.assertEqual(get_floor(fresh, floor, self.rules)["tiles"], first["tiles"])
+        # A new season resets the mine and may pick another floor.
+        span = engine.days_per_season(self.crops)
+        later = {guaranteed_runestone_floor(self._state_for(7, 1 + n * span), self.rules) for n in range(12)}
+        self.assertGreater(len(later), 1)
+
+    def test_every_winter_has_an_aurora_night_and_the_forecast_matches(self):
+        from engine import weather_for_day, forecast_weather, guaranteed_aurora_day
+        span = engine.days_per_season(self.crops)
+        year = engine.days_per_year(self.crops)
+        for seed in (0, 1, 7, 99, 31337):
+            for y in range(6):
+                start = y * year + 3 * span + 1
+                days = range(start, start + span)
+                auroras = [d for d in days if weather_for_day(d, self.crops, self.rules, seed=seed) == "aurora"]
+                self.assertGreaterEqual(len(auroras), 1, (seed, y))
+                night = guaranteed_aurora_day(start, self.crops, self.rules, seed)
+                self.assertIn(night, auroras)
+                self.assertEqual(night, guaranteed_aurora_day(start + span - 1, self.crops, self.rules, seed))
+                for made_on in range(max(1, night - 7), night):
+                    self.assertEqual(forecast_weather(night, made_on, seed, self.crops, self.rules), "aurora")
+                # No other day is ever forecast as an aurora when it is not one.
+                for target in days:
+                    if weather_for_day(target, self.crops, self.rules, seed=seed) == "aurora":
+                        continue
+                    for made_on in range(max(1, target - 7), target):
+                        self.assertNotEqual(
+                            forecast_weather(target, made_on, seed, self.crops, self.rules), "aurora"
+                        )
+
+    def test_other_seasons_have_no_guaranteed_aurora(self):
+        from engine import guaranteed_aurora_day
+        for day in (1, 16, 31):
+            self.assertIsNone(guaranteed_aurora_day(day, self.crops, self.rules, 7))
+
+    def test_forecast_strip_shows_the_winter_aurora(self):
+        from engine import guaranteed_aurora_day, weather_forecast
+        night = guaranteed_aurora_day(46, self.crops, self.rules, 7)
+        state = self._state_for(7, night - 3)
+        shown = {item["day"]: item["weather"] for item in weather_forecast(state, self.crops, self.rules)}
+        self.assertEqual(shown[night], "aurora")
+
+    def test_web_page_draws_an_aurora_icon(self):
+        import web
+        html = web.PAGE
+        start = html.index("function forecastIcon")
+        body = html[start:html.index("function renderRingCall", start)]
+        self.assertIn('kind === "aurora"', body)
+        self.assertLess(body.index('kind === "aurora"'), body.index('<circle cx="16" cy="16" r="7"'))
+        self.assertIn("viewBox=\"0 0 32 32\"", body)
+
+    def test_text_view_notes_mention_both(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "describe.py")) as fh:
+            src = fh.read()
+        self.assertIn("guaranteed aurora night", src)
+        self.assertIn("full runestone floor", src)

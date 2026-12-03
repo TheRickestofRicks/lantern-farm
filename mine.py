@@ -64,6 +64,8 @@ RUNESTONE_BANDS = (
     (21, 24, 16),
 )
 DEFAULT_QUARTZ_CHANCE = 15
+# One floor in this inclusive range is a full runestone floor each season.
+RUNESTONE_FLOOR_RANGE = (6, 9)
 SLIME_KIND = "grey"
 DEFAULT_SLIME_HP = 20
 DEFAULT_SLIME_DAMAGE = 8
@@ -246,6 +248,27 @@ def runestone_drop_rules(rules: dict | None = None) -> dict:
     return out
 
 
+def runestone_floor_range(rules: dict | None = None) -> tuple[int, int]:
+    """Inclusive (low, high) floors that can be the season's guaranteed runestone floor."""
+    cfg = mine_rules(rules).get("runestone_floor")
+    lo, hi = RUNESTONE_FLOOR_RANGE
+    if isinstance(cfg, dict):
+        try:
+            lo, hi = int(cfg.get("min", lo)), int(cfg.get("max", hi))
+        except (TypeError, ValueError):
+            lo, hi = RUNESTONE_FLOOR_RANGE
+    return lo, max(lo, hi)
+
+
+def guaranteed_runestone_floor(state: dict, rules: dict | None = None) -> int:
+    """The one floor this season that is all runestone, from the farm seed, season and year."""
+    season, year = _season_key(state)
+    seed = int(state.get("weather_seed") or 0)
+    lo, hi = runestone_floor_range(rules)
+    choices = [f for f in range(lo, hi + 1) if not is_safe_floor(f, rules)] or [lo]
+    return choices[mine_hash(seed, season, year, 7701) % len(choices)]
+
+
 def runestone_pure_roll(state: dict, floor: int, row: int, col: int) -> int:
     """The 0-99 roll for this rock; below pure_chance means pure runestone ore."""
     season, year = _season_key(state)
@@ -264,11 +287,21 @@ def runestone_drop(state: dict, floor: int, row: int, col: int, rules: dict | No
     pure = runestone_pure_roll(state, floor, row, col)
     season, year = _season_key(state)
     seed = int(state.get("weather_seed") or 0)
-    if pure < cfg["pure_chance"]:
+    marked = _floors_cache(state).get(str(int(floor)), {}).get("pure_rock")
+    if marked:
+        # The season's runestone floor: exactly one rock is pure, the rest never are.
+        if [int(row), int(col)] == [int(marked[0]), int(marked[1])]:
+            return "pure_runestone_ore", 1
+    elif pure < cfg["pure_chance"]:
         return "pure_runestone_ore", 1
     span = cfg["max"] - cfg["min"] + 1
     n = cfg["min"] + mine_hash(seed, season, year, floor, row, col, 6604) % span
     return "runestone_ore", n
+
+
+def _floors_cache(state: dict) -> dict:
+    floors = (state.get("mine") or {}).get("floors")
+    return floors if isinstance(floors, dict) else {}
 
 
 def quartz_chance(rules: dict | None = None) -> int:
@@ -387,6 +420,16 @@ def generate_floor(state: dict, floor: int, rules: dict | None = None) -> dict:
                 tile["rock"] = "stone"
                 tile["ladder"] = "hidden"
     data = {"tiles": tiles, "floor": floor, "slimes": []}
+    if not safe and floor == guaranteed_runestone_floor(state, rules):
+        # The season's full runestone floor: every rock but the ladder rock is
+        # runestone, and exactly one of them is the pure ore.
+        rocks = [(r, c) for r, c in cells if tiles[r - 1][c - 1]["rock"]]
+        for r, c in rocks:
+            if tiles[r - 1][c - 1]["ladder"] != "hidden":
+                tiles[r - 1][c - 1]["rock"] = "runestone_ore"
+        runes = [(r, c) for r, c in rocks if tiles[r - 1][c - 1]["rock"] == "runestone_ore"]
+        if runes:
+            data["pure_rock"] = list(_pick_cell(runes, seed, season, year, floor, 7702))
     data["slimes"] = _roll_slimes(state, floor, arrival, rules, seed, season, year)
     _sync_slime_tiles(data)
     return data
@@ -918,6 +961,7 @@ def mine_rock(state: dict, player: str, rules: dict | None = None) -> tuple[bool
     }
     if rock == "runestone_ore":
         drop_details["pure_roll"] = runestone_pure_roll(state, floor, row, col)
+        drop_details["guaranteed_floor"] = bool(_floors_cache(state).get(str(int(floor)), {}).get("pure_rock"))
         drop_details["pure_chance"] = runestone_drop_rules(rules)["pure_chance"]
         drop_details["pure"] = True if item == "pure_runestone_ore" else False
     eventlog.add(state, "mine_drop", player, drop_details, rules=rules)

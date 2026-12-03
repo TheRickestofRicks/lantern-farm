@@ -147,6 +147,8 @@ Odds out of 100:
 
 The 7-day forecast is made fresh each morning. Tomorrow is right 90% of the time. That chance falls in a straight line to 50% on day 7. Misses are expected; they are not a bug.
 
+Every winter has one guaranteed aurora night. Its day is picked from the weather seed and the winter's first day, so it is stable across reloads; the weather table above still applies to every other day, so a winter can have more than one. The setting is `weather.guaranteed_aurora` in `rules.json` (a list of seasons, default `["winter"]`). The forecast shows the guaranteed night ahead of time, drawn with an aurora icon in the forecast strip and the top bar.
+
 Aurora nights are always forecast accurately, and they never appear as a mistaken forecast for some other day. An aurora is a clear night, made for work at the Creation Table.
 
 On a snow day, and again on the first dawn of winter, frost hits annuals that are not frost-hardy. A ripe plant becomes frost-bitten and can be harvested once. A whole-plant (single-harvest) crop leaves the plot clear, the same as a normal harvest; a regrowing or perennial plant is then spent and must be cleared. An unripe plant withers. Perennials and frost-hardy crops are safe. Frost-hardy crops are turnip, radish, carrot, beet, and kabocha. Pumpkin is not frost-hardy.
@@ -331,6 +333,8 @@ Ordinary-floor rocks, out of 100 (the rest is plain stone; runestone is taken fr
 | 16–19 | 10 | 35 | 25 | 12 |
 | 21–24 | 0 | 20 | 45 | 16 |
 
+**Runestone floor.** Each season one ordinary floor from 6 to 9 is a full runestone floor: every rock on it is runestone ore (except the plain stone over the hidden ladder), and exactly one of those rocks is a Pure Runestone Ore, the rest drop ordinary ore. The floor and the pure rock are picked from the farm's weather seed, the season and the year, so they are stable across reloads and re-roll with the season. Other floors keep the odds above. The range is `mine.runestone_floor` in `rules.json`. A floor already generated before this change keeps its old layout for that season.
+
 Plain stone on floors 1–4 can drop quartz (15% chance, plus any gem bonus from a pickaxe enchant). Improved Yield adds +5 to that chance; Superior Yield adds +10. Those enchants also have a 25% or 50% chance to yield one extra ore when you break a rock.
 
 Grey slimes appear from floor 6 on, never on safe floors. A slime has 20 HP and deals 8 damage. `strike` (5 energy) when you stand on the same tile; a strike deals 10 damage. The slime hits back unless that blow defeats it. Walking off the tile, or breaking a rock on it, gives the slime a free hit (its usual 8 damage). There is no separate flee action. A defeated slime drops goo (the stall pays 8G). Counts per floor: 0–1 on floors 6–9, 0–2 on 11–14, 1–2 on 16–19, and 1–3 on 21–24.
@@ -358,7 +362,7 @@ Carving rings (also at the table, see Rings and the moon below) needs Pure Runes
 
 **The moon.** Every day has a moon phase, five days to a cycle: new moon, waxing moon, full moon, waning moon, dark crescent. Day 1 is a new moon, so a 15-day season holds three cycles. It is worked out from the day number, so it needs no saving. `look` shows it ("Moon: full moon (night 3 of 5)."), and so do the forecast and the web status bar. The dark crescent is lit on the left on odd cycles and on the right on even cycles; the name stays "dark crescent".
 
-**Pure Runestone Ore.** A runestone rock gives 1 to 3 runestone ore. On a 1 in 10 roll it gives 1 Pure Runestone Ore instead (a perfectly smooth stone with no markings; the stall pays 150G, but rings are what it is for). The pickaxe yield enchant adds to ordinary ore only. The rates are in `rules.json` under `mine.runestone_drop`.
+**Pure Runestone Ore.** A runestone rock gives 1 to 3 runestone ore. On a 1 in 10 roll it gives 1 Pure Runestone Ore instead (a perfectly smooth stone with no markings; the stall pays 150G, but rings are what it is for). The pickaxe yield enchant adds to ordinary ore only. The rates are in `rules.json` under `mine.runestone_drop`. The season's runestone floor (floors 6 to 9) always holds exactly one.
 
 **Promise Ring pair.** `carve promise ring` at the Creation Table, on an aurora night, with both players standing on the table tile. It costs 1 Pure Runestone Ore and 40 energy (the carver pays). Each player gets one Promise Ring in their backpack and wears it in the ring slot. The rings remember the day they were forged, shown when you hover over them. They give no stat bonus. Neither player may already own a Promise Ring, and neither may be wearing the ring of self-reliance. There are no vows in the game; those stay between you.
 

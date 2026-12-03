@@ -1736,6 +1736,28 @@ def _pick_weighted(weights: dict[str, int], roll: int) -> str:
     return items[-1][0]
 
 
+def guaranteed_aurora_day(
+    day: int,
+    crops: dict | None = None,
+    rules: dict | None = None,
+    seed: int | None = None,
+) -> int | None:
+    """The one day of day's season that is always an aurora night, or None.
+
+    Each winter has exactly one, picked from the weather seed and the winter's
+    first day, so it is the same on every reload and for every forecast.
+    """
+    rules = rules or load_rules()
+    seasons = (rules.get("weather") or {}).get("guaranteed_aurora")
+    if not isinstance(seasons, list):
+        seasons = ["winter"]
+    if season_for_day(day, crops) not in seasons:
+        return None
+    n = days_per_season(crops)
+    start = ((int(day) - 1) // n) * n + 1
+    return start + weather_mix(int(seed or 0), start, salt=0xA0A0) % n
+
+
 def weather_for_day(
     day: int,
     crops: dict | None = None,
@@ -1751,6 +1773,8 @@ def weather_for_day(
     if seed is None:
         seed = 0
     rules = rules or load_rules()
+    if guaranteed_aurora_day(day, crops, rules, seed) == int(day):
+        return "aurora"
     season = season_for_day(day, crops)
     weights = season_weather_weights(season, rules)
     return _pick_weighted(weights, weather_mix(int(seed), int(day), salt=1))

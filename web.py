@@ -2905,6 +2905,9 @@ PAGE = r"""<!DOCTYPE html>
       if (kind === "cloud") {
         return '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 20h14a6 6 0 0 0-1-11 8 8 0 0 0-15 3 6 6 0 0 0 2 8z" fill="#8a8880"/></svg>';
       }
+      if (kind === "aurora") {
+        return '<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="5" fill="#16213a"/><path d="M5 22 C10 8 14 22 19 11 C22 6 25 12 27 9 L27 14 C24 17 21 12 19 17 C15 26 10 14 5 27z" fill="#46d19a" opacity="0.85"/><path d="M5 26 C11 15 15 25 21 16 C23 13 26 17 27 15 L27 19 C24 21 22 18 21 21 C17 28 12 20 5 29z" fill="#3fb8c4" opacity="0.8"/><circle cx="9" cy="8" r="1" fill="#efe6c8"/><circle cx="23" cy="7" r="0.8" fill="#efe6c8"/><circle cx="26" cy="12" r="0.6" fill="#efe6c8"/></svg>';
+      }
       return '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="7" fill="#e8b86a"/><path d="M16 4 v4 M16 24 v4 M4 16 h4 M24 16 h4 M7 7 l3 3 M22 22 l3 3 M7 25 l3-3 M22 10 l3-3" stroke="#e8b86a" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>';
     }
     function renderRingCall(data) {
