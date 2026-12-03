@@ -329,7 +329,7 @@ The centre hills tile (row 2, column 2) is a pond. Older farms get it on load: a
 
 **Energy.** A cast costs 10 energy, 15 in a storm. The Magic Fishing Rod takes 3 off.
 
-**Bites.** Base bite chance: clear 50%, cloudy 55%, rain 70%, storm 65%, snow 55%, aurora 60%. Dough bait is −10, a minnow +5. Each fishing level past 1 adds 2%, and the Magic Fishing Rod adds 15%, up to 95%.
+**Bites.** Base bite chance: clear 50%, cloudy 55%, rain 70%, storm 65%, snow 55%, aurora 60%. Dough bait is −10, a minnow +5. Each fishing level adds 2% (level 0 adds nothing), and the Magic Fishing Rod adds 15%, up to 95%.
 
 **Which fish.** Common fish weigh 60, uncommon 25, rare 8. A fish's favourite weather multiplies it by 2.5. Storms and aurora nights triple the rare fish. Clear days favour commons (×1.5) and halve the rares. The Magic Fishing Rod makes uncommons ×1.5 and rares ×2.5.
 
@@ -483,7 +483,7 @@ Rows and columns are 1-indexed. Row 1 is the top, column 1 is the left.
 
 ## Skills
 
-There are seven skills, each capped at level 10. Overall level is the sum of the seven (it starts at 7 and caps at 70). Fishing became the sixth skill and Magic the seventh on 2026-12-03, so every player's overall level went up by 2 that day (by 3 with the Promise Ring catch-up below). Nimble (overall 10) and Travel (overall 20) were not moved. Thresholds for levels 1–10 are 0, 40, 100, 200, 350, 550, 800, 1100, 1500, and 2000 XP.
+There are seven skills, each capped at level 10. Overall level is the sum of the seven (it starts at 0 and caps at 70). Skills start at level 0 (0 XP); the XP curve is the same list as before, offset by one, with a last 500 XP step so level 10 is 2500. Thresholds for levels 0–10 are 0, 40, 100, 200, 350, 550, 800, 1100, 1500, 2000, and 2500 XP. Nimble (overall 10) and Travel (overall 20) stay as they are.
 
 | Skill | XP |
 |---|---|

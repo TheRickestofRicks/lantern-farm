@@ -13136,9 +13136,9 @@ class MainRoundCreationInventoryAndSkills(unittest.TestCase):
         self.assertEqual(before - int(self.state["players"][P1]["energy"]), 4)
 
         # Nimble needs overall 10 out of 70, aurora, table, 10 runestones, 100 energy.
-        # Seven skills (fishing, then magic): mining 10 plus six at 1 is overall 16.
-        grant_xp(self.state, P1, "mining", 2000, self.rules)
-        self.assertEqual(overall_level(self.state, P1, self.rules), 16)
+        # Seven skills starting at 0: mining at the cap (2500 XP) is overall 10.
+        grant_xp(self.state, P1, "mining", 2500, self.rules)
+        self.assertEqual(overall_level(self.state, P1, self.rules), 10)
         self.state["weather"] = "aurora"
         inside(self.state, P1, "table")
         self.assertTrue(build_table(self.state, P1, self.rules)[0] or True)
@@ -13171,7 +13171,7 @@ class MainRoundCreationInventoryAndSkills(unittest.TestCase):
             self.assertTrue(build_table(self.state, P1, self.rules)[0])
         add_to_pack(self.state, P1, TOOL_PICKAXE, 1)
         add_to_pack(self.state, P1, "runestone", 15)
-        grant_xp(self.state, P1, "mining", 2000, self.rules)
+        grant_xp(self.state, P1, "mining", 2500, self.rules)
         self.assertEqual(skill_level(self.state, P1, "mining", self.rules), 10)
         self.state["weather"] = "sun"
         self.state["players"][P1]["energy"] = 120
@@ -13213,17 +13213,22 @@ class MainRoundCreationInventoryAndSkills(unittest.TestCase):
         ok, msg = plant(self.state, self.crops, 2, 1, "strawberry", P1)
         self.assertTrue(ok, msg)
         self.assertEqual(player_xp_map(self.state, P1)["farming"], farming_xp("plant", self.rules))
-        self.assertEqual(skill_level(self.state, P1, "farming", self.rules), 1)
+        self.assertEqual(skill_level(self.state, P1, "farming", self.rules), 0)
+        self.assertEqual(level_for_xp(0, self.rules), 0)
+        self.assertEqual(level_for_xp(39, self.rules), 0)
+        self.assertEqual(level_for_xp(40, self.rules), 1)
         grant_xp(self.state, P1, "mining", 5000, self.rules)
         self.assertEqual(skill_level(self.state, P1, "mining", self.rules), 10)
-        self.assertGreaterEqual(player_xp_map(self.state, P1)["mining"], 2000)
-        self.assertEqual(level_for_xp(1999, self.rules), 9)
-        self.assertEqual(level_for_xp(2000, self.rules), 10)
-        self.assertEqual(overall_level(self.state, P1, self.rules), 16)
+        self.assertGreaterEqual(player_xp_map(self.state, P1)["mining"], 2500)
+        self.assertEqual(level_for_xp(1999, self.rules), 8)
+        self.assertEqual(level_for_xp(2000, self.rules), 9)
+        self.assertEqual(level_for_xp(2499, self.rules), 9)
+        self.assertEqual(level_for_xp(2500, self.rules), 10)
+        self.assertEqual(overall_level(self.state, P1, self.rules), 10)
         view = xp_view(self.state, P1, self.rules)
         self.assertTrue(view["skills"]["mining"]["capped"])
         self.assertEqual(view["level_cap"], 10)
-        self.assertEqual(view["overall_level"], 16)
+        self.assertEqual(view["overall_level"], 10)
         self.assertEqual(view["overall_cap"], 70)
 
     def test_overall_level_is_the_sum_of_skill_levels_capped_at_seventy(self):
@@ -13237,17 +13242,17 @@ class MainRoundCreationInventoryAndSkills(unittest.TestCase):
         self.assertIn("fishing", SKILLS)
         self.assertIn("magic", SKILLS)
         self.assertEqual(overall_cap(self.rules), 70)
-        self.assertEqual(overall_level(self.state, P1, self.rules), 7)
+        self.assertEqual(overall_level(self.state, P1, self.rules), 0)
         view = xp_view(self.state, P1, self.rules)
-        self.assertEqual(view["overall_level"], 7)
+        self.assertEqual(view["overall_level"], 0)
         self.assertEqual(view["overall_cap"], 70)
-        # One skill at 4 (200 XP) plus six at 1 is overall 10 — Nimble's requirement.
-        grant_xp(self.state, P1, "mining", 200, self.rules)
-        self.assertEqual(skill_level(self.state, P1, "mining", self.rules), 4)
+        # One skill at the cap (2500 XP) plus six at 0 is overall 10 — Nimble's requirement.
+        grant_xp(self.state, P1, "mining", 2500, self.rules)
+        self.assertEqual(skill_level(self.state, P1, "mining", self.rules), 10)
         self.assertEqual(overall_level(self.state, P1, self.rules), 10)
         self.assertEqual(int(enchant_info(ENCHANT_NIMBLE, self.rules).get("overall_level") or 0), 10)
         html = web.PAGE
-        self.assertIn('textContent = "Overall level " + (xp.overall_level || 7) + "/" + cap', html)
+        self.assertIn('textContent = "Overall level " + (xp.overall_level ?? 0) + "/" + cap', html)
         self.assertIn("xp.overall_cap || 70", html)
 
     def test_aurora_is_rare_accurate_and_counts_as_clear(self):
@@ -16666,12 +16671,12 @@ class TravelEnchantAndCostLabels20261202(unittest.TestCase):
 
     def _grant_overall(self, level: int) -> None:
         from xp import grant_xp, SKILLS, overall_level
-        # Five skills start at 1. Push mining (and woodcutting if needed) to reach `level`.
-        grant_xp(self.state, P1, "mining", 2000, self.rules)
+        # Skills start at 0. Push mining (and woodcutting if needed) to the cap to reach `level`.
+        grant_xp(self.state, P1, "mining", 2500, self.rules)
         if overall_level(self.state, P1, self.rules) < level:
-            grant_xp(self.state, P1, "woodcutting", 2000, self.rules)
+            grant_xp(self.state, P1, "woodcutting", 2500, self.rules)
         if overall_level(self.state, P1, self.rules) < level:
-            grant_xp(self.state, P1, "farming", 2000, self.rules)
+            grant_xp(self.state, P1, "farming", 2500, self.rules)
         self.assertGreaterEqual(overall_level(self.state, P1, self.rules), level)
 
     def _creation_table_ready(self) -> None:
@@ -18029,7 +18034,7 @@ class MagicSkill20261203(unittest.TestCase):
             self.assertEqual(player_xp_map(self.state, P1)["magic"], 50)
             ok, msg = do_action(self.state, self.crops, "remove ring", player=P1, rules=self.rules)
             self.assertTrue(ok, msg)
-        self.assertEqual(skill_level(self.state, P1, "magic", self.rules), 2)
+        self.assertEqual(skill_level(self.state, P1, "magic", self.rules), 1)
         # The partner's ring from the same forging earns the partner their own 50.
         pack = pack_of(self.state, P2, self.rules)
         pack[0] = self._ring(55)
@@ -18104,11 +18109,11 @@ class MagicSkill20261203(unittest.TestCase):
         from xp import grant_xp
         grant_xp(self.state, P1, "magic", 50, self.rules)
         look = describe_state(self.state, self.crops, viewer=P1)
-        self.assertIn("Skills (overall 8/70):", look)
-        self.assertIn("magic 2 (50 XP, 50 to next)", look)
+        self.assertIn("Skills (overall 1/70):", look)
+        self.assertIn("magic 1 (50 XP, 50 to next)", look)
         self.assertIn("Magic is the seventh skill", look)
         payload = web.api_payload(self.state, self.crops, player=P1)
-        self.assertEqual(payload["inventory"]["xp"]["skills"]["magic"]["level"], 2)
+        self.assertEqual(payload["inventory"]["xp"]["skills"]["magic"]["level"], 1)
         self.assertEqual(payload["inventory"]["xp"]["overall_cap"], 70)
         self.assertIn('"fishing", "magic", "combat"', web.PAGE)
 

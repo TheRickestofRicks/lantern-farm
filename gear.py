@@ -3,7 +3,7 @@
 The backpack stays four general slots. Each player also has clothes, boots,
 and hands. Leather boots are equipped on migrate so walking still costs 5.
 Hiking boots (honour store, 50G) cost 4 per step in the hills and the mine.
-A Nimble enchant (Creation Table, aurora night, overall level 10 out of 50) subtracts
+A Nimble enchant (Creation Table, aurora night, overall level 10 out of 70) subtracts
 1 from a paid step; cabin walking stays free. A Travel enchant (overall level 20)
 keeps that energy discount and makes walking take no time (0 minutes a tile),
 while steps still cost energy. Travel replaces Nimble. Worn boots with Travel

@@ -454,10 +454,10 @@ Priority: tracked in the Priorities table.
 - Speak with Creature (see befriending slimes) also belongs here. Lumen's suggestion: imbued rune kinds from the altars could fuel different schools of spells.
 
 ### Built 2026-12-03: the Magic skill
-- Seventh skill; overall level starts at 7 and caps at 70. Same XP curve as the others.
+- Seventh skill; overall level starts at 0 and caps at 70. Same XP curve as the others, offset so 0 XP is level 0 (level 10 is 2500).
 - XP: 50 for the first time each player wears each Promise Ring (once per ring per player), and 1 per 2 energy spent on an enchant. Saves were caught up once on load.
 - Nothing is unlocked by Magic level yet. The sketches above would hang off it when built: healing and ranged spells, Pits to Plums, Speak with Creature, waystones and the homeward rune. Not built, and no thresholds are chosen.
-- Open: Nimble (overall 10) and Travel (overall 20) were set for a 5-skill total of 50. At 70 they are easier relative to the cap; proportional values would be about 14 and 28.
+- Nimble (overall 10) and Travel (overall 20) stay as they are: skills start at 0, so those gates are no longer only a few levels from a new farm.
 
 ## Idea: keepsake display case (Rick, 2026-11-27)
 Priority: tracked in the Priorities table.
@@ -521,7 +521,7 @@ Built 2026-12-03 (see docs/RULES.md, Fishing, for the full numbers). The design 
 - Fish: weights common 60, uncommon 25, rare 8; favourite weather ×2.5; storms and aurora ×3 rares; clear days ×1.5 commons and ×0.5 rares. Spring: minnow, sunfish, rainbow trout, golden carp. Summer: minnow, bluegill, catfish, largemouth bass, sturgeon. Autumn: perch, carp, pike, salmon. Winter ice set: smelt, burbot, lake trout, aurora char. Stall prices 4G to 120G.
 - Bait: dough bait (store 3G, commons only), worms (`dig worms` with a shovel on a farm plot, 10 energy, 35% clear / 50% cloud / 80% rain or storm, 2 when wet, none in winter, once per plot a day), and minnows (pike and sturgeon take only a minnow).
 - Rods: fishing rod 60G at the honour store; Magic Fishing Rod is a Creation Table enchant on an aurora night (fishing level 7, 10 runestones, 100 energy).
-- Fishing skill XP: common 5, uncommon 10, rare 20, a miss 1. Fishing made six skills (cap 60); Magic made seven on the same day (cap 70, starts at 7).
+- Fishing skill XP: common 5, uncommon 10, rare 20, a miss 1. Fishing made six skills (cap 60); Magic made seven on the same day (cap 70). Skills later started at 0, so overall is 0-70.
 - Fish sell at the stall and cook at the kitchen (grilled fish, eat 30; fish chowder with a potato and milk, eat 62; cheapest fish first).
 - Fish book in the CLI (`fishbook`) and a web panel, with season, weather and bait notes, shared by the farm.
 - Overfishing: light weekly per-species pressure (see the sketch above).

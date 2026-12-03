@@ -5866,7 +5866,7 @@ PAGE = r"""<!DOCTYPE html>
       const levelEl = $("inventory-level");
       if (levelEl) {
         const cap = xp.overall_cap || 70;
-        levelEl.textContent = "Overall level " + (xp.overall_level || 7) + "/" + cap +
+        levelEl.textContent = "Overall level " + (xp.overall_level ?? 0) + "/" + cap +
           " — " + (xp.total_xp || 0) + " total XP.";
       }
       const gear = $("inventory-gear");
@@ -5901,11 +5901,11 @@ PAGE = r"""<!DOCTYPE html>
         const rows = (xp.skills) || {};
         const order = ["mining", "woodcutting", "farming", "foraging", "fishing", "magic", "combat"];
         order.forEach(function (name) {
-          const rec = rows[name] || {level: 1, xp: 0, next: 0, into: 0};
+          const rec = rows[name] || {level: 0, xp: 0, next: 0, into: 0};
           const row = document.createElement("div");
           row.className = "skill-row";
           const lab = document.createElement("div");
-          lab.textContent = name.charAt(0).toUpperCase() + name.slice(1) + " " + (rec.level || 1);
+          lab.textContent = name.charAt(0).toUpperCase() + name.slice(1) + " " + (rec.level ?? 0);
           const bar = document.createElement("div");
           bar.className = "skill-bar";
           const fill = document.createElement("span");

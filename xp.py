@@ -3,7 +3,7 @@
 Numbers live in a single ``xp`` table in ``rules.json`` so they are easy to
 tune. XP is granted during play from that table. Each skill's level is capped
 at 10; XP may still accumulate. Overall level is the sum of the seven skill
-levels (each starts at 1), shown as N/70, and is capped at 70.
+levels (each starts at 0), shown as N/70, and is capped at 70.
 """
 
 from __future__ import annotations
@@ -49,8 +49,9 @@ DEFAULT_XP = {
 
 SKILLS = ("mining", "woodcutting", "farming", "combat", "foraging", "fishing", "magic")
 
-# Cumulative XP thresholds for levels 1 through 10.
-DEFAULT_LEVELS = [0, 40, 100, 200, 350, 550, 800, 1100, 1500, 2000]
+# Cumulative XP thresholds for levels 0 through 10. The old curve (level 1 = 0 XP)
+# is offset by one; a final 500 XP step (the last existing gap) makes level 10 2500.
+DEFAULT_LEVELS = [0, 40, 100, 200, 350, 550, 800, 1100, 1500, 2000, 2500]
 DEFAULT_LEVEL_CAP = 10
 
 # Rock kinds currently placed on mine tiles (quartz is a gem drop, not a rock).
@@ -239,7 +240,7 @@ def level_cap(rules: dict | None = None) -> int:
 
 
 def level_thresholds(rules: dict | None = None) -> list[int]:
-    """Cumulative XP required to be at each level, starting at level 1 = 0."""
+    """Cumulative XP required to be at each level, starting at level 0 = 0."""
     raw = _load_rules(rules).get("xp")
     got = raw.get("levels") if isinstance(raw, dict) else None
     cap = level_cap(rules)
@@ -255,12 +256,12 @@ def level_thresholds(rules: dict | None = None) -> list[int]:
     out = sorted(set(out))
     if not out or out[0] != 0:
         out = [0] + [n for n in out if n > 0]
-    # Ensure we have `cap` entries (levels 1..cap).
-    while len(out) < cap:
+    # Ensure we have cap+1 entries (levels 0..cap).
+    while len(out) < cap + 1:
         prev = out[-1]
         step = out[-1] - out[-2] if len(out) >= 2 else 50
         out.append(prev + max(1, step))
-    return out[:cap]
+    return out[: cap + 1]
 
 
 def level_for_xp(xp: int, rules: dict | None = None) -> int:
@@ -270,8 +271,8 @@ def level_for_xp(xp: int, rules: dict | None = None) -> int:
     except (TypeError, ValueError):
         amount = 0
     thresholds = level_thresholds(rules)
-    level = 1
-    for i, need in enumerate(thresholds, start=1):
+    level = 0
+    for i, need in enumerate(thresholds):
         if amount >= need:
             level = i
         else:
@@ -284,11 +285,11 @@ def xp_into_level(xp: int, rules: dict | None = None) -> tuple[int, int, int | N
     thresholds = level_thresholds(rules)
     cap = level_cap(rules)
     level = level_for_xp(xp, rules)
-    current = thresholds[level - 1] if 0 <= level - 1 < len(thresholds) else 0
+    current = thresholds[level] if 0 <= level < len(thresholds) else 0
     into = max(0, int(xp or 0) - current)
-    if level >= cap or level >= len(thresholds):
+    if level >= cap or level + 1 >= len(thresholds):
         return level, into, None
-    nxt = thresholds[level]
+    nxt = thresholds[level + 1]
     return level, into, max(0, nxt - int(xp or 0))
 
 
@@ -334,7 +335,7 @@ def overall_cap(rules: dict | None = None) -> int:
 
 
 def overall_level(state: dict, player: str | None, rules: dict | None = None) -> int:
-    """Sum of the seven skill levels, starting at 7 and capped at 70."""
+    """Sum of the seven skill levels, starting at 0 and capped at 70."""
     total = sum(skill_level(state, player, skill, rules) for skill in SKILLS)
     return min(max(0, total), overall_cap(rules))
 

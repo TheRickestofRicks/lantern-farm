@@ -349,7 +349,7 @@ def bite_chance(state: dict, player: str | None, bait: str | None, rules: dict |
     chance += _num((cfg.get("bait_bite") or {}).get(bait or ""), 0)
     if player:
         level = skill_level(state, player, "fishing", rules)
-        chance += _num(cfg.get("bite_per_level"), 2) * max(0, level - 1)
+        chance += _num(cfg.get("bite_per_level"), 2) * max(0, level)
         if has_magic_rod(state, player):
             chance += _num((cfg.get("magic_rod") or {}).get("bite_bonus"), 15)
     return max(0, min(_num(cfg.get("bite_max"), 95), chance))

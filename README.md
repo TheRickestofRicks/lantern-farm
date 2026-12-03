@@ -91,7 +91,7 @@ Fishing Rod is earned at the Creation Table on an aurora night (fishing
 level 7, 10 runestones). `python3 cli.py fishbook` (or `fish book` in play)
 shows the farm's fish book. Full numbers are in docs/RULES.md (Fishing).
 
-**Magic** is the seventh skill (overall level starts at 7 and caps at 70). It
+**Magic** is the seventh skill (overall level starts at 0 and caps at 70). It
 earns 50 XP the first time each player puts on each Promise Ring (once per
 ring per player, never daily) and about 1 XP per 2 energy spent on an
 enchant (the Magic Rod's 100 energy is 50 XP, the axe Yield's 50 is 25). It
