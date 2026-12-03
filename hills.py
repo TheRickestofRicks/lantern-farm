@@ -425,12 +425,85 @@ def _blank_hills_grid() -> list[list[dict]]:
                     "tree": None,
                     "forage": None,
                 })
+            elif is_pond_tile(r, c):
+                row.append(empty_hills_tile("pond"))
             elif r == 1:
                 row.append(empty_hills_tile("hillside"))
             else:
                 row.append(empty_hills_tile("grass"))
         tiles.append(row)
     return tiles
+
+
+def is_pond_tile(r: int, c: int) -> bool:
+    """The centre hills tile is the fishing pond (see fishing.py)."""
+    from fishing import POND
+
+    return (int(r), int(c)) == POND
+
+
+def ensure_pond(state: dict, rules: dict | None = None) -> bool:
+    """Turn the centre hills tile into the pond on older saves. Idempotent.
+
+    Whatever stood there is kept when it can be: a tree, stump, or mushroom
+    log (and its forage) moves to the first empty grass or hillside tile;
+    with none free, it takes the place of the first plain stump, whose wood
+    is left on the pond bank. Only with no stump either is the tree lost;
+    its forage is still left on the bank.
+    """
+    from fishing import POND
+    from inventory import add_to_ground, wood_item_for
+
+    if not hills_tiles(state):
+        return False
+    r0, c0 = POND
+    tile = get_hills_tile(state, r0, c0)
+    if tile.get("type") == "pond":
+        return False
+    tree = tile.get("tree") if isinstance(tile.get("tree"), dict) and tile["tree"].get("stage") else None
+    forage = tile.get("forage") if isinstance(tile.get("forage"), dict) and tile["forage"].get("kind") else None
+    note = ""
+    if tree or forage:
+        spots = [
+            (r, c, t) for r, c, t in iter_hills_tiles(state)
+            if (r, c) != POND and tile_is_hills_workable(t)
+        ]
+        dest = next(((r, c, t) for r, c, t in spots if not has_tree(t) and not has_forage(t)), None)
+        displaced = None
+        if dest is None and tree:
+            dest = next(
+                ((r, c, t) for r, c, t in spots
+                 if has_tree(t) and t["tree"].get("stage") == "stump" and not has_forage(t)),
+                None,
+            )
+            displaced = dest[2]["tree"] if dest else None
+        if dest is not None:
+            r, c, t = dest
+            if displaced:
+                add_to_ground(state, AREA_HILLS, r0, c0, wood_item_for(tree_species(displaced)), 1, rules=rules)
+            if tree:
+                t["tree"] = tree
+            if forage and not has_forage(t):
+                t["forage"] = forage
+            elif forage:
+                add_to_ground(state, AREA_HILLS, r0, c0, forage["kind"], 1, rules=rules)
+            what = tree_label(tree["stage"], tree_species(tree)) if tree else f"the {forage_label(forage['kind'])}"
+            note = f" {what[:1].upper() + what[1:]} was moved to row {r} col {c}."
+            if displaced:
+                note += " The stump there was cleared, and its wood is on the pond bank."
+        else:
+            if forage:
+                add_to_ground(state, AREA_HILLS, r0, c0, forage["kind"], 1, rules=rules)
+                note = f" The {forage_label(forage['kind'])} that grew there is on the pond bank."
+    tile.clear()
+    tile.update(empty_hills_tile("pond"))
+    try:
+        from engine import log_append
+        if isinstance(state.get("day"), int) or str(state.get("day") or "").isdigit():
+            log_append(state, "Spring water fills the middle of the hills: there is a pond now, for fishing." + note)
+    except Exception:
+        pass
+    return True
 
 
 def generate_hills_tiles(state: dict, *, as_of_day: int = 1, rules: dict | None = None) -> list[list[dict]]:
@@ -442,7 +515,7 @@ def generate_hills_tiles(state: dict, *, as_of_day: int = 1, rules: dict | None 
         (r, c)
         for r in range(1, HILLS_ROWS + 1)
         for c in range(1, HILLS_COLS + 1)
-        if not is_mine_entrance_tile(r, c)
+        if not is_mine_entrance_tile(r, c) and not is_pond_tile(r, c)
     ]
     # A stable shuffle from the farm seed.
     order = sorted(plots, key=lambda rc: _mix(seed, rc[0] * 10 + rc[1], salt=0xA11))
@@ -492,6 +565,8 @@ def ensure_hills(state: dict, rules: dict | None = None) -> bool:
                 changed = True
         if "mine_entrance_found" not in state:
             state["mine_entrance_found"] = False
+            changed = True
+        if ensure_pond(state, rules):
             changed = True
         return changed
     day = int(state.get("day") or 1)
@@ -1129,7 +1204,7 @@ def describe_hills_tile(state: dict, row: int, col: int, weather: str | None = N
 
     tile = get_hills_tile(state, row, col)
     here = position_name(row, col)
-    key = sprite_key(tile, weather or state.get("weather"), row, col)
+    key = sprite_key(tile, weather or state.get("weather"), row, col, state=state)
     who_here = players_at(state, row, col, area=AREA_HILLS)
     who_bit = ""
     if who_here:
@@ -1149,6 +1224,10 @@ def describe_hills_tile(state: dict, row: int, col: int, weather: str | None = N
                 "A boarded mine entrance is set into the hill. "
                 "The way in isn't open yet — a pickaxe would be needed."
             )
+        return f"  {here} in the hills — {hint}{ground_look_phrase(state, AREA_HILLS, row, col)}{who_bit} (sprite: {key})"
+    if tile.get("type") == "pond":
+        from fishing import pond_summary
+        hint = pond_summary(state, None) + " Stand here with a fishing rod and bait to fish."
         return f"  {here} in the hills — {hint}{ground_look_phrase(state, AREA_HILLS, row, col)}{who_bit} (sprite: {key})"
     bits = []
     typ = "hillside" if tile.get("type") == "hillside" else "grassy hillside"
@@ -1204,6 +1283,11 @@ def hills_summary(state: dict) -> str:
         bits.append("forage available (" + ", ".join(parts) + ")")
     if not bits:
         bits.append("quiet grass and hillside, nothing ready to take")
+    from fishing import pond_frozen
+    if pond_frozen(state):
+        bits.append("the pond is frozen over for ice fishing")
+    else:
+        bits.append("the pond is open for fishing")
     from mine import is_entrance_open
     mouth = "The mine entrance is boarded."
     if is_entrance_open(state):
@@ -1333,6 +1417,8 @@ def map_cell_lines(tile: dict) -> tuple[str, str]:
         if tile.get("closed") is False:
             return "MINE", "open"
         return "MINE", "boarded"
+    if typ == "pond":
+        return "POND", "fish"
     top = "hillside" if typ == "hillside" else "grass"
     bot = ""
     tree = tile.get("tree") if isinstance(tile.get("tree"), dict) else None

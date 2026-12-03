@@ -180,6 +180,8 @@ def energy_action_label(cost_verb: str, verb: str | None = None) -> str:
         "pluck": "plucking",
         "chop": "chopping",
         "forage": "foraging",
+        "fish": "fishing",
+        "dig_worms": "digging for worms",
         "craft": "crafting",
         "fuel_fireplace": "fueling the fireplace",
         "fuel_stove": "fueling the stove",
@@ -6371,9 +6373,13 @@ def recipe_ingredients_met(rec: dict, counts: dict[str, int]) -> bool:
             if sum(counts.get(b, 0) for b in JAM_BERRY_ITEMS) < n:
                 return False
             continue
-        from inventory import SOUP_MUSHROOM_ITEMS
+        from inventory import SOUP_MUSHROOM_ITEMS, FISH_GROUP, FISH_ITEMS
         if item in SOUP_MUSHROOM_ITEMS:
             if sum(counts.get(m, 0) for m in SOUP_MUSHROOM_ITEMS) < n:
+                return False
+            continue
+        if item == FISH_GROUP:
+            if sum(counts.get(f, 0) for f in FISH_ITEMS) < n:
                 return False
             continue
         if counts.get(item, 0) < n:
@@ -6411,6 +6417,12 @@ def recipe_ingredient_rows(
             have = sum(int(counts.get(m, 0) or 0) for m in SOUP_MUSHROOM_ITEMS)
             label = "a mushroom (wild or oyster)" if need == 1 else f"{need} mushrooms (wild or oyster)"
             rows.append({"item": "mushroom", "need": need, "have": have, "label": label})
+            continue
+        from inventory import FISH_GROUP, FISH_ITEMS
+        if item == FISH_GROUP:
+            have = sum(int(counts.get(f, 0) or 0) for f in FISH_ITEMS)
+            label = "a fish (any kind)" if need == 1 else f"{need} fish (any kind)"
+            rows.append({"item": "fish", "need": need, "have": have, "label": label})
             continue
         have = int(counts.get(item, 0) or 0)
         label = item_name(item, need, crops, rules)
@@ -6602,11 +6614,15 @@ def craft(state: dict, recipe, player: str, rules: dict | None = None, crops: di
     needed = dict(rec.get("ingredients") or {})
     berry_need = int(rec.get("berries") or 0)
     from inventory import SOUP_MUSHROOM_ITEMS, JAM_BERRY_ITEMS, add_to_pack
+    from inventory import FISH_GROUP, COOK_FISH_ORDER
     mushroom_need = 0
+    fish_need = 0
     for raw in list(needed):
         item = normalize_item(raw) or raw
         if item in SOUP_MUSHROOM_ITEMS:
             mushroom_need += int(needed.pop(raw))
+        elif item == FISH_GROUP:
+            fish_need += int(needed.pop(raw))
     taken: list[tuple[str, int]] = []
 
     def take(item: str, n: int) -> int:
@@ -6654,6 +6670,19 @@ def craft(state: dict, recipe, player: str, rules: dict | None = None, crops: di
                 f"Can't cook {name}. Missing from the backpack: "
                 f"{mushroom_need} mushrooms (wild or oyster). "
                 "Take them from the chest first."
+            )
+    if fish_need:
+        # The cheapest fish goes in the pan first, so a rare catch is kept.
+        left = fish_need
+        for fish_item in COOK_FISH_ORDER:
+            if left <= 0:
+                break
+            left -= take(fish_item, left)
+        if left > 0:
+            restore_taken()
+            return False, (
+                f"Can't cook {name}. Missing from the backpack: "
+                f"{fish_need} fish (any kind). Take them from the chest first."
             )
     # Result.
     leftover = store_item(state, key, 1, player, prefer="pack", rules=rules)
@@ -6784,6 +6813,10 @@ def legal_actions(
             from gear import player_has_tool
             if not actor or player_has_tool(state, actor, TOOL_SHOVEL, rules):
                 actions.append(f"unearth {r} {c}")
+        if actor and tile.get("type") == "pond":
+            from fishing import fish_blocker, cast_energy
+            if fish_blocker(state, actor, rules) is None and energy >= cast_energy(state, actor, rules):
+                actions.append("fish")
         tile_type = tile.get("type")
         # Fall through: no other farm work in the hills.
     elif area == AREA_CABIN:
@@ -6824,6 +6857,10 @@ def legal_actions(
     else:
         tile = get_tile(state, r, c)
         tile_type = tile.get("type")
+    if area == AREA_FARM and tile_type != "cabin" and actor:
+        from fishing import dig_worms_blocker, dig_worms_energy
+        if dig_worms_blocker(state, actor, rules) is None and energy >= dig_worms_energy(rules):
+            actions.append("dig worms")
     if area == AREA_FARM and tile_type != "cabin":
         crop = tile.get("crop")
         withered = bool(crop and crop.get("stage") == "withered")
@@ -7114,6 +7151,15 @@ def legal_actions(
 
 
 _ACTION_DESCRIPTOR = re.compile(r" \(([^()]*)\)\s*$")
+
+
+def normalize_fish_bait_arg(raw: str | None) -> str | None:
+    """'worm' / 'worms' / 'dough' / 'minnow' -> a bait item, else None."""
+    from inventory import normalize_item
+    from fishing import BAITS
+
+    item = normalize_item(raw) if raw else None
+    return item if item in BAITS else None
 
 
 def strip_action_descriptor(command: str) -> str:
@@ -7463,6 +7509,23 @@ def action_descriptor(
     if verb in {"mine", "break"}:
         from mine import tool_action_cost
         return cost_word(tool_action_cost(state, actor, "mine", rules))
+    if verb == "fish" and not (args and args[0].lower() == "book"):
+        from fishing import leftmost_bait, bait_name, cast_energy, bite_chance, pond_frozen
+        bait = leftmost_bait(state, actor) if actor else None
+        bits = [bait_name(bait) if bait else "no bait"]
+        bits.append(cost_word(cast_energy(state, actor, rules)))
+        if bait:
+            bits.append(f"about {bite_chance(state, actor, bait, rules)}% bite")
+        if pond_frozen(state):
+            bits.append("ice fishing")
+        return ", ".join(bits)
+    if verb == "dig":
+        from fishing import dig_worms_energy, worm_chance, worm_haul
+        n = worm_haul(state, rules)
+        return (
+            f"{cost_word(dig_worms_energy(rules))}, about {worm_chance(state, rules)}% for "
+            f"{n} worm{'s' if n != 1 else ''}"
+        )
     if verb == "forage":
         kind = None
         if actor_area == AREA_HILLS:
@@ -8002,6 +8065,9 @@ def _do_action_core(
     if verb in {"recipes", "recipe", "cookbook"}:
         ensure_discovered_recipes(state, rules)
         return True, format_recipe_book(state, crops, rules, player=player)
+    if verb in {"fishbook", "fish_book"} or (verb == "fish" and [a.lower() for a in args] == ["book"]):
+        from fishing import format_fish_book
+        return True, format_fish_book(state, rules)
     if verb == "sleep":
         return (
             False,
@@ -8337,8 +8403,18 @@ def _do_action_core(
         cost_verb = "repair_elevator"
     elif verb in {"elevator", "ride"}:
         cost_verb = "ride_elevator"
+    elif verb == "fish":
+        cost_verb = "fish"
+    elif verb == "dig":
+        cost_verb = "dig_worms"
     if cost_verb in {"enter_cabin", "leave_cabin"}:
         cost = 0
+    elif cost_verb == "fish":
+        from fishing import cast_energy
+        cost = cast_energy(state, actor, rules)
+    elif cost_verb == "dig_worms":
+        from fishing import dig_worms_energy
+        cost = dig_worms_energy(rules)
     elif cost_verb in {"till", "water", "chop", "mine"}:
         from mine import tool_action_cost
         cost = tool_action_cost(state, actor, cost_verb, rules)
@@ -8418,6 +8494,29 @@ def _do_action_core(
             if stood:
                 return False, stood
         ok, msg = forage_tile(state, actor, rules)
+    elif verb == "fish":
+        from fishing import fish as fish_cast
+        if args and not (len(args) == 1 and normalize_fish_bait_arg(args[0])):
+            return False, (
+                "Usage: fish   (on the pond, the middle tile of the hills). The cast uses the "
+                "leftmost bait in your backpack; move another bait left to use it instead."
+            )
+        if args:
+            from fishing import leftmost_bait, bait_name
+            want = normalize_fish_bait_arg(args[0])
+            have = leftmost_bait(state, actor)
+            if have and want != have:
+                return False, (
+                    f"Your leftmost bait is {bait_name(have)}, so that is what the cast would use. "
+                    f"Move the {bait_name(want)} left in your backpack first."
+                )
+        ok, msg = fish_cast(state, actor, rules)
+    elif verb == "dig":
+        what = " ".join(a.lower() for a in args)
+        if what not in {"", "worms", "worm", "for worms"}:
+            return False, "Usage: dig worms   (on a farm plot, with a shovel)"
+        from fishing import dig_worms
+        ok, msg = dig_worms(state, actor, rules)
     elif verb == "enter":
         what = (args[0].lower() if args else "")
         if what in {"cabin", "house", "home"}:
@@ -8561,7 +8660,7 @@ def _do_action_core(
             False,
             "Unknown action. Try look, move, go cabin, go town, go north, enter cabin, leave cabin, enter mine, climb, mine, rest, "
             "strike, forge, till, plant, water, harvest, pluck, unearth, fertilize, chop, forage, "
-            "eat, buy, sell, sell now, take, drop, give, craft, recipes, build chest, build table, build bed, build double bed, upgrade chest, upgrade table, upgrade bed, repair elevator, elevator <floor>, lay oak floor (or chestnut / maple), enchant, carve, call ringbearer, equip, wear, remove, fuel fireplace, fuel stove, or end turn.",
+            "fish, fish book, dig worms, eat, buy, sell, sell now, take, drop, give, craft, recipes, build chest, build table, build bed, build double bed, upgrade chest, upgrade table, upgrade bed, repair elevator, elevator <floor>, lay oak floor (or chestnut / maple), enchant, carve, call ringbearer, equip, wear, remove, fuel fireplace, fuel stove, or end turn.",
         )
 
     if ok and cost:

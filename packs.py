@@ -102,6 +102,8 @@ def ground_key_for(parsed: dict) -> str | None:
         return "town_grass_snow" if parsed.get("snow") else "town_grass"
     if parsed.get("hills"):
         typ = parsed.get("type") or kind
+        if typ == "pond":
+            return "hills_pond_frozen" if parsed.get("frozen") else "hills_pond"
         if typ == "mine_entrance":
             base = "mine_entrance_closed" if parsed.get("closed") else "mine_entrance"
         elif typ == "hillside":

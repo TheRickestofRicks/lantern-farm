@@ -660,7 +660,11 @@ def legal_wear_remove_actions(state: dict, player: str | None, rules: dict | Non
         if cmd not in seen:
             seen.add(cmd)
             out.append(cmd)
+    # remove needs a free backpack slot, so it is not offered when the pack is full.
+    pack_has_room = any(not slot or not slot.get("item") for slot in pack_of(state, player, rules))
     for kind in GEAR_SLOTS:
+        if not pack_has_room:
+            break
         worn = gear_of(state, player, kind)
         if not worn or not worn.get("item"):
             continue

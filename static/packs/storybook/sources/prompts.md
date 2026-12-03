@@ -222,3 +222,24 @@ and resized to 512×512. Raw paintings live in `sources/originals/`.
 Classic SVG snow was updated in the same pass: hillside tiles no longer draw
 a mid-tile path under snow, town snow is an even blanket without a central
 cobble path, and the farm snow overlay patches are spread more evenly.
+
+## Fishing (2026-12-03)
+
+New files only; no existing art was changed.
+
+- `grounds/hills_pond.png`, `grounds/hills_pond_frozen.png`: top-down
+  ink-and-watercolour hill pond on grass, reeds and lily pads at the edge, a
+  small flat stone on the bank; the frozen version has pale blue ice, a round
+  ice-fishing hole and snow on the bank. Painted to match the existing hills
+  grass tiles (opaque 512px).
+- `items/*.png` for `fishing_rod`, `worm`, `dough_bait` and the sixteen fish
+  (minnow, sunfish, rainbow_trout, golden_carp, bluegill, catfish,
+  largemouth_bass, sturgeon, perch, carp, pike, salmon, smelt, burbot,
+  lake_trout, aurora_char), plus the dishes `grilled_fish` and
+  `fish_chowder`: one object, side view (dishes three-quarter top view), storybook
+  ink-and-watercolour on a flat magenta background, keyed to RGBA 512px by
+  `fishing_items_key.py` (colour-distance key with a soft edge and a magenta
+  despill). Originals are in `originals/fishing_*.jpg`.
+- Prompt pattern: "Storybook ink-and-watercolour illustration of a single
+  <fish>, side view, soft warm paper colours, fine ink outline, gentle
+  shading, centred, on a flat solid magenta (#FF00FF) background, no text."

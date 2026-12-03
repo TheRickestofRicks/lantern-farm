@@ -18,10 +18,12 @@ ENCHANT_SUPERIOR = "superior_yield"
 ENCHANT_NIMBLE = "nimble"
 ENCHANT_TRAVEL = "travel"
 ENCHANT_AXE_YIELD = "axe_yield"
+ENCHANT_MAGIC_ROD = "magic_rod"
 
 PICKAXE_ENCHANTS = (ENCHANT_IMPROVED, ENCHANT_SUPERIOR)
 BOOTS_ENCHANTS = (ENCHANT_NIMBLE, ENCHANT_TRAVEL)
 AXE_ENCHANTS = (ENCHANT_AXE_YIELD,)
+ROD_ENCHANTS = (ENCHANT_MAGIC_ROD,)
 
 
 def _rules(rules: dict | None = None) -> dict:
@@ -212,6 +214,14 @@ def normalize_enchant(raw: str | None) -> str | None:
         "yield": ENCHANT_AXE_YIELD,
         "axe yield": ENCHANT_AXE_YIELD,
         "axe_yield": ENCHANT_AXE_YIELD,
+        "magic rod": ENCHANT_MAGIC_ROD,
+        "magic_rod": ENCHANT_MAGIC_ROD,
+        "magic fishing rod": ENCHANT_MAGIC_ROD,
+        "rod magic": ENCHANT_MAGIC_ROD,
+        "rod": ENCHANT_MAGIC_ROD,
+        "fishing rod": ENCHANT_MAGIC_ROD,
+        "fishing rod magic": ENCHANT_MAGIC_ROD,
+        "magic": ENCHANT_MAGIC_ROD,
     }
     return aliases.get(text) or aliases.get(text.replace(" ", "_"))
 
@@ -570,6 +580,62 @@ def enchant_axe(
     return True, msg
 
 
+def enchant_rod(
+    state: dict,
+    player: str,
+    kind: str = ENCHANT_MAGIC_ROD,
+    rules: dict | None = None,
+    crops=None,
+) -> tuple[bool, str]:
+    """Make the Magic Fishing Rod: enchant the fishing rod in the hands, else the backpack."""
+    del crops
+    from engine import log_append, display_name
+    from inventory import sync_inventory_view
+    from fishing import rod_slot
+    from xp import skill_level
+
+    rules = _rules(rules)
+    kind = normalize_enchant(kind) or ENCHANT_MAGIC_ROD
+    if kind not in ROD_ENCHANTS:
+        return False, "Enchant the fishing rod with: enchant rod magic"
+    blocked = _check_table(state, player, rules)
+    if blocked:
+        return False, blocked
+    info = enchant_info(kind, rules) or {}
+    need_skill = int(info.get("skill_level") or 0)
+    skill = str(info.get("skill") or "fishing")
+    have = skill_level(state, player, skill, rules)
+    if have < need_skill:
+        return False, (
+            f"{info.get('name') or 'This enchant'} needs {skill} level {need_skill} "
+            f"(you are {skill} level {have})."
+        )
+    slot, where = rod_slot(state, player)
+    if not slot:
+        return False, (
+            f"{display_name(player)} needs a fishing rod in their hands or backpack to enchant it."
+        )
+    if slot.get("enchant") == kind:
+        return False, f"This is already the {info.get('worn_name') or 'Magic Fishing Rod'}."
+    err = _pay_runestones(state, player, int(info.get("runestones") or 0), rules)
+    if err:
+        return False, err
+    slot, where = rod_slot(state, player)
+    if not slot:
+        return False, (
+            f"{display_name(player)} needs a fishing rod in their hands or backpack to enchant it."
+        )
+    slot["enchant"] = kind
+    sync_inventory_view(state, rules)
+    where_txt = "in their hands" if where == "hands" else "in their backpack"
+    msg = (
+        f"{display_name(player)} works the aurora into the fishing rod {where_txt} at the "
+        f"Creation Table. It is the {info.get('worn_name') or 'Magic Fishing Rod'} now."
+    )
+    log_append(state, msg, player)
+    return True, msg
+
+
 def enchant(
     state: dict,
     player: str,
@@ -581,7 +647,7 @@ def enchant(
     text = " ".join(str(a) for a in (args or [])).strip().lower()
     usage = (
         "Usage: enchant pickaxe improved yield, enchant pickaxe superior yield, "
-        "enchant axe yield, enchant boots nimble, or enchant boots travel."
+        "enchant axe yield, enchant rod magic, enchant boots nimble, or enchant boots travel."
     )
     if not text:
         return False, usage
@@ -592,6 +658,8 @@ def enchant(
             if text.startswith(prefix):
                 kind = normalize_enchant(text[len(prefix):])
                 break
+    if kind in ROD_ENCHANTS:
+        return enchant_rod(state, player, kind, rules, crops)
     if kind in PICKAXE_ENCHANTS:
         return enchant_pickaxe(state, player, kind, rules, crops)
     if kind in AXE_ENCHANTS or text in {"axe", "axe yield", "yield", "yield axe"}:
@@ -619,7 +687,7 @@ def table_site_help(state: dict | None, rules: dict | None = None) -> str:
     if table_is_upgraded(state):
         return (
             "Craft runestones any day at the Creation Table. Enchants only work "
-            "on an aurora night, with the pickaxe or axe in your hands or backpack and "
+            "on an aurora night, with the pickaxe, axe, or fishing rod in your hands or backpack and "
             "boots on your feet."
         )
     if table_is_built(state):
@@ -710,6 +778,19 @@ def legal_table_actions(state: dict, player: str, rules: dict | None = None) -> 
         if energy < int(info.get("energy") or 0):
             continue
         out.append("enchant axe yield")
+    from fishing import rod_slot
+    rod, _rod_where = rod_slot(state, player)
+    for kind in ROD_ENCHANTS:
+        info = enchant_info(kind, rules) or {}
+        if not rod or rod.get("enchant") == kind:
+            continue
+        if skill_level(state, player, str(info.get("skill") or "fishing"), rules) < int(info.get("skill_level") or 0):
+            continue
+        if not pack_has(state, player, RUNESTONE, int(info.get("runestones") or 0), rules):
+            continue
+        if energy < int(info.get("energy") or 0):
+            continue
+        out.append("enchant rod magic")
     boots = gear_of(state, player, SLOT_BOOTS)
     current_boots = stack_enchant(boots) if boots else None
     for kind in BOOTS_ENCHANTS:
@@ -752,7 +833,7 @@ def table_view(state: dict, player: str | None, rules: dict | None = None) -> di
     enchants = {}
     configured = creation_rules(rules).get("enchants") or {}
     kinds = []
-    for kind in (ENCHANT_IMPROVED, ENCHANT_SUPERIOR, ENCHANT_AXE_YIELD, ENCHANT_NIMBLE, ENCHANT_TRAVEL):
+    for kind in (ENCHANT_IMPROVED, ENCHANT_SUPERIOR, ENCHANT_AXE_YIELD, ENCHANT_MAGIC_ROD, ENCHANT_NIMBLE, ENCHANT_TRAVEL):
         if kind not in kinds:
             kinds.append(kind)
     if isinstance(configured, dict):

@@ -18,6 +18,7 @@ TOOL_CAN = "watering_can"
 TOOL_SHOVEL = "shovel"
 TOOL_AXE = "axe"
 TOOL_PICKAXE = "pickaxe"
+TOOL_ROD = "fishing_rod"
 
 TOOLS = {
     TOOL_HOE: {
@@ -49,10 +50,18 @@ TOOLS = {
         "name_plural": "pickaxes",
         "starting": 0,
     },
+    # Bought at the honour store (hook and line included). Not forged; the
+    # Magic Fishing Rod is an aurora-night enchant on this same rod.
+    TOOL_ROD: {
+        "name": "fishing rod",
+        "name_plural": "fishing rods",
+        "starting": 0,
+        "price": 60,
+    },
 }
 
 # Honour-store replacements (not the pickaxe, which is unlocked separately).
-SHOP_TOOLS = (TOOL_HOE, TOOL_CAN, TOOL_SHOVEL, TOOL_AXE)
+SHOP_TOOLS = (TOOL_HOE, TOOL_CAN, TOOL_SHOVEL, TOOL_AXE, TOOL_ROD)
 
 SLEEPING_BAG = "sleeping_bag"
 DEFAULT_SLEEPING_BAG_PRICE = 120
@@ -141,6 +150,17 @@ STAPLES = {
         "sell_price": 5,
         "seasons": ["spring", "summer", "autumn"],
         "description": "A winged maple seed. Plant it on empty grass in the hills and it grows into a maple.",
+    },
+    # Weak fishing bait: only common fish take it (see fishing.py).
+    "dough_bait": {
+        "name": "dough bait",
+        "name_plural": "dough bait",
+        "price": 3,
+        "sell_price": 1,
+        "description": (
+            "A pinch of floury dough for the hook. Weak bait: only the common fish "
+            "bother with it, but it never runs out at the honour store."
+        ),
     },
     "herbal_tea": {
         "name": "herbal tea",
@@ -306,6 +326,29 @@ FORAGE_ITEMS = {
         ),
     },
 }
+
+# Fish from the hills pond and the dug worm bait. Names, stall prices, and notes
+# live in fishing.py (prices can be tuned in rules.json fishing.fish). Worms
+# have no sell price: the stall does not buy them.
+from fishing import FISH as _FISH, BAIT_ITEMS as _BAIT_ITEMS  # noqa: E402
+
+FISH_ITEMS = tuple(_FISH)
+MATERIALS["worm"] = {
+    "name": _BAIT_ITEMS["worm"]["name"],
+    "name_plural": _BAIT_ITEMS["worm"]["name_plural"],
+    "description": _BAIT_ITEMS["worm"]["description"],
+}
+for _key, _info in _FISH.items():
+    MATERIALS[_key] = {
+        "name": _info["name"],
+        "name_plural": _info["name_plural"],
+        "sell_price": _info["sell_price"],
+        "description": _info["description"],
+    }
+
+# A recipe ingredient "fish" means any one fish; the cheapest is cooked first.
+FISH_GROUP = "fish"
+COOK_FISH_ORDER = tuple(sorted(_FISH, key=lambda k: (int(_FISH[k]["sell_price"]), k)))
 
 # Cultivated strawberries that can stand in for strawberry_jam's `berries`
 # requirement. Wild berries are not included: they have their own jam.
@@ -525,6 +568,34 @@ ITEM_ALIASES = {
     "cups of herbal tea": "herbal_tea",
 }
 
+# Fishing aliases (rod, bait, and every fish by name and plural).
+ITEM_ALIASES.update({
+    "fishing rod": TOOL_ROD,
+    "fishing rods": TOOL_ROD,
+    "fishing_rod": TOOL_ROD,
+    "fishingrod": TOOL_ROD,
+    "rod": TOOL_ROD,
+    "rods": TOOL_ROD,
+    "magic fishing rod": TOOL_ROD,
+    "magic rod": TOOL_ROD,
+    "dough bait": "dough_bait",
+    "dough_bait": "dough_bait",
+    "dough": "dough_bait",
+    "bait": "dough_bait",
+    "worm": "worm",
+    "worms": "worm",
+    "grilled fish": "grilled_fish",
+    "grilled_fish": "grilled_fish",
+    "fish chowder": "fish_chowder",
+    "fish_chowder": "fish_chowder",
+    "chowder": "fish_chowder",
+    "bowls of fish chowder": "fish_chowder",
+})
+for _key, _info in _FISH.items():
+    ITEM_ALIASES.setdefault(_key, _key)
+    ITEM_ALIASES.setdefault(_info["name"], _key)
+    ITEM_ALIASES.setdefault(_info["name_plural"], _key)
+
 
 def pack_slots(rules: dict | None = None) -> int:
     rules = rules or {}
@@ -583,7 +654,7 @@ def recipes(rules: dict | None = None) -> dict:
             base = dict(rec)
             if "ingredients" in rec and isinstance(rec["ingredients"], dict):
                 base["ingredients"] = {
-                    (normalize_item(k) or k): int(v)
+                    (k if str(k).strip().lower() == FISH_GROUP else (normalize_item(k) or k)): int(v)
                     for k, v in rec["ingredients"].items()
                 }
             data[item] = base
@@ -1145,6 +1216,9 @@ def planting_stock_kind(item: str | None) -> str | None:
 
 
 def item_sell_price(item: str, crops: dict | None = None, rules: dict | None = None) -> int | None:
+    if item in _FISH:
+        from fishing import fish_sell_price
+        return fish_sell_price(item, rules)
     if item in MATERIALS:
         try:
             return int(MATERIALS[item]["sell_price"])

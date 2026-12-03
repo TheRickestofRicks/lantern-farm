@@ -3064,6 +3064,10 @@ class ArtPackAndPage(unittest.TestCase):
             "quartz", "runestone_ore", "runestone", "goo", "sleeping_bag",
             "chestnut", "acorn", "maple_seed", "roasted_chestnuts",
             "pure_runestone_ore", "promise_ring", "ring_of_self_reliance",
+            "fishing_rod", "worm", "dough_bait", "grilled_fish", "fish_chowder",
+            "minnow", "sunfish", "rainbow_trout", "golden_carp", "bluegill", "catfish",
+            "largemouth_bass", "sturgeon", "perch", "carp", "pike", "salmon",
+            "smelt", "burbot", "lake_trout", "aurora_char",
         }
         self.assertEqual(set(items), expected)
         for key, rel in items.items():
@@ -13131,9 +13135,10 @@ class MainRoundCreationInventoryAndSkills(unittest.TestCase):
         self.assertTrue(ok, msg)
         self.assertEqual(before - int(self.state["players"][P1]["energy"]), 4)
 
-        # Nimble needs overall 10 out of 50, aurora, table, 10 runestones, 100 energy.
+        # Nimble needs overall 10 out of 60, aurora, table, 10 runestones, 100 energy.
+        # Six skills (fishing added): mining 10 plus five at 1 is overall 15.
         grant_xp(self.state, P1, "mining", 2000, self.rules)
-        self.assertEqual(overall_level(self.state, P1, self.rules), 14)
+        self.assertEqual(overall_level(self.state, P1, self.rules), 15)
         self.state["weather"] = "aurora"
         inside(self.state, P1, "table")
         self.assertTrue(build_table(self.state, P1, self.rules)[0] or True)
@@ -13214,34 +13219,35 @@ class MainRoundCreationInventoryAndSkills(unittest.TestCase):
         self.assertGreaterEqual(player_xp_map(self.state, P1)["mining"], 2000)
         self.assertEqual(level_for_xp(1999, self.rules), 9)
         self.assertEqual(level_for_xp(2000, self.rules), 10)
-        self.assertEqual(overall_level(self.state, P1, self.rules), 14)
+        self.assertEqual(overall_level(self.state, P1, self.rules), 15)
         view = xp_view(self.state, P1, self.rules)
         self.assertTrue(view["skills"]["mining"]["capped"])
         self.assertEqual(view["level_cap"], 10)
-        self.assertEqual(view["overall_level"], 14)
-        self.assertEqual(view["overall_cap"], 50)
+        self.assertEqual(view["overall_level"], 15)
+        self.assertEqual(view["overall_cap"], 60)
 
-    def test_overall_level_is_the_sum_of_skill_levels_capped_at_fifty(self):
+    def test_overall_level_is_the_sum_of_skill_levels_capped_at_sixty(self):
         from xp import (
             grant_xp, overall_level, overall_cap, skill_level, xp_view, SKILLS,
         )
         from creation import enchant_info, ENCHANT_NIMBLE
         import web
 
-        self.assertEqual(len(SKILLS), 5)
-        self.assertEqual(overall_cap(self.rules), 50)
-        self.assertEqual(overall_level(self.state, P1, self.rules), 5)
+        self.assertEqual(len(SKILLS), 6)
+        self.assertIn("fishing", SKILLS)
+        self.assertEqual(overall_cap(self.rules), 60)
+        self.assertEqual(overall_level(self.state, P1, self.rules), 6)
         view = xp_view(self.state, P1, self.rules)
-        self.assertEqual(view["overall_level"], 5)
-        self.assertEqual(view["overall_cap"], 50)
-        # One skill at 6 (550 XP) plus four at 1 is overall 10 — Nimble's requirement.
-        grant_xp(self.state, P1, "mining", 550, self.rules)
-        self.assertEqual(skill_level(self.state, P1, "mining", self.rules), 6)
+        self.assertEqual(view["overall_level"], 6)
+        self.assertEqual(view["overall_cap"], 60)
+        # One skill at 5 (350 XP) plus five at 1 is overall 10 — Nimble's requirement.
+        grant_xp(self.state, P1, "mining", 350, self.rules)
+        self.assertEqual(skill_level(self.state, P1, "mining", self.rules), 5)
         self.assertEqual(overall_level(self.state, P1, self.rules), 10)
         self.assertEqual(int(enchant_info(ENCHANT_NIMBLE, self.rules).get("overall_level") or 0), 10)
         html = web.PAGE
-        self.assertIn('textContent = "Overall level " + (xp.overall_level || 5) + "/" + cap', html)
-        self.assertIn("xp.overall_cap || 50", html)
+        self.assertIn('textContent = "Overall level " + (xp.overall_level || 6) + "/" + cap', html)
+        self.assertIn("xp.overall_cap || 60", html)
 
     def test_aurora_is_rare_accurate_and_counts_as_clear(self):
         from engine import (
@@ -13963,7 +13969,7 @@ class TreeKindSprites20261202(unittest.TestCase):
     def test_stump_keeps_its_kind_through_chopping(self):
         from hills import get_hills_tile, make_tree, tree_species
         state = fresh_state(load_crops(), weather_seed=1, rules=load_rules())
-        tile = get_hills_tile(state, 2, 2)
+        tile = get_hills_tile(state, 2, 1)  # 2,2 is the pond now
         tile["tree"] = make_tree("stump", species="maple")
         self.assertEqual(tree_species(tile["tree"]), "maple")
         self.assertEqual(sprite_key(tile), "hills_grass_tree_maple_stump")
@@ -17595,6 +17601,7 @@ class WearShopChopAndAxeYield(unittest.TestCase):
                 break
             add_to_pack(self.state, P1, item, 1, self.rules)
         self.assertTrue(all(slot for slot in pack_of(self.state, P1, self.rules)))
+        self.assertNotIn("remove ring", legal_actions(self.state, self.crops, P1, self.rules))
         ok, msg = do_action(self.state, self.crops, "remove ring", player=P1, rules=self.rules)
         self.assertFalse(ok)
         self.assertIn("backpack is full", msg.lower())
@@ -17727,3 +17734,269 @@ class WearShopChopAndAxeYield(unittest.TestCase):
         self.assertIn("wear <item>", notes)
         self.assertIn("wood at 25G", notes)
         self.assertIn("Yield enchant on the axe", notes)
+
+
+class Fishing20261203(unittest.TestCase):
+    """The hills pond: rod, leftmost bait, weather odds, worms, ice fishing, the fish book, and the Magic rod."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = no_weed_rules()
+        self.state = fresh_state(self.crops, weather_seed=7, rules=self.rules)
+        self.state["current_player"] = P1
+        self.state["season"] = "spring"
+        self.state["weather"] = "sun"
+        self.state["players"][P1]["energy"] = 100
+
+    def _at_pond(self):
+        from hills import set_player_place, AREA_HILLS
+        set_player_place(self.state, P1, AREA_HILLS, 2, 2)
+
+    def _sure_bite_rules(self):
+        rules = copy.deepcopy(self.rules)
+        rules["fishing"]["bite_chance"] = {w: 100 for w in ("sun", "cloud", "rain", "storm", "snow", "aurora")}
+        rules["fishing"]["bite_max"] = 100
+        return rules
+
+    def test_centre_hills_tile_is_a_pond_that_freezes_in_winter(self):
+        from hills import get_hills_tile, describe_hills_tile, map_cell_lines
+        from packs import load_manifest, ground_key_for
+        from sprites import parse_sprite_key
+        import web
+
+        tile = get_hills_tile(self.state, 2, 2)
+        self.assertEqual(tile.get("type"), "pond")
+        self.assertEqual(sprite_key(tile, state=self.state), "hills_pond")
+        self.assertIn("pond", describe_hills_tile(self.state, 2, 2).lower())
+        self.state["season"] = "winter"
+        self.assertEqual(sprite_key(tile, state=self.state), "hills_pond_frozen")
+        self.assertIn("frozen", describe_hills_tile(self.state, 2, 2).lower())
+        for key, frozen in (("hills_pond", False), ("hills_pond_frozen", True)):
+            parsed = parse_sprite_key(key)
+            self.assertEqual(parsed.get("type"), "pond")
+            self.assertEqual(bool(parsed.get("frozen")), frozen)
+            self.assertEqual(ground_key_for(parsed), key)
+            self.assertIn("data:image/png;base64,", svg_for_key(key))
+        man = load_manifest("storybook")
+        self.assertEqual(man["grounds"]["hills_pond"], "grounds/hills_pond.png")
+        self.assertEqual(man["grounds"]["hills_pond_frozen"], "grounds/hills_pond_frozen.png")
+        html = web.PAGE
+        self.assertIn('key === "hills_pond" || key === "hills_pond_frozen"', html)
+        self.assertIn('return parsed.frozen ? "hills_pond_frozen" : "hills_pond";', html)
+        self.assertIn('id="fish-book"', html)
+        self.assertIn('"Fish with " + fm[1]', html)
+
+    def test_fish_needs_a_rod_and_bait_and_the_label_names_the_leftmost_bait(self):
+        from inventory import add_to_pack
+        self._at_pond()
+        self.assertNotIn("fish", legal_actions(self.state, self.crops, P1, self.rules))
+        ok, msg = do_action(self.state, self.crops, "fish", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("fishing rod", msg)
+        add_to_pack(self.state, P1, "fishing_rod", 1, self.rules)
+        self.assertNotIn("fish", legal_actions(self.state, self.crops, P1, self.rules))
+        add_to_pack(self.state, P1, "dough_bait", 3, self.rules)
+        add_to_pack(self.state, P1, "worm", 3, self.rules)
+        self.assertIn("fish", legal_actions(self.state, self.crops, P1, self.rules))
+        line = format_legal_action("fish", self.state, self.crops, P1, self.rules)
+        self.assertTrue(line.startswith("fish (dough bait, 10 energy"), line)
+        self.assertIn("% bite", line)
+        ok, msg = do_action(self.state, self.crops, "fish worm", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("leftmost bait is dough bait", msg)
+
+    def test_a_cast_costs_energy_uses_one_bait_and_fills_the_fish_book(self):
+        from inventory import add_to_pack, pack_of, stack_count
+        from xp import player_xp_map
+        import fishing
+
+        rules = self._sure_bite_rules()
+        self._at_pond()
+        add_to_pack(self.state, P1, "fishing_rod", 1, rules)
+        add_to_pack(self.state, P1, "worm", 3, rules)
+        ok, msg = do_action(self.state, self.crops, "fish", player=P1, rules=rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("from the pond on a worm", msg)
+        self.assertIn("New page in the fish book", msg)
+        self.assertEqual(self.state["players"][P1]["energy"], 90)
+        self.assertEqual(stack_count(pack_of(self.state, P1, rules), "worm"), 2)
+        caught = [k for k in fishing.FISH if stack_count(pack_of(self.state, P1, rules), k)]
+        self.assertEqual(len(caught), 1)
+        self.assertIn(caught[0], fishing.season_fish("spring", rules))
+        self.assertGreaterEqual(player_xp_map(self.state, P1)["fishing"], 5)
+        self.assertEqual(self.state["fish_book"][caught[0]]["caught"], 1)
+        ok, book = do_action(self.state, self.crops, "fish book", player=P1, rules=rules)
+        self.assertTrue(ok)
+        self.assertIn("Fish book (1 of 16 pages)", book)
+        self.assertIn(fishing.fish_name(caught[0]), book)
+        pages = fishing.book_pages(self.state, rules)
+        self.assertEqual(sum(1 for p in pages if p["caught"]), 1)
+
+    def test_weather_moves_bites_and_odds_and_storms_cost_more(self):
+        import fishing
+        self._at_pond()
+        sun_bite = fishing.bite_chance(self.state, None, "worm", self.rules)
+        sun = fishing.catch_weights(self.state, None, "worm", self.rules)
+        self.assertEqual(fishing.cast_energy(self.state, None, self.rules), 10)
+        self.state["weather"] = "rain"
+        self.assertGreater(fishing.bite_chance(self.state, None, "worm", self.rules), sun_bite)
+        rain = fishing.catch_weights(self.state, None, "worm", self.rules)
+        self.assertGreater(rain["rainbow_trout"], sun["rainbow_trout"])
+        self.state["weather"] = "storm"
+        self.assertEqual(fishing.cast_energy(self.state, None, self.rules), 15)
+        storm = fishing.catch_weights(self.state, None, "worm", self.rules)
+        share = lambda w, k: w[k] / sum(w.values())
+        self.assertGreater(share(storm, "golden_carp"), 2 * share(sun, "golden_carp"))
+        # Dough bait only tempts commons.
+        self.state["weather"] = "sun"
+        for key in fishing.catch_weights(self.state, None, "dough_bait", self.rules):
+            self.assertEqual(fishing.fish_info(key, self.rules)["rarity"], "common")
+        # Pike only take a minnow.
+        self.state["season"] = "autumn"
+        self.assertNotIn("pike", fishing.catch_weights(self.state, None, "worm", self.rules))
+        self.assertIn("pike", fishing.catch_weights(self.state, None, "minnow", self.rules))
+
+    def test_weekly_pressure_thins_a_species_then_recovers(self):
+        import fishing
+        before = fishing.catch_weights(self.state, None, "worm", self.rules)["sunfish"]
+        fishing._note_pressure(self.state, "sunfish", self.rules)
+        fishing._note_pressure(self.state, "sunfish", self.rules)
+        after = fishing.catch_weights(self.state, None, "worm", self.rules)["sunfish"]
+        self.assertAlmostEqual(after, before * 0.6)
+        for _ in range(5):
+            fishing._note_pressure(self.state, "sunfish", self.rules)
+        self.assertAlmostEqual(fishing.pressure_factor(self.state, "sunfish", self.rules), 0.4)
+        self.state["day"] = int(self.state.get("day") or 1) + 7
+        self.assertAlmostEqual(fishing.pressure_factor(self.state, "sunfish", self.rules), 1.0)
+
+    def test_winter_is_ice_fishing_with_its_own_set_and_no_worm_digging(self):
+        import fishing
+        from inventory import add_to_pack, TOOL_SHOVEL
+        self.assertEqual(
+            fishing.season_fish("winter", self.rules), ["smelt", "burbot", "lake_trout", "aurora_char"])
+        for season in ("spring", "summer", "autumn"):
+            self.assertTrue(3 <= len(fishing.season_fish(season, self.rules)) <= 5, season)
+            self.assertFalse(set(fishing.season_fish(season, self.rules)) & {"smelt", "burbot", "lake_trout", "aurora_char"})
+        rules = self._sure_bite_rules()
+        self.state["season"] = "winter"
+        self.state["weather"] = "snow"
+        self._at_pond()
+        add_to_pack(self.state, P1, "fishing_rod", 1, rules)
+        add_to_pack(self.state, P1, "worm", 2, rules)
+        self.assertIn("ice fishing", format_legal_action("fish", self.state, self.crops, P1, rules))
+        ok, msg = do_action(self.state, self.crops, "fish", player=P1, rules=rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("through the ice", msg)
+        stand(self.state, P1, 2, 1)
+        add_to_pack(self.state, P1, TOOL_SHOVEL, 1, rules)
+        self.assertNotIn("dig worms", legal_actions(self.state, self.crops, P1, rules))
+        ok, msg = do_action(self.state, self.crops, "dig worms", player=P1, rules=rules)
+        self.assertFalse(ok)
+        self.assertIn("frozen", msg)
+
+    def test_digging_worms_is_likelier_in_rain_and_once_per_plot_a_day(self):
+        import fishing
+        from inventory import add_to_pack, TOOL_SHOVEL
+        stand(self.state, P1, 2, 1)
+        add_to_pack(self.state, P1, TOOL_SHOVEL, 1, self.rules)
+        self.assertEqual(fishing.worm_chance(self.state, self.rules), 35)
+        self.assertEqual(fishing.worm_haul(self.state, self.rules), 1)
+        self.state["weather"] = "rain"
+        self.assertEqual(fishing.worm_chance(self.state, self.rules), 80)
+        self.assertEqual(fishing.worm_haul(self.state, self.rules), 2)
+        self.assertIn("dig worms", legal_actions(self.state, self.crops, P1, self.rules))
+        line = format_legal_action("dig worms", self.state, self.crops, P1, self.rules)
+        self.assertIn("10 energy", line)
+        self.assertIn("80%", line)
+        ok, msg = do_action(self.state, self.crops, "dig worms", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.state["players"][P1]["energy"], 90)
+        ok, msg = do_action(self.state, self.crops, "dig worms", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("already dug", msg)
+
+    def test_the_magic_rod_is_earned_at_the_table_and_casts_better(self):
+        import fishing
+        from creation import install_creation_table
+        from inventory import add_to_pack, pack_of, item_name, stack_enchant
+        from xp import grant_xp
+
+        install_creation_table(self.state)
+        inside(self.state, P1, "table")
+        add_to_pack(self.state, P1, "fishing_rod", 1, self.rules)
+        add_to_pack(self.state, P1, "runestone", 10, self.rules)
+        self.state["weather"] = "aurora"
+        self.state["players"][P1]["energy"] = 200
+        ok, msg = do_action(self.state, self.crops, "enchant rod magic", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("fishing level 7", msg)
+        grant_xp(self.state, P1, "fishing", 1100, self.rules)
+        self.assertIn("enchant rod magic", legal_actions(self.state, self.crops, P1, self.rules))
+        plain = fishing.bite_chance(self.state, P1, "worm", self.rules)
+        ok, msg = do_action(self.state, self.crops, "enchant rod magic", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("Magic Fishing Rod", msg)
+        self.assertEqual(self.state["players"][P1]["energy"], 100)
+        slot = next(s for s in pack_of(self.state, P1, self.rules) if s and s.get("item") == "fishing_rod")
+        self.assertEqual(stack_enchant(slot), "magic_rod")
+        self.assertTrue(fishing.has_magic_rod(self.state, P1))
+        self.assertEqual(fishing.cast_energy(self.state, P1, self.rules), 7)
+        self.assertGreater(fishing.bite_chance(self.state, P1, "worm", self.rules), plain)
+        self.assertNotIn("magic_rod", [k for k in (self.rules.get("tools") or {})])
+
+    def test_fish_sell_at_the_stall_and_any_fish_cooks_cheapest_first(self):
+        from inventory import add_to_pack, pack_of, stack_count, item_sell_price, SHOP_TOOLS
+        self.assertEqual(item_sell_price("pike", self.rules), 40)
+        self.assertEqual(item_sell_price("minnow", self.rules), 4)
+        self.assertIn("fishing_rod", SHOP_TOOLS)
+        inside(self.state, P1, "kitchen")
+        stoke_stove(self.state)
+        add_to_pack(self.state, P1, "pike", 1, self.rules)
+        add_to_pack(self.state, P1, "minnow", 1, self.rules)
+        ok, msg = do_action(self.state, self.crops, "craft grilled fish", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        pack = pack_of(self.state, P1, self.rules)
+        self.assertEqual(stack_count(pack, "minnow"), 0)
+        self.assertEqual(stack_count(pack, "pike"), 1)
+        self.assertEqual(stack_count(pack, "grilled_fish"), 1)
+
+    def test_old_saves_get_the_pond_without_losing_the_centre_tree(self):
+        from hills import get_hills_tile, ensure_pond, make_tree, hills_tiles, AREA_HILLS
+        from inventory import ground_of
+        tile = get_hills_tile(self.state, 2, 2)
+        tile.clear()
+        tile.update({"type": "grass", "tree": make_tree("mushroom_log", planted_day=1, species="oak"), "forage": None})
+        # Every other workable tile holds a tree; one is a plain stump.
+        spots = []
+        for r in range(1, 4):
+            for c in range(1, 4):
+                t = get_hills_tile(self.state, r, c)
+                if (r, c) == (2, 2) or t.get("type") != "grass":
+                    continue
+                spots.append((r, c))
+                t["tree"] = make_tree("grown", planted_day=1, species="maple")
+                t["forage"] = None
+        sr, sc = spots[-1]
+        get_hills_tile(self.state, sr, sc)["tree"] = make_tree("stump", planted_day=1, species="maple")
+        self.assertTrue(ensure_pond(self.state, self.rules))
+        self.assertEqual(get_hills_tile(self.state, 2, 2).get("type"), "pond")
+        self.assertEqual(get_hills_tile(self.state, sr, sc)["tree"]["stage"], "mushroom_log")
+        bank = ground_of(self.state, AREA_HILLS, 2, 2, rules=self.rules)
+        self.assertTrue(any(s.get("item") == "maple_wood" for s in bank), bank)
+        self.assertFalse(ensure_pond(self.state, self.rules))
+
+    def test_docs_and_text_view_explain_fishing(self):
+        import describe as describe_mod
+        from describe import describe_state
+        with open(describe_mod.__file__) as fh:
+            notes = fh.read()
+        for bit in ("Fishing: the centre hills tile", "leftmost bait", "`dig worms`", "ice fish",
+                    "Magic Fishing Rod", "`fishbook`", "a fishing rod (60G), dough bait (3G)"):
+            self.assertIn(bit, notes)
+        from hills import set_player_place, AREA_HILLS
+        set_player_place(self.state, P1, AREA_HILLS, 3, 3)
+        look = describe_state(self.state, self.crops, viewer=P1)
+        self.assertIn("POND", look)
+        self.assertIn("A still hill pond", look)
+        from hills import hills_summary
+        self.assertIn("the pond is open for fishing", hills_summary(self.state))

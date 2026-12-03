@@ -2,8 +2,8 @@
 
 Numbers live in a single ``xp`` table in ``rules.json`` so they are easy to
 tune. XP is granted during play from that table. Each skill's level is capped
-at 10; XP may still accumulate. Overall level is the sum of the five skill
-levels (each starts at 1), shown as N/50, and is capped at 50.
+at 10; XP may still accumulate. Overall level is the sum of the six skill
+levels (each starts at 1), shown as N/60, and is capped at 60.
 """
 
 from __future__ import annotations
@@ -32,9 +32,16 @@ DEFAULT_XP = {
     "foraging": {
         "pick": 3,
     },
+    # Per catch by rarity; an empty cast still teaches a little.
+    "fishing": {
+        "common": 5,
+        "uncommon": 10,
+        "rare": 20,
+        "miss": 1,
+    },
 }
 
-SKILLS = ("mining", "woodcutting", "farming", "combat", "foraging")
+SKILLS = ("mining", "woodcutting", "farming", "combat", "foraging", "fishing")
 
 # Cumulative XP thresholds for levels 1 through 10.
 DEFAULT_LEVELS = [0, 40, 100, 200, 350, 550, 800, 1100, 1500, 2000]
@@ -114,6 +121,15 @@ def farming_xp(action: str, rules: dict | None = None) -> int:
 def foraging_xp(rules: dict | None = None) -> int:
     """XP granted for picking one wild forage item."""
     return _amount(_section("foraging", rules), "pick", 3)
+
+
+def fishing_xp(rarity: str | None = "common", rules: dict | None = None) -> int:
+    """XP for one cast: by the catch's rarity, or the small 'miss' amount for an empty cast."""
+    section = _section("fishing", rules)
+    key = str(rarity or "common").strip().lower() or "common"
+    if key not in section:
+        key = "common"
+    return _amount(section, key, 5)
 
 
 def combat_xp(kind: str | None = "slime", rules: dict | None = None) -> int:
@@ -226,12 +242,12 @@ def skill_level(state: dict, player: str | None, skill: str, rules: dict | None 
 
 
 def overall_cap(rules: dict | None = None) -> int:
-    """Maximum overall level: skill cap times the number of skills (10 x 5 = 50)."""
+    """Maximum overall level: skill cap times the number of skills (10 x 6 = 60)."""
     return level_cap(rules) * len(SKILLS)
 
 
 def overall_level(state: dict, player: str | None, rules: dict | None = None) -> int:
-    """Sum of the five skill levels, starting at 5 and capped at 50."""
+    """Sum of the six skill levels, starting at 6 and capped at 60."""
     total = sum(skill_level(state, player, skill, rules) for skill in SKILLS)
     return min(max(0, total), overall_cap(rules))
 

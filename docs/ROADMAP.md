@@ -27,7 +27,7 @@ The Priorities table is now the single source of truth: every loose open roadmap
 
 ### In progress
 
-None right now. The next build is the High rows of the Priorities table (sprinklers, and Alternating turn order that truly swaps who starts each dawn, then fishing and the rest). Time-mechanics follow-ups are listed there and in [Time mechanics (WIP)](#time-mechanics-wip).
+None right now. Fishing is In (2026-12-03). The next build is the High rows of the Priorities table (sprinklers, and Alternating turn order that truly swaps who starts each dawn, then the mobile web UI and the rest). Time-mechanics follow-ups are listed there and in [Time mechanics (WIP)](#time-mechanics-wip).
 
 ### Still open
 
@@ -132,7 +132,6 @@ This table is the single source of truth for open and finished work. High means 
 |---|---|---|
 | High | Sprinklers (copper waters its own plot, iron a row of three, gold a 3×3) | Agreed 2026-12-03. Morning watering for the 3×3 farm. An earlier plus-shaped iron idea was superseded. Design: [Idea: sprinklers](#idea-sprinklers-rick-2026-11-29). Solar flares wait until these are in. |
 | High | Alternating turn order that truly swaps who starts each dawn | Agreed 2026-12-03. Settings already offer Alternating, AI first, or Human first, but Alternating still always starts the configured first player. It should swap who goes first each new day. Passing out still hands the morning to the other player (and offers `carry <name> to bed` while they sleep it off). Design: [Waking order and passing out](#waking-order-and-passing-out-agreed-with-rick-2026-11-27). |
-| High | Fishing minigame | Agreed as the first feature next week. Gives both players a late-game activity side by side. Current design: [Fishing (design, agreed 2026-12-02)](#fishing-design-agreed-2026-12-02). Earlier notes: [Idea: fishing minigame](#idea-fishing-minigame-rick-2026-11-27). |
 | High | Mobile-friendly web UI | Next after fishing (Rick, 2026-11-28). Lets Rick take turns away from the PC, which means more play. |
 | High | Dandelions replace farm weeds (two-stage, warm months only, winter hardy) | Planned for next week in one pass with the crocus. Small change that turns a chore into a little harvest. Design: [Dandelions and wildflowers](#dandelions-and-wildflowers-idea-from-rick-2026-11-28). |
 | High | Prairie crocus: first wildflower, pickable and giftable | Gates the wildflower sprite in the hills and starts flowers as gifts. Ships in the same pass as dandelions. A later flower-gift comfort bonus (once a day, vases, wilting) is in [Idea: flowers as gifts](#idea-flowers-as-gifts-rick-2026-11-27). The general `give` action is already In. |
@@ -188,6 +187,7 @@ This table is the single source of truth for open and finished work. High means 
 | Low | Coffee (+40 energy now, with a sleep penalty) | Herbal tea is already in the shop. |
 | Low | Winter market stall or special order board | Occasionally buys a cooked meal. |
 | Low | Befriending slimes (and maybe moving slimes) | Flavour, after more slime types. Speak with Creature, a hills pen, and slow one-tile moves. Design: [Idea: befriending slimes](#idea-befriending-slimes-rick-2026-11-27). |
+| In | Fishing (the hills pond, rod and bait, weather odds, worms, ice fishing, the fish book, and the Magic Fishing Rod) | In 2026-12-03. The centre hills tile is a pond; `fish` uses the leftmost bait (10 energy, 15 in storms), `dig worms` on farm plots, 16 fish in four season sets (winter is ice fishing), a sixth skill (fishing), light weekly overfishing pressure, fish sell at the stall and cook into grilled fish or fish chowder, and the Magic rod is a Creation Table enchant (fishing 7, 10 runestones). Deferred: crafted scrap bait and the worm bin. Design and numbers: [Fishing (design, agreed 2026-12-02)](#fishing-design-agreed-2026-12-02). |
 | In | Mine elevators (a car on floor 1, repairable stops on floors 5, 10, 15 and 20, a final platform on floor 25) | In 2026-12-03. The floor 1 car is always in the centre; each stop starts broken and `repair elevator` costs 5 wood (and 10 energy); once repaired, `elevator <floor>` on the car rides to any repaired stop and `elevator 1` rides back. Repairs are shared and last through season resets. Replaces the old scaffold idea. Design: [Mine elevators (built 2026-12-03)](#mine-elevators-built-2026-12-03). |
 | In | Guaranteed runestone floor each season (one of floors 6–9, one Pure Runestone Ore) | In 2026-12-03. Deterministic from the weather seed and season, resets with the season. Design notes in [Idea: more runestones](#idea-more-runestones-rick-2026-11-27-in-2026-12-02-1-3-ore-per-rock-and-the-1-in-10-pure-ore-drop-are-built). |
 | In | Guaranteed winter aurora, with an accurate forecast and an aurora weather icon | In 2026-12-03. Deterministic from the weather seed; mid-winter current saves still get a future aurora if none remains, without rewriting already-past days. The forecast no longer falls back to a sun icon. |
@@ -500,23 +500,33 @@ Priority: tracked in the Priorities table.
 Priority: tracked in the Priorities table.
 
 First sketch. The current agreed design is under Fishing (design, agreed 2026-12-02).
-- The centre hills tile becomes a pond. Still the plan; the pond is not in the game yet.
+- The centre hills tile becomes a pond. Built 2026-12-03.
 - A fishing rod is purchasable (hook and line included), as are bait types with different effectiveness. Superseded by the rod and bait rules in the 2026-12-02 design.
 - Bites depend on weather and bait type, which affects which fish bite and how often. Superseded by the weather and bait rules in the 2026-12-02 design.
-- Overfishing is possible and tracked per species. Not revisited on 2026-12-02; still open.
+- Overfishing is possible and tracked per species. Built 2026-12-03 as a light weekly pressure: each catch of a species that week makes it 20% rarer, down to 40%, and it resets with the week.
 - Purpose: late-game activities for both players — one farms and fishes while the other mines, or both fish and camp at the lake.
 
 ## Fishing (design, agreed 2026-12-02)
 Priority: High — see the Priorities table. This section is the current agreed design.
 
-Design only; not built yet. The pond is not in the game today. It is still the planned centre hills tile from the 2026-11-27 fishing sketch above. This section is the current design for when we build it.
+Built 2026-12-03 (see docs/RULES.md, Fishing, for the full numbers). The design bullets below are kept as agreed; what shipped:
+- Pond on the centre hills tile (row 2 col 2); older saves move a tree or log there aside (to an empty tile, or onto a plain stump whose wood is left on the bank). Frozen all winter.
+- `fish`: 10 energy a cast (storm +5, Magic rod −3), one bait spent per cast, bite chance by weather (clear 50, cloud 55, rain 70, storm 65, snow 55, aurora 60; dough −10, minnow +5, +2 per fishing level past 1, Magic +15, max 95). The legal action and web button name the leftmost bait.
+- Fish: weights common 60, uncommon 25, rare 8; favourite weather ×2.5; storms and aurora ×3 rares; clear days ×1.5 commons and ×0.5 rares. Spring: minnow, sunfish, rainbow trout, golden carp. Summer: minnow, bluegill, catfish, largemouth bass, sturgeon. Autumn: perch, carp, pike, salmon. Winter ice set: smelt, burbot, lake trout, aurora char. Stall prices 4G to 120G.
+- Bait: dough bait (store 3G, commons only), worms (`dig worms` with a shovel on a farm plot, 10 energy, 35% clear / 50% cloud / 80% rain or storm, 2 when wet, none in winter, once per plot a day), and minnows (pike and sturgeon take only a minnow).
+- Rods: fishing rod 60G at the honour store; Magic Fishing Rod is a Creation Table enchant on an aurora night (fishing level 7, 10 runestones, 100 energy).
+- Fishing skill XP: common 5, uncommon 10, rare 20, a miss 1. Six skills now, so overall level caps at 60 and every player went up 1 overall.
+- Fish sell at the stall and cook at the kitchen (grilled fish, eat 30; fish chowder with a potato and milk, eat 62; cheapest fish first).
+- Fish book in the CLI (`fishbook`) and a web panel, with season, weather and bait notes, shared by the farm.
+- Overfishing: light weekly per-species pressure (see the sketch above).
+- Still deferred: crafted bait from garden scraps, and the worm bin.
 - **The pond.** A Fish action (a button) on the pond tile. It needs a fishing rod, and it uses bait from the backpack starting at the leftmost slot. The button names which bait it will use, e.g. "Fish (worm)", so you can reorder before casting and not burn your good bait by accident.
 - **Rods.** The basic fishing rod is bought at the honour store (hook and line included, from the earlier sketch). The advanced rod is a Magic Fishing Rod: made with runestones and enchanting, requiring a high fishing level. It increases fishing success (rarer fish, faster bites). It is earned, not bought.
 - **Fishing skill.** A new skill. Catches grant fishing XP.
 - **Weather.** Rain brings more fish, and some kinds become more common. Storms bring rare fish but cost more energy. Clear days are calm, with common fish.
 - **Bait.** Bait differs by fish type. Weak bait is sold at the honour store, so a new player never gets stuck. Worms are special bait: dug from the garden with the shovel at an energy cost (more likely on rainy days), or from a worm bin, a later cellar upgrade (see Cabin cellar). Open idea: crafted bait from garden scraps for rare fish.
 - **Seasons.** The pond freezes in winter. Ice fishing uses a different winter set of fish, so winter has its own thing to do.
-- **Open question:** fish sell and cook (drying racks in the cellar already assume fish). A fish book or collection to fill in was suggested by Lumen and is not decided.
+- **Decided 2026-12-03:** fish sell at the stall and cook at the kitchen (drying racks in the cellar can still use them later), and a fish book is built.
 - From the 2026-11-27 sketch, still in: late-game activity for both players (one farms and fishes while the other mines, or both fish and camp at the lake).
 
 ## In: skills / XP (Rick, 2026-11-27; granted 2026-11-27)

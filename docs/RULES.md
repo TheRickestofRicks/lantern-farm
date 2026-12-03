@@ -43,6 +43,9 @@ Base energy to wake in the cabin is 100. Comfort bonuses can raise that (see Sle
 | Enchant (Travel) | 100 |
 | Harvest, buy, sell (overnight stall), take, drop, give, wear, remove, eat, drink, end turn | 0 |
 | Sell now at the stall | 50 |
+| Fish (one cast at the pond) | 10; 15 in a storm; 3 less with the Magic Fishing Rod |
+| Dig worms (a farm plot, with a shovel) | 10 |
+| Enchant (Magic Fishing Rod) | 100 |
 
 Planting always costs 10. Only till, water, chop, and breaking rock get cheaper as the matching tool is upgraded at the forge.
 
@@ -202,7 +205,7 @@ Walk east from the cabin to town. You arrive at row 1, column 1. The market stal
 
 Buy at the honour store, standing on that tile. Coins come straight from the purse. Sell at the stall: drop goods there and they sell overnight when the day ends, or `sell now` for 50 energy. The stall does not buy foraged goods, or cooked meals other than jam. Leftover unsellable goods stay in the stall.
 
-The shop sells a seed when the days left in this season, plus the following consecutive growing seasons, are enough for that crop to finish (planting today still gets tonight's growth). Perennial starters and crowns use a fixed shop-season list instead of that window: everbearing starters in spring and summer, rhubarb and asparagus crowns in spring. Staples, the sleeping bag, hiking boots, and basic tools (hoe 20G, watering can 25G, shovel 20G, axe 25G) are year-round. Fertilizer is spring and summer only. A pickaxe (40G) appears after someone finds the mine entrance, and the farm may have up to two.
+The shop sells a seed when the days left in this season, plus the following consecutive growing seasons, are enough for that crop to finish (planting today still gets tonight's growth). Perennial starters and crowns use a fixed shop-season list instead of that window: everbearing starters in spring and summer, rhubarb and asparagus crowns in spring. Staples, the sleeping bag, hiking boots, basic tools (hoe 20G, watering can 25G, shovel 20G, axe 25G), and the fishing rod (60G) are year-round. Fertilizer is spring and summer only. A pickaxe (40G) appears after someone finds the mine entrance, and the farm may have up to two.
 
 Annual shop windows today (day of the season, inclusive):
 
@@ -240,8 +243,9 @@ Tomato seeds are not sold in autumn: a frost-tender tomato planted then would be
 | Milk | 8G | 4G | 8 |
 | Sugar | 5G | 2G | — |
 | Herbal tea | 15G | 7G | drink for the +10 morning bonus |
+| Dough bait | 3G | 1G | — (fishing bait; commons only) |
 
-**Materials the stall will buy:** wood 4G (chestnut, oak and maple wood too, 4G each), stone 1G, copper ore 8G, iron ore 12G, gold ore 20G, quartz 6G, runestone ore 15G, pure runestone ore 150G, a finished runestone 20G, slime goo 8G. Unused seeds sell back for half their shop price, rounded down.
+**Materials the stall will buy:** wood 4G (chestnut, oak and maple wood too, 4G each), stone 1G, copper ore 8G, iron ore 12G, gold ore 20G, quartz 6G, runestone ore 15G, pure runestone ore 150G, a finished runestone 20G, slime goo 8G. Unused seeds sell back for half their shop price, rounded down. Fish sell at the stall too (see Fishing).
 
 You may eat up to two snacks a turn, from the backpack. Eating spends the item instead of selling it.
 
@@ -317,6 +321,44 @@ The boarded mine entrance is on the north-centre hill (row 1, column 2). Finding
 
 ---
 
+## Fishing
+
+The centre hills tile (row 2, column 2) is a pond. Older farms get it on load: a tree or mushroom log that stood there moves to the first empty hills tile (or replaces a plain stump, whose wood is left on the pond bank), and any forage there is left on the bank.
+
+**Casting.** Stand on the pond with a fishing rod in your hands or backpack and bait in your backpack, then `fish`. A cast always uses your leftmost bait and spends one of it, catch or not. The legal action names the bait, its energy, minutes, and the bite chance, for example `fish (worm, 10 energy, 20 min, about 50% bite)`; the web button reads `Fish with worm (...)`. Move a different bait left in the backpack to use it. `fish worm` is accepted only when worm is already the leftmost bait.
+
+**Energy.** A cast costs 10 energy, 15 in a storm. The Magic Fishing Rod takes 3 off.
+
+**Bites.** Base bite chance: clear 50%, cloudy 55%, rain 70%, storm 65%, snow 55%, aurora 60%. Dough bait is −10, a minnow +5. Each fishing level past 1 adds 2%, and the Magic Fishing Rod adds 15%, up to 95%.
+
+**Which fish.** Common fish weigh 60, uncommon 25, rare 8. A fish's favourite weather multiplies it by 2.5. Storms and aurora nights triple the rare fish. Clear days favour commons (×1.5) and halve the rares. The Magic Fishing Rod makes uncommons ×1.5 and rares ×2.5.
+
+**Bait.**
+- Dough bait (honour store, 3G) only tempts common fish.
+- Worms take most fish. `dig worms` on any farm plot with a shovel (10 energy, once per plot a day, crops are not harmed). The chance is 35% on clear days, 50% cloudy, and 80% in rain or storm. A find is 2 worms when it is wet, 1 otherwise. There are none in winter, when the ground is frozen.
+- A minnow is both a catch and a bait. Pike and sturgeon take only a minnow.
+
+**Overfishing.** Each catch of a species this week cuts its weight by 20%, down to 40%. Pressure resets each 7-day week and is shared by the farm.
+
+**Winter.** The pond freezes, and you ice fish through a hole for a separate winter set.
+
+| Season | Fish (rarity, bait, best weather, stall price) |
+|---|---|
+| Spring | minnow (common, dough or worm, cloudy, 4G; also summer), sunfish (common, dough or worm, clear, 12G), rainbow trout (uncommon, worm or minnow, rain, 30G), golden carp (rare, worm, storm, 90G) |
+| Summer | minnow, bluegill (common, dough or worm, clear, 12G), catfish (uncommon, worm, rain, 32G), largemouth bass (uncommon, minnow or worm, cloudy, 35G), sturgeon (rare, minnow, storm, 100G) |
+| Autumn | perch (common, dough or worm, cloudy, 14G), carp (common, dough or worm, rain, 15G), pike (uncommon, minnow, storm or cloudy, 40G), salmon (rare, worm or minnow, rain, 85G) |
+| Winter (ice) | smelt (common, dough or worm, snow, 10G), burbot (uncommon, worm or minnow, snow, 34G), lake trout (uncommon, minnow or worm, clear, 38G), aurora char (rare, worm or minnow, aurora, 120G) |
+
+**Selling and cooking.** Fish sell at the stall for the prices above. The kitchen cooks any fish into grilled fish, or into fish chowder with a potato and milk (see Cooking).
+
+**The Magic Fishing Rod** is earned, not bought. Enchant the rod at the Creation Table on an aurora night (`enchant rod magic`). It needs fishing level 7, 10 runestones, and 100 energy. It is shown as Magic Fishing Rod.
+
+**The fish book.** `fishbook` (or `fish book`, also `python3 cli.py fishbook`) lists every species. A caught fish has a page with its season, favourite weather, baits, price, who caught it first and when, the weathers it has been caught in, and how many were caught this week. Uncaught fish show only their rarity and season. The web has a Fish book panel that appears at the pond, or once anything has been caught. The book is shared by the farm.
+
+Not built yet: crafted bait from garden scraps, and the worm bin (a cellar upgrade).
+
+---
+
 ## The mine
 
 The mine is a 3×3 on each floor, floors 1 to 25. Floors re-roll each season. The ladder down is hidden under a plain stone on ordinary floors, or standing open on a safe floor. Breaking the hidden stone uncovers the way down.
@@ -353,8 +395,8 @@ Enchanting happens only on an aurora night, at the table:
 |---|---|---|---|---|
 | Improved Yield | Pickaxe | Mining level 5 | 5 runestones, 50 energy | 25% chance of +1 ore; +5 quartz chance |
 | Superior Yield | Pickaxe | Mining level 10 | 10 runestones, 100 energy | 50% chance of +1 ore; +10 quartz chance. Replaces Improved Yield. |
-| Nimble | Boots you are wearing | Overall level 10 (out of 50) | 10 runestones, 100 energy | Paid steps cost 1 less. Cabin walking stays free. |
-| Travel | Boots you are wearing | Overall level 20 (out of 50) | 15 runestones, 100 energy | Keeps Nimble's energy discount; walking takes 0 minutes (energy is still spent). Replaces Nimble. Shown as Travel Boots. |
+| Nimble | Boots you are wearing | Overall level 10 (out of 60) | 10 runestones, 100 energy | Paid steps cost 1 less. Cabin walking stays free. |
+| Travel | Boots you are wearing | Overall level 20 (out of 60) | 15 runestones, 100 energy | Keeps Nimble's energy discount; walking takes 0 minutes (energy is still spent). Replaces Nimble. Shown as Travel Boots. |
 | Yield | Axe (hands or backpack) | Woodcutting level 5 | 5 runestones, 50 energy | Guaranteed +1 wood per chop (3-4 total). |
 
 Carving rings (also at the table, see Rings and the moon below) needs Pure Runestone Ore.
@@ -402,6 +444,10 @@ Strawberry jam can be made with June-bearing strawberries or everbearing strawbe
 | Roasted chestnuts | 1 chestnut | 35 | no |
 | Garden salad | 1 lettuce, 1 tomato, 1 cucumber | 36 | no |
 | Roasted potatoes | 2 potatoes, 1 butter | 42 | no |
+| Grilled fish | 1 fish (any kind) | 30 | no |
+| Fish chowder | 1 fish (any kind), 1 potato, 1 milk | 62 | no |
+
+A fish ingredient takes the cheapest fish in your backpack first, so a rare catch is not cooked by accident.
 
 Crafting a meal costs 5 energy.
 
@@ -437,7 +483,7 @@ Rows and columns are 1-indexed. Row 1 is the top, column 1 is the left.
 
 ## Skills
 
-There are five skills, each capped at level 10. Overall level is the sum of the five (it starts at 5 and caps at 50). Thresholds for levels 1–10 are 0, 40, 100, 200, 350, 550, 800, 1100, 1500, and 2000 XP.
+There are six skills, each capped at level 10. Overall level is the sum of the six (it starts at 6 and caps at 60). Fishing became the sixth skill on 2026-12-03, so every player's overall level went up by 1 that day. Thresholds for levels 1–10 are 0, 40, 100, 200, 350, 550, 800, 1100, 1500, and 2000 XP.
 
 | Skill | XP |
 |---|---|
@@ -446,6 +492,7 @@ There are five skills, each capped at level 10. Overall level is the sum of the 
 | Farming | 1 to plant, 4 to harvest a one-and-done crop (watering grants none; perennial, regrowing, and frost-bitten harvests grant no farming XP today) |
 | Foraging | 3 per pick |
 | Combat | 10 per slime |
+| Fishing | Common fish 5, uncommon 10, rare 20; a cast with no catch 1 |
 
 ---
 

@@ -49,7 +49,7 @@ Each autumn one or two chestnut saplings also sprout on their own on empty
 hills grass, so the hills never run out of trees for good. Wild
 plants can be `forage`d (5 energy) in season. Find the boarded mine
 entrance on the north-centre hill (row 1 col 2); the shop then sells a
-pickaxe (40G, up to two on the farm). The honour store also sells a basic hoe (20G), watering can (25G), shovel (20G) and axe (25G), and wood at 25G each. `enter mine` with the pickaxe in your
+pickaxe (40G, up to two on the farm). The honour store also sells a basic hoe (20G), watering can (25G), shovel (20G) and axe (25G), a fishing rod (60G), dough bait (3G), and wood at 25G each. `enter mine` with the pickaxe in your
 pack pries the boards. Floors 1–25 re-roll each season. Break rocks
 for copper, iron, gold, and runestone ore as you go deeper (the ladder
 down is hidden under a rock). Plain stone on floors 1–4 can drop
@@ -73,6 +73,21 @@ in a row, −10 from the third, capped at −50); a night at home clears it, and
 if both of you sleep on the same mine floor together, home is where the
 heart is and neither of you takes the penalty that night.
 The honour store sells a sleeping bag for 120G.
+
+**Fishing.** The centre hill (row 2 col 2) is a pond. Buy a fishing rod
+(60G) at the honour store, carry bait, and `fish` there (10 energy a cast,
+15 in a storm). A cast uses your **leftmost** bait, and the action label
+names it (`fish (worm, 10 energy, 20 min, about 50% bite)`). Dough bait
+(3G at the store) only tempts common fish. Worms take most fish: `dig worms`
+on a farm plot with a shovel (10 energy, 80% in rain, none in winter).
+Minnows are a catch and a bait; pike and sturgeon want one. Rain brings more
+bites, storms bring rare fish, and clear days favour commons. Each season has
+3 to 5 fish; in winter the pond freezes and you ice fish for a separate winter
+set. Fish sell at the stall and cook into grilled fish or fish chowder.
+Fishing is the sixth skill, so overall level now caps at 60. The Magic
+Fishing Rod is earned at the Creation Table on an aurora night (fishing
+level 7, 10 runestones). `python3 cli.py fishbook` (or `fish book` in play)
+shows the farm's fish book. Full numbers are in docs/RULES.md (Fishing).
 
 `look` always names the area you are in, summarises the other areas,
 and says where the other player is standing. The web page keeps those
@@ -142,6 +157,9 @@ python3 cli.py do "eat strawberry"
 python3 cli.py do "buy strawberry 1"
 python3 cli.py do "buy everbearing 1"
 python3 cli.py do "sell strawberry 1"
+python3 cli.py do "fish"         # at the hills pond, with a rod and bait
+python3 cli.py do "dig worms"    # on a farm plot, with a shovel
+python3 cli.py fishbook
 python3 cli.py --player player1 do "end turn"
 python3 cli.py saves        # list named farms; First Farm is permanent
 python3 cli.py new "Farm name"   # start a fresh farm in a new slot (current farm is kept)

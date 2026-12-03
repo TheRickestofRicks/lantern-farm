@@ -1397,6 +1397,10 @@ PAGE = r"""<!DOCTYPE html>
         <summary class="recipe-book-head">Recipe book</summary>
         <div id="recipe-book-body"></div>
       </details>
+      <details class="recipe-book" id="fish-book" hidden>
+        <summary class="recipe-book-head">Fish book</summary>
+        <div id="fish-book-body"></div>
+      </details>
       <details class="recipe-book" id="crafting-book" hidden>
         <summary class="recipe-book-head">Crafting</summary>
         <div id="crafting-book-body"></div>
@@ -1859,6 +1863,12 @@ PAGE = r"""<!DOCTYPE html>
     }
     function parseHillsSpriteKey(key) {
       key = String(key || "").trim().toLowerCase();
+      if (key === "hills_pond" || key === "hills_pond_frozen") {
+        // The centre hills pond; frozen for ice fishing in winter.
+        const frozen = key === "hills_pond_frozen";
+        return {kind: "pond", type: "pond", frozen: frozen, closed: false, tree: null, treeKind: null,
+                forage: null, nuts: false, snow: frozen, hills: true};
+      }
       let forage = null, tree = null, treeKind = null, snow = false, nuts = false;
       if (key.length >= 5 && key.slice(-5) === "_nuts") {
         nuts = true;
@@ -2071,6 +2081,9 @@ PAGE = r"""<!DOCTYPE html>
       }
       if (parsed.hills) {
         let base;
+        if (parsed.type === "pond" || parsed.kind === "pond") {
+          return parsed.frozen ? "hills_pond_frozen" : "hills_pond";
+        }
         if (parsed.type === "mine_entrance" || parsed.kind === "mine_entrance") {
           base = parsed.closed ? "mine_entrance_closed" : "mine_entrance";
         }
@@ -2564,6 +2577,7 @@ PAGE = r"""<!DOCTYPE html>
       const plot = "at plot " + ((r - 1) * cols + c);
       if (area === "hills") {
         if (r === 1 && c === 2) return "at the mine entrance (row 1 col 2 in the hills)";
+        if (r === 2 && c === 2) return "at the pond (row 2 col 2 in the hills)";
         return plot + " in the hills";
       }
       if (area === "mine") {
@@ -2782,7 +2796,7 @@ PAGE = r"""<!DOCTYPE html>
         return tileName(r, c) + " — the market stall, under a blue awning. Drop goods here; they sell when the day ends. Spend " + energyTimeLabel(((data && data.instant_sell_energy) || 50), data && data.instant_sell_minutes) + " to sell everything now." + stock;
       }
       if (tile.type === "town_store") {
-        return tileName(r, c) + " — the honour store. There's no shopkeeper; leave coins in the tin for seeds, fertilizer, staples, a sleeping bag, wood, and (once the mine is found) a pickaxe.";
+        return tileName(r, c) + " — the honour store. There's no shopkeeper; leave coins in the tin for seeds, fertilizer, staples (dough bait too), a sleeping bag, wood, a fishing rod, and (once the mine is found) a pickaxe.";
       }
       if (tile.type === "town_forge") {
         return tileName(r, c) + " — the town forge. Bring a hoe, watering can, axe, shovel, or pickaxe in your backpack to upgrade it.";
@@ -2790,6 +2804,10 @@ PAGE = r"""<!DOCTYPE html>
       if (tile.type === "town_grass") {
         if (r === 1 && c === 1) return tileName(r, c) + " — the grassy entrance to the market town. West leads back to the cabin. The stall is to the east, the store to the south.";
         return tileName(r, c) + " — a grassy square in the market town.";
+      }
+      if (tile.type === "pond") {
+        const note = (data && data.pond_note) || "A still hill pond with reeds at the edge.";
+        return tileName(r, c) + " — " + note;
       }
       if (tile.type === "mine_entrance") {
         if (tile.closed === false) {
@@ -3078,6 +3096,7 @@ PAGE = r"""<!DOCTYPE html>
         "</span>";
       renderBackpack(data);
       renderRecipeBook(data);
+      renderFishBook(data);
       renderCraftingBook(data);
       renderPartnerAwayNotes(data);
       const endBtn = $("end-turn");
@@ -3343,6 +3362,13 @@ PAGE = r"""<!DOCTYPE html>
       // and move to r c — which is why the farm cabin tile only showed two.
       function legalActionLabel(act) {
         if (act.indexOf("unearth ") === 0) return actionLabel(act, "unearth");
+        if (act === "fish") {
+          // Name the bait: the engine always casts with your leftmost bait.
+          const fl = actionLabel(act, "fish");
+          const fm = fl.match(/^fish \(([^,]+), (.*)\)$/);
+          if (fm) return "Fish with " + fm[1] + " (" + fm[2] + ")";
+          return fl;
+        }
         if (act.indexOf(plantPrefix) === 0) return actionLabel(act, "plant " + act.slice(plantPrefix.length));
         if (act === fertPrefix || act.indexOf(fertPrefix + " ") === 0) {
           return actionLabel(act, act.replace(fertPrefix + " ", "fertilize ").replace(fertPrefix, "fertilize"));
@@ -4784,6 +4810,60 @@ PAGE = r"""<!DOCTYPE html>
       parent.appendChild(row);
     }
 
+    function renderFishBook(data) {
+      // The farm's shared fish book: a page per species once caught, a season hint before.
+      const panel = $("fish-book");
+      const el = $("fish-book-body");
+      if (!panel || !el) return;
+      const pages = data.fish_book || [];
+      const caught = pages.filter(function (p) { return p.caught; });
+      const show = !!(data.at_pond || caught.length);
+      panel.hidden = !show;
+      if (!show) { panel.open = false; el.innerHTML = ""; return; }
+      el.innerHTML = "";
+      const head = document.createElement("p");
+      head.className = "shop-empty";
+      head.textContent = caught.length + " of " + pages.length + " fish caught. Casts use your leftmost bait.";
+      el.appendChild(head);
+      pages.forEach(function (p) {
+        const row = document.createElement("div");
+        row.className = "recipe-entry";
+        const top = document.createElement("div");
+        top.className = "recipe-entry-head";
+        const title = document.createElement("b");
+        if (p.caught) {
+          const icon = document.createElement("img");
+          icon.src = itemIconSrc(p.id);
+          icon.alt = p.name || p.id;
+          top.appendChild(icon);
+          title.textContent = (p.name || p.id) + " (" + p.rarity + ")";
+        } else {
+          title.textContent = "??? — " + (/^[aeiou]/.test(p.rarity) ? "an " : "a ") + p.rarity + " " + p.season_text + " fish";
+        }
+        top.appendChild(title);
+        row.appendChild(top);
+        if (p.caught) {
+          const meta = document.createElement("div");
+          meta.className = "recipe-meta";
+          const bits = [p.season_text];
+          if (p.likes && p.likes.length) bits.push("bites best in " + p.likes.join(" or "));
+          if (p.baits && p.baits.length) bits.push("takes " + p.baits.join(" or "));
+          if (p.sell_price) bits.push("sells for " + p.sell_price + "G");
+          bits.push("caught " + p.count + (p.this_week ? (" (" + p.this_week + " this week)") : ""));
+          meta.textContent = bits.join(" · ");
+          row.appendChild(meta);
+          const more = document.createElement("div");
+          more.className = "recipe-meta";
+          let txt = p.description || "";
+          if (p.first_day) txt += (txt ? " " : "") + "First caught day " + p.first_day + (p.first_by ? (" by " + p.first_by) : "") + ".";
+          if (p.weathers_seen && p.weathers_seen.length) txt += " Caught in: " + p.weathers_seen.join(", ") + ".";
+          more.textContent = txt;
+          row.appendChild(more);
+        }
+        el.appendChild(row);
+      });
+    }
+
     function renderRecipeBook(data) {
       const panel = $("recipe-book");
       const el = $("recipe-book-body");
@@ -5783,8 +5863,8 @@ PAGE = r"""<!DOCTYPE html>
       const xp = inv.xp || {};
       const levelEl = $("inventory-level");
       if (levelEl) {
-        const cap = xp.overall_cap || 50;
-        levelEl.textContent = "Overall level " + (xp.overall_level || 5) + "/" + cap +
+        const cap = xp.overall_cap || 60;
+        levelEl.textContent = "Overall level " + (xp.overall_level || 6) + "/" + cap +
           " — " + (xp.total_xp || 0) + " total XP.";
       }
       const gear = $("inventory-gear");
@@ -5817,7 +5897,7 @@ PAGE = r"""<!DOCTYPE html>
       if (skills) {
         skills.innerHTML = "";
         const rows = (xp.skills) || {};
-        const order = ["mining", "woodcutting", "farming", "foraging", "combat"];
+        const order = ["mining", "woodcutting", "farming", "foraging", "fishing", "combat"];
         order.forEach(function (name) {
           const rec = rows[name] || {level: 1, xp: 0, next: 0, into: 0};
           const row = document.createElement("div");
@@ -6983,6 +7063,9 @@ def api_payload(
         "staples": _staple_catalog(rules, state.get("season")),
         "tools": _tool_shop_catalog(state, rules),
         "recipe_book": _recipe_book_payload(state, crops, rules, viewer),
+        "fish_book": __import__("fishing").book_pages(state, rules),
+        "at_pond": bool(viewer and __import__("fishing").at_pond(state, viewer)),
+        "pond_note": __import__("fishing").pond_summary(state, viewer, rules),
         "crafting_book": _crafting_book_payload(state, crops, rules, viewer),
         "discovered_recipes": discovered_recipe_ids(state, rules),
         "year": year_for_day(int(state.get("day") or 1), crops),

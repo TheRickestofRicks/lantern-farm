@@ -17,9 +17,14 @@ CLASSIC_WOOD = Path(__file__).resolve().parent / "static" / "classic" / "wood"
 CLASSIC_SEEDS = Path(__file__).resolve().parent / "static" / "classic" / "seeds"
 CLASSIC_RINGS = Path(__file__).resolve().parent / "static" / "classic" / "rings"
 CLASSIC_MINE = Path(__file__).resolve().parent / "static" / "classic" / "mine"
+CLASSIC_FISHING = Path(__file__).resolve().parent / "static" / "classic" / "fishing"
 WOOD_KINDS = TREE_KINDS
 TREE_SEED_ITEMS = ("chestnut", "acorn", "maple_seed")
 RING_ITEMS = ("pure_runestone_ore", "promise_ring", "ring_of_self_reliance")
+# Fishing icons drawn by static/classic/sources/draw_fishing.py.
+from fishing import FISH as _FISH  # noqa: E402
+
+FISHING_ICON_ITEMS = ("fishing_rod", "worm", "dough_bait", "grilled_fish", "fish_chowder") + tuple(_FISH)
 
 
 VINE_STAGES = frozenset({"seed", "sprouting", "seedling"})
@@ -169,6 +174,10 @@ def sprite_key(tile: dict, weather: str | None = None, row: int | None = None, c
             if bed in {"single", "singles"}:
                 return f"cabin_interior_bed_single{on}"
         return f"cabin_interior_{kind}{on}"
+    if typ == "pond":
+        # The centre hills pond; it freezes for ice fishing all winter.
+        season = str((state or {}).get("season") or "").strip().lower()
+        return "hills_pond_frozen" if season == "winter" else "hills_pond"
     if typ in {"grass", "hillside", "mine_entrance"}:
         if typ == "mine_entrance":
             key = "mine_entrance_closed" if tile.get("closed", True) else "mine_entrance"
@@ -236,6 +245,13 @@ def sprite_key(tile: dict, weather: str | None = None, row: int | None = None, c
 def _parse_hills_sprite_key(key: str) -> dict | None:
     """Parse hills / mine-entrance sprite keys. Returns None if it is not one."""
     raw = key
+    if raw in {"hills_pond", "hills_pond_frozen"}:
+        frozen = raw.endswith("_frozen")
+        return {
+            "kind": "pond", "type": "pond", "frozen": frozen, "closed": False,
+            "tree": None, "tree_kind": None, "forage": None, "nuts": False,
+            "snow": frozen, "hills": True,
+        }
     forage = None
     tree = None
     tree_kind = None
@@ -1683,8 +1699,23 @@ def _mine_entrance_overlay(closed: bool = True) -> str:
     return "\n".join(bits)
 
 
+def _pond_overlay(frozen: bool) -> str:
+    """The classic pond (PIL art in static/classic/fishing), with a plain SVG fallback."""
+    uri = _classic_item_png(CLASSIC_FISHING, "hills_pond_frozen" if frozen else "hills_pond")
+    if uri:
+        return f'<image href="{uri}" x="0" y="0" width="{SIZE}" height="{SIZE}"/>'
+    water = "#cfe2ee" if frozen else "#3e7696"
+    return (
+        '<ellipse cx="80" cy="86" rx="66" ry="50" fill="#7a623e"/>'
+        f'<ellipse cx="80" cy="86" rx="58" ry="42" fill="{water}"/>'
+    )
+
+
 def svg_hills_tile(info: dict) -> str:
     typ = info.get("type") or info.get("kind") or "grass"
+    if typ == "pond":
+        frozen = bool(info.get("frozen"))
+        return _svg("\n".join([_hills_ground("grass", frozen), _pond_overlay(frozen)]))
     layers = [_hills_ground(typ, bool(info.get("snow")))]
     if typ == "mine_entrance":
         layers.append(_mine_entrance_overlay(closed=bool(info.get("closed", True))))
@@ -2264,6 +2295,13 @@ def svg_for_item(item: str) -> str:
         if uri:
             return _item_tile(
                 item, "#e6d6b0",
+                f'<image href="{uri}" x="4" y="6" width="72" height="72"/>',
+            )
+    if item in FISHING_ICON_ITEMS:
+        uri = _classic_item_png(CLASSIC_FISHING, item)
+        if uri:
+            return _item_tile(
+                item, "#d8e6ea",
                 f'<image href="{uri}" x="4" y="6" width="72" height="72"/>',
             )
     if item in TREE_SEED_ITEMS:

@@ -25,6 +25,7 @@ def usage() -> str:
 
   python3 cli.py look
   python3 cli.py recipes
+  python3 cli.py fishbook
   python3 cli.py journal
   python3 cli.py journal summer
   python3 cli.py log export [--strip-notes] [--days 5-10] [--streamer] [--messages]
@@ -66,6 +67,9 @@ Actions:
   drop <item> [count]     (backpack to chest, at the cabin; count or all)
   craft <recipe>          (at the cabin; only recipes you can cook are listed)
   recipes                 (the recipe book of discovered recipes)
+  fish                    (at the hills pond, with a rod; uses your leftmost bait)
+  dig worms               (on a farm plot, with a shovel; not in winter)
+  fishbook                (the farm's fish book; also `fish book`)
   end turn
   end turn <note>
   end turn: <note>
@@ -239,7 +243,7 @@ def main(argv: list[str] | None = None) -> int:
     cmd = args[0].lower()
     import saves
     # Live farm only: copy state.json into the permanent First Farm slot once.
-    if cmd in {"look", "do", "journal", "log", "recipes", "recipe", "saves", "new", "reset", "load", "rename"}:
+    if cmd in {"look", "do", "journal", "log", "recipes", "recipe", "fishbook", "saves", "new", "reset", "load", "rename"}:
         saves.maybe_migrate_live()
     if cmd in {"saves", "save", "slots"}:
         sys.stdout.write(saves.format_slot_list())
@@ -268,6 +272,12 @@ def main(argv: list[str] | None = None) -> int:
         from engine import format_recipe_book, load_rules
         with session(write=True) as (state, crops):
             sys.stdout.write(format_recipe_book(state, crops, load_rules(), player=player))
+        return 0
+    if cmd == "fishbook" or (cmd == "fish" and [a.lower() for a in args[1:2]] == ["book"]):
+        from fishing import format_fish_book
+        from engine import load_rules
+        with session(write=False) as (state, _crops):
+            sys.stdout.write(format_fish_book(state, load_rules()))
         return 0
     if cmd == "journal":
         season = " ".join(args[1:]).strip()

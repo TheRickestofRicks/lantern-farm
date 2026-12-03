@@ -281,6 +281,30 @@
       "sell_price": 62,
       "sellable": false,
       "description": "A bowl of roasted pumpkin soup. Restores more energy than eating the pumpkin raw."
+    },
+    "grilled_fish": {
+      "name": "grilled fish",
+      "name_plural": "grilled fish",
+      "ingredients": {
+        "fish": 1
+      },
+      "eat_energy": 30,
+      "sell_price": 0,
+      "sellable": false,
+      "description": "Any one fish from the pond, grilled on the stove. The cheapest fish in the backpack goes in the pan first."
+    },
+    "fish_chowder": {
+      "name": "fish chowder",
+      "name_plural": "bowls of fish chowder",
+      "ingredients": {
+        "fish": 1,
+        "potato": 1,
+        "milk": 1
+      },
+      "eat_energy": 62,
+      "sell_price": 0,
+      "sellable": false,
+      "description": "A fish, a potato, and milk simmered into a thick chowder. A proper meal after a cold morning at the pond."
     }
   },
   "fertilizers": {
@@ -317,6 +341,10 @@
     "herbal_tea": {
       "price": 15,
       "sell_price": 7
+    },
+    "dough_bait": {
+      "price": 3,
+      "sell_price": 1
     },
     "chestnut": {
       "price": 40,
@@ -558,6 +586,12 @@
     ],
     "foraging": {
       "pick": 3
+    },
+    "fishing": {
+      "common": 5,
+      "uncommon": 10,
+      "rare": 20,
+      "miss": 1
     }
   },
   "creation": {
@@ -625,6 +659,15 @@
         "runestones": 5,
         "energy": 50,
         "wood_bonus": 1
+      },
+      "magic_rod": {
+        "name": "Magic",
+        "target": "fishing_rod",
+        "skill": "fishing",
+        "skill_level": 7,
+        "runestones": 10,
+        "energy": 100,
+        "worn_name": "Magic Fishing Rod"
       }
     }
   },
@@ -702,11 +745,52 @@
     "watering_can": {"starting": 1, "price": 25},
     "shovel": {"starting": 1, "price": 20},
     "axe": {"starting": 1, "price": 25},
-    "pickaxe": {"starting": 0, "price": 40}
+    "pickaxe": {"starting": 0, "price": 40},
+    "fishing_rod": {"starting": 0, "price": 60}
   },
   "shop": {
     "wood": {
       "price": 25
+    }
+  },
+  "fishing": {
+    "cast_energy": 10,
+    "storm_extra_energy": 5,
+    "magic_rod_energy_discount": 3,
+    "bite_chance": {"sun": 50, "cloud": 55, "rain": 70, "storm": 65, "snow": 55, "aurora": 60},
+    "bait_bite": {"dough_bait": -10, "worm": 0, "minnow": 5},
+    "bite_per_level": 2,
+    "bite_max": 95,
+    "magic_rod": {"bite_bonus": 15, "uncommon_factor": 1.5, "rare_factor": 2.5},
+    "rarity_weight": {"common": 60, "uncommon": 25, "rare": 8},
+    "likes_factor": 2.5,
+    "storm_rare_factor": 3.0,
+    "clear_common_factor": 1.5,
+    "clear_rare_factor": 0.5,
+    "pressure_step": 20,
+    "pressure_floor": 40,
+    "pressure_days": 7,
+    "dig_worms_energy": 10,
+    "worm_chance": {"sun": 35, "cloud": 50, "rain": 80, "storm": 80, "snow": 0, "aurora": 0},
+    "worms_wet": 2,
+    "worms_dry": 1,
+    "fish": {
+      "minnow": {"sell_price": 4},
+      "sunfish": {"sell_price": 12},
+      "rainbow_trout": {"sell_price": 30},
+      "golden_carp": {"sell_price": 90},
+      "bluegill": {"sell_price": 12},
+      "catfish": {"sell_price": 32},
+      "largemouth_bass": {"sell_price": 35},
+      "sturgeon": {"sell_price": 100},
+      "perch": {"sell_price": 14},
+      "carp": {"sell_price": 15},
+      "pike": {"sell_price": 40},
+      "salmon": {"sell_price": 85},
+      "smelt": {"sell_price": 10},
+      "burbot": {"sell_price": 34},
+      "lake_trout": {"sell_price": 38},
+      "aurora_char": {"sell_price": 120}
     }
   }
 }

@@ -2,7 +2,29 @@
 
 ## 2026-12-03
 
-- `wear <item>` equips a ring, boots, clothes, or tool from any backpack slot, and `remove <item or slot>` puts it back (refused if the backpack is full). Both are legal actions, they match the web's equip rules (one ring slot), and Text View now has a Wearing line so the ring slot is visible. Tools in your hands still work for till, water, chop, unearth, and mining.
+- Fishing is in. The centre hills tile (row 2 col 2) is now a pond. On older farms, a tree or log that stood there moves to the first empty hills tile, or onto a plain stump (that stump's wood is left on the pond bank). Forage that grew there is left on the bank.
+- With a fishing rod (honour store, 60G) in your hands or backpack, `fish` at the pond casts with your leftmost bait. Each cast spends one bait and 10 energy (15 in a storm). The legal action and the web button name the bait, the energy, the minutes and the bite chance, e.g. `fish (worm, 10 energy, 20 min, about 50% bite)`.
+- Bait:
+  - Dough bait (store, 3G) catches only common fish.
+  - Worms come from `dig worms` on a farm plot with a shovel: 10 energy, 35% on clear days to 80% in rain or storm, 2 worms when wet, none in winter, and once per plot a day.
+  - Minnows are a catch and a bait. Pike and sturgeon take only a minnow.
+- Weather changes the fishing. Rain gives more bites, and rain-loving fish turn up more. Storms triple the rare fish but cost 5 more energy. Clear days favour commons.
+- There are 16 fish: 4 in spring, 5 in summer, 4 in autumn, and a winter ice-fishing set of 4 (smelt, burbot, lake trout, and the aurora char, which likes aurora nights). They sell at the stall for 4G to 120G.
+- Light weekly overfishing: each catch of a species that week makes it 20% rarer, down to 40%, until the week turns.
+- Fishing is a new skill (common 5 XP, uncommon 10, rare 20, a miss 1). There are six skills now, so overall level starts at 6 and caps at 60. Everyone's overall level goes up by 1, which counts toward Nimble (10) and Travel (20).
+- The Magic Fishing Rod is earned, not bought. Run `enchant rod magic` at the Creation Table on an aurora night (fishing level 7, 10 runestones, 100 energy). It adds 15% bite chance, makes uncommon fish ×1.5 and rare fish ×2.5, and takes 3 energy off each cast.
+- New kitchen recipes:
+  - Grilled fish: any fish, eat 30.
+  - Fish chowder: any fish, a potato and milk, eat 62.
+  - The cheapest fish in the backpack is cooked first.
+- The fish book: `fishbook` / `fish book` (and `python3 cli.py fishbook`). The web Fish book panel shows each species with its season, favourite weather, baits, price and catch history. The book is shared by the farm.
+- New art (new files only):
+  - Classic (PIL, `static/classic/sources/draw_fishing.py`): the pond and frozen pond, the rod, the worm, dough bait, the 16 fish, and the two dishes.
+  - Storybook (painted, keyed with `sources/fishing_items_key.py`): the same set, as two grounds and 21 items.
+- Updated to match: Text View notes, the mini-map (POND / fish), the tile text, the web tile description and store text, `rules.json` (a `fishing` block, `xp.fishing`, `tools.fishing_rod`, `staples.dough_bait`, the `magic_rod` enchant, and the two recipes), README, RULES and ROADMAP. There are tests.
+- Deferred: crafted bait from garden scraps, and the worm bin.
+
+- `wear <item>` equips a ring, boots, clothes, or tool from any backpack slot, and `remove <item or slot>` puts it back (refused if the backpack is full, and not listed as a legal action then). Both are legal actions, they match the web's equip rules (one ring slot), and Text View now has a Wearing line so the ring slot is visible. Tools in your hands still work for till, water, chop, unearth, and mining.
 - The honour store sells plain wood at 25G each (it still sells for 4G, so buying and selling is not a loop).
 - Chopping a grown tree now drops 2-3 wood of its kind (was always 2), rolled from the farm seed, the day, and the tile.
 - Yield is a new axe enchant at the Creation Table on an aurora night: woodcutting level 5, 5 runestones, and 50 energy, in line with Improved Yield. It guarantees +1 wood per chop (3-4 total) and is shown on the axe like other enchants.

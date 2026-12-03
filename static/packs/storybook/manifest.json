@@ -25,7 +25,9 @@
     "cabin_floor_oak": "grounds/cabin_floor_oak.png",
     "cabin_floor_maple": "grounds/cabin_floor_maple.png",
     "town_grass": "grounds/town_grass.png",
-    "town_grass_snow": "grounds/town_grass_snow.png"
+    "town_grass_snow": "grounds/town_grass_snow.png",
+    "hills_pond": "grounds/hills_pond.png",
+    "hills_pond_frozen": "grounds/hills_pond_frozen.png"
   },
   "overlays": {
     "everbearing_dormant": "overlays/everbearing_dormant.png",
@@ -369,7 +371,28 @@
     "leather_boots": "items/leather_boots.png",
     "hiking_boots": "items/hiking_boots.png",
     "green_hoodie": "items/green_hoodie.png",
-    "blue_sweater": "items/blue_sweater.png"
+    "blue_sweater": "items/blue_sweater.png",
+    "fishing_rod": "items/fishing_rod.png",
+    "worm": "items/worm.png",
+    "dough_bait": "items/dough_bait.png",
+    "minnow": "items/minnow.png",
+    "sunfish": "items/sunfish.png",
+    "rainbow_trout": "items/rainbow_trout.png",
+    "golden_carp": "items/golden_carp.png",
+    "bluegill": "items/bluegill.png",
+    "catfish": "items/catfish.png",
+    "largemouth_bass": "items/largemouth_bass.png",
+    "sturgeon": "items/sturgeon.png",
+    "perch": "items/perch.png",
+    "carp": "items/carp.png",
+    "pike": "items/pike.png",
+    "salmon": "items/salmon.png",
+    "smelt": "items/smelt.png",
+    "burbot": "items/burbot.png",
+    "lake_trout": "items/lake_trout.png",
+    "aurora_char": "items/aurora_char.png",
+    "grilled_fish": "items/grilled_fish.png",
+    "fish_chowder": "items/fish_chowder.png"
   },
   "sprites": {
     "vine_leaf": "sprites/vine_leaf.png",
