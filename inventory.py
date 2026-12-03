@@ -88,6 +88,8 @@ STAPLES = {
         "price": 8,
         "sell_price": 4,
         "eat_energy": 5,
+        "eat_fast": 4,
+        "eat_slow": 1,
         "description": "A small loaf from the village bakery. Eat one half (+5 energy) and leave the other half for a companion.",
     },
     "bread_half": {
@@ -95,6 +97,8 @@ STAPLES = {
         "name_plural": "half loaves",
         "sell_price": 2,
         "eat_energy": 5,
+        "eat_fast": 4,
+        "eat_slow": 1,
         "shop": False,
         "description": "The other half of a loaf. A small snack, or a share left in the chest for a companion.",
     },
@@ -104,6 +108,8 @@ STAPLES = {
         "price": 10,
         "sell_price": 5,
         "eat_energy": 6,
+        "eat_fast": 5,
+        "eat_slow": 1,
         "description": "A pale pat of butter. Nice on bread, or in a pan with kabocha.",
     },
     "milk": {
@@ -112,6 +118,8 @@ STAPLES = {
         "price": 8,
         "sell_price": 4,
         "eat_energy": 8,
+        "eat_fast": 3,
+        "eat_slow": 5,
         "description": "A bottle of fresh milk. Good on its own, or with berries and soup.",
     },
     "sugar": {
@@ -300,6 +308,8 @@ FORAGE_ITEMS = {
         "name": "wild onion",
         "name_plural": "wild onions",
         "eat_energy": 6,
+        "eat_fast": 3,
+        "eat_slow": 3,
         "seasons": ("spring",),
         "description": "A wild spring onion, pulled from the hills. A small snack, or the start of a soup.",
     },
@@ -307,6 +317,9 @@ FORAGE_ITEMS = {
         "name": "wild berry",
         "name_plural": "wild berries",
         "eat_energy": 8,
+        "eat_fast": 8,
+        "eat_slow": 0,
+        "eat_crash": 4,
         "seasons": ("summer",),
         "description": "A handful of wild summer berries. Good raw, or simmered into jam.",
     },
@@ -349,6 +362,20 @@ for _key, _info in _FISH.items():
 # A recipe ingredient "fish" means any one fish; the cheapest is cooked first.
 FISH_GROUP = "fish"
 COOK_FISH_ORDER = tuple(sorted(_FISH, key=lambda k: (int(_FISH[k]["sell_price"]), k)))
+
+# Every per-fish dish (sashimi, grilled, chowder) shares one sprite for its kind.
+# Maps the dish item id to the shared sprite's item id; art can split them later.
+FISH_DISH_ICON: dict[str, str] = {}
+for _fish_key in _FISH:
+    FISH_DISH_ICON[f"{_fish_key}_sashimi"] = "sashimi"
+    FISH_DISH_ICON[f"grilled_{_fish_key}"] = "grilled_fish"
+    FISH_DISH_ICON[f"{_fish_key}_chowder"] = "fish_chowder"
+
+
+def item_icon_base(item: str | None) -> str | None:
+    """The shared sprite id for a per-fish dish, or None for any other item."""
+    return FISH_DISH_ICON.get(item or "")
+
 
 # Cultivated strawberries that can stand in for strawberry_jam's `berries`
 # requirement. Wild berries are not included: they have their own jam.
@@ -595,6 +622,10 @@ for _key, _info in _FISH.items():
     ITEM_ALIASES.setdefault(_key, _key)
     ITEM_ALIASES.setdefault(_info["name"], _key)
     ITEM_ALIASES.setdefault(_info["name_plural"], _key)
+    # Per-fish dishes: "sunfish sashimi", "grilled sunfish", "sunfish chowder".
+    for _dish in (f"{_key}_sashimi", f"grilled_{_key}", f"{_key}_chowder"):
+        ITEM_ALIASES.setdefault(_dish, _dish)
+        ITEM_ALIASES.setdefault(_dish.replace("_", " "), _dish)
 
 
 def pack_slots(rules: dict | None = None) -> int:
@@ -650,7 +681,8 @@ def recipes(rules: dict | None = None) -> dict:
         for key, rec in custom.items():
             if not isinstance(rec, dict):
                 continue
-            item = normalize_item(key) or str(key).strip().lower().replace(" ", "_")
+            # Not normalize_item: it looks recipes up, which would recurse.
+            item = ITEM_ALIASES.get(_folded_item_text(key)) or str(key).strip().lower().replace(" ", "_")
             base = dict(rec)
             if "ingredients" in rec and isinstance(rec["ingredients"], dict):
                 base["ingredients"] = {
@@ -691,7 +723,7 @@ def staple_info(item: str | None, rules: dict | None = None) -> dict | None:
     custom = (rules or {}).get("staples") if isinstance(rules, dict) else None
     if isinstance(custom, dict) and isinstance(custom.get(item), dict):
         info.update(custom[item])
-    for key in ("price", "sell_price", "eat_energy"):
+    for key in ("price", "sell_price", "eat_energy", "eat_fast", "eat_slow", "eat_crash"):
         if info.get(key) is None:
             continue
         try:
@@ -1277,32 +1309,62 @@ def item_sell_price(item: str, crops: dict | None = None, rules: dict | None = N
         return None
 
 
-def item_eat_energy(item: str, crops: dict | None = None, rules: dict | None = None) -> int | None:
+def _satiety_info(item: str, crops: dict | None = None, rules: dict | None = None) -> dict | None:
+    """The data dict that carries this item's eat numbers, or None if it has none."""
     if item in FORAGE_ITEMS:
-        raw = FORAGE_ITEMS[item].get("eat_energy")
-        if raw is None:
-            return None
-        try:
-            return max(0, int(raw))
-        except (TypeError, ValueError):
-            return None
+        return FORAGE_ITEMS[item]
     if item in STAPLES:
-        stap = staple_info(item, rules) or STAPLES[item]
-        if stap.get("eat_energy") is None:
-            return None
-        try:
-            return max(0, int(stap["eat_energy"]))
-        except (TypeError, ValueError):
-            return None
+        return staple_info(item, rules) or STAPLES[item]
     rec = recipes(rules).get(item)
-    if rec and rec.get("eat_energy") is not None:
-        try:
-            return max(0, int(rec["eat_energy"]))
-        except (TypeError, ValueError):
-            return None
-    from engine import eat_energy_for, load_crops
+    if rec:
+        return rec
+    from engine import crop_info, load_crops
 
-    return eat_energy_for(crops or load_crops(), item)
+    return crop_info(crops or load_crops(), item) or None
+
+
+def _int_or_none(raw) -> int | None:
+    if raw is None:
+        return None
+    try:
+        return max(0, int(raw))
+    except (TypeError, ValueError):
+        return None
+
+
+def item_satiety(item: str, crops: dict | None = None, rules: dict | None = None) -> tuple[int, int, int] | None:
+    """(fast, slow, crash) for an edible item, or None if it cannot be eaten.
+
+    Fast energy refills the bar now. Slow energy trickles in as you work. Crash
+    is slow energy taken away again (a sugar crash). Items with only an old
+    ``eat_energy`` (no eat_fast / eat_slow) count as all fast with no crash, so
+    older data keeps working.
+    """
+    if (item or "").endswith(("_seed", "_seedling", "_crown", "_crowns")):
+        return None
+    info = _satiety_info(item, crops, rules)
+    if not isinstance(info, dict):
+        return None
+    fast = _int_or_none(info.get("eat_fast"))
+    slow = _int_or_none(info.get("eat_slow"))
+    crash = _int_or_none(info.get("eat_crash")) or 0
+    if fast is None and slow is None:
+        total = _int_or_none(info.get("eat_energy", info.get("raw_energy")))
+        if total is None:
+            return None
+        return total, 0, 0
+    return fast or 0, slow or 0, crash
+
+
+def item_eat_energy(item: str, crops: dict | None = None, rules: dict | None = None) -> int | None:
+    """Total food energy (fast + slow) of an edible item, or None if it cannot be eaten.
+
+    The total drives the fed bonus and the HP an item heals. A crash is not
+    subtracted from it."""
+    sat = item_satiety(item, crops, rules)
+    if sat is None:
+        return None
+    return int(sat[0]) + int(sat[1])
 
 
 def empty_pack(rules: dict | None = None) -> list:

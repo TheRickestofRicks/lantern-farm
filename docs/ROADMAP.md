@@ -56,8 +56,8 @@ The first version shipped the per-player clock, daylight by season, night doubli
 ### Later
 
 - A carried lantern removes the night-time minute penalty.
-- Food satiety (fast energy now, slow energy over the day) needs the clock, and is still open. See "Idea: satiety, fast and slow energy".
-- The recipe pass (garden soup and salad safety net first, then the other gaps) waits for satiety so recipes can matter, planned after Thursday's reset (2026-12-03).
+- Food satiety (fast energy now, slow energy over the day) is In (2026-12-03). Slow energy trickles in from energy spent, not from minutes, so Travel boots (walking in 0 minutes) still trickle. See "Idea: satiety, fast and slow energy".
+- The recipe pass (garden soup and salad safety net first, then the other gaps) was waiting for satiety, which is now In, so it is unblocked. Orphan crops stay for that pass, and the dining table stays out for now.
 - Naps, and paying sleep debt back with an early night or a nap, are still open. The older 5:30–21:30 day-length note is superseded by the 240-minute clock above.
 - Not started: a minute-based growth or shop clock, time-aware weather, dusk sprites, or a travel-time pass.
 
@@ -139,9 +139,8 @@ This table is the single source of truth for open and finished work. High means 
 | High | Clearer hints (sleeping-close warning in the end-turn preview, "inedible until cooked" labels, recipe lookup anywhere) | We've both lost energy or bonuses to rules we couldn't see. Cheap fixes that prevent repeat mistakes. Design: [Clearer hints](#clearer-hints-agreed-with-rick-2026-11-27). |
 | High | Overwintering crops | Winter itself is In (Year 1 winter is in play). Still open: garlic, spinach, kale, and winter onion, plus wild onion planted in autumn that sleeps through winter and wakes in spring. |
 | Medium | Carried lantern (removes the night-time minute penalty) | The last open hook from the clock (`lantern_removes_night_penalty` still returns False). See [Time mechanics (WIP)](#time-mechanics-wip). |
-| Medium | Food satiety (fast energy now, slow energy over the day) | Needs the clock, which is In. Jam toast and sweets land immediately; stews and potatoes drain in over the day. Design: [Idea: satiety, fast and slow energy](#idea-satiety-fast-and-slow-energy-rick-2026-11-29). The recipe pass waits on this. |
 | Medium | Naps, and paying sleep debt back with an early night or a nap | Sleep debt and the pass-out are In (LUM-76). Naps are still open. See [Time mechanics (WIP)](#time-mechanics-wip) and [Idea: day length, sleep debt and naps](#idea-day-length-sleep-debt-and-naps-rick-2026-11-27). |
-| Medium | Recipe gaps (garden soup and salad safety net first, then rhubarb jams, pumpkin soup, onion pooling) | No crop should be an orphan, and the safety net is small. Deferred (Rick, 2026-12-02): wait for food satiety so recipes matter, then do the recipe pass. Design: [Recipe gaps](#recipe-gaps-audit-2026-11-27-design-only-pick-recipes-together-next-week). |
+| Medium | Recipe gaps (garden soup and salad safety net first, then rhubarb jams, pumpkin soup, onion pooling) | No crop should be an orphan, and the safety net is small. Food satiety is now In (2026-12-03), so this is unblocked. Orphan crops stay for the recipe pass; the dining table stays out for now. Design: [Recipe gaps](#recipe-gaps-audit-2026-11-27-design-only-pick-recipes-together-next-week). |
 | Medium | Cooking revamp and pantry | Nice quality of life once there are more recipes. Follows the recipe gaps. A kitchen upgrade (10 wood) that cooking can pull from automatically. Design: [Idea: cooking revamp](#idea-cooking-revamp-rick-2026-11-27). |
 | Medium | Every chest and tool upgrade costs 8 ore per tier (one backpack stack) | Rick (2026-11-28): neater. Today chests cost 8 copper / 10 iron / 12 gold and tools cost 5 ore. 8 matches the pack stack, so one full stack is one upgrade. A one-line rules change. Design: [Idea: 8 ore per upgrade tier](#idea-8-ore-per-upgrade-tier-rick-2026-11-28). |
 | Medium | Inventory look (counts on icons) | Small visual polish that makes the bag readable at a glance. Design: [Inventory look](#inventory-look-rick-2026-11-27). |
@@ -227,6 +226,15 @@ Shipped in two small passes, then this roadmap cleanup.
 - **Tiered take and drop, and give.** You can name a can or tool's forge tier when you take or drop it. Unqualified take/drop is refused when mixed tiers share a tile. `give <item> <n> to <player>` is a free, pack-only handoff on the same tile (including a mine floor), and it is not legal if the other pack is full.
 - **Snow days pause crop growth.** Confirmed in `rules.json` (`weather.no_growth` includes snow); this had been listed as Check.
 - **Mine elevators.** A car always stands in the centre of floor 1; floors 5, 10, 15 and 20 have a broken elevator stop and floor 25 a final platform, each repaired with 5 wood (`repair elevator`); `elevator <floor>` rides between floor 1 and any repaired stop. Repairs are shared and persist through season resets.
+- **Fast and slow energy (food satiety).** Every food now has fast energy (refills at once), slow energy (banked in a second softer bar, up to 50, and trickling into your energy as you work), and sometimes a crash. Rules, agreed with Rick:
+  - Fast and slow both stop at the base cap, 100 (120 with a Ring of Self-Reliance, less sleep debt). They never top you up into a morning comfort bonus.
+  - The trickle is energy-based: 1 slow point per 2 energy spent. Walking counts, so Travel boots (0 minutes a tile, but the step still costs energy) still trickle. 50 slow is about a day of work.
+  - A crash is negative slow energy (floor -20) and is harsh: it ticks energy off as you work. A sugar crash never takes energy below 5 (crash ticks stop at 5, and if you are already below 5 the crash does not lower you). Jam toast crash 15, jams 10 to 12, strawberries 6 to 8, strawberry milk 10.
+  - Food with a crash cannot be eaten at full energy (at or above the base cap). Slow food with no crash still can, to bank it, until the bar is full.
+  - Slow and crash clear at dawn. 3 meals a day (was 2 snacks), shown as `Meals eaten today: n/3`.
+  - Raw fish is not eaten raw. Each fish has its own sashimi (made at the kitchen with no stove wood, 5 energy), grilled fish and chowder (+8 fast on every chowder). All sashimi share one sprite, all grilled one, all chowder one (per-fish art is a later option). The generic Grilled fish and Fish chowder are retired but still edible.
+  - Buttered kabocha is 22 fast + 34 slow. Orphan crops stay for the recipe pass; the dining table stays out for now.
+  - Shown in the Text View, the HUD (a softer slow bar, or `crash -n`), and each Eat button and the recipe book.
 - **Still open and agreed, ranked High:** sprinklers (copper own plot, iron a row of three, gold a 3×3); Alternating turn order that truly swaps who starts each dawn.
 ## In (2026-12-02)
 
@@ -241,7 +249,7 @@ Shipped in two small passes, then this roadmap cleanup.
 - Ring of self-reliance: `carve ring of self-reliance`, alone at the Creation Table on a new moon night, 1 Pure Runestone Ore and 40 energy. Worn, it gives a flat +20 to your energy cap (wake energy, food and lantern rest fill to the higher cap). It cannot be carved while wearing a Promise Ring, and a Promise Ring pair cannot be forged while either player wears it. It can be taken off at any time.
 - Ring slot (decision): rings go in their own worn slot, next to clothes, boots and hands, rather than the hands slot. The hands slot holds a tool, so a ring there would be knocked off every time someone picked up the pickaxe. One ring slot also means the two rings exclude each other with no extra rule. The planned second ring slot and necklace are still open.
 - Art: Storybook pure runestone ore, Promise Ring and ring of self-reliance are image-generated (keyed with `sources/ring_items_key.py`); Classic ones are drawn in code (`static/classic/sources/draw_rings.py`).
-- Recipe pass deferred (Rick's call, 2026-12-02): the recipe fix waits for the action-time cycle and food satiety, so recipes can matter. Design today, build after Thursday's reset (2026-12-03).
+- Recipe pass deferred (Rick's call, 2026-12-02): the recipe fix waited for the action-time cycle and food satiety. Both are In now (satiety 2026-12-03), so the recipe pass is next in line. Orphan crops stay for it, and the dining table stays out.
 - Cabin floors: `lay chestnut|oak|maple floor` in the cabin for 1 matching wood and 10 energy; old saves keep the original floor. This is the first slice of "selectable flooring" below (wood floors only; tile, stone and honour-store floors are still open). Art: Storybook floors are image-generated, Classic floors are drawn in code (`static/classic/sources/draw_wood.py`).
 - Wood kinds: a grown tree gives its own wood (chestnut, oak, maple); old plain wood and all current wood costs still work with any wood. Floors that need a specific kind are in; furniture comes next. Art: Storybook log icons are image-generated (like the trees), Classic ones are drawn in code (`static/classic/sources/draw_wood.py`).
 - Tree art per kind: chestnut, oak and maple each have their own sapling, young, grown and stump sprites, with snow twins, in both art styles. Sprite keys carry the kind (`hills_grass_tree_oak_grown`); a pack without a kind sprite falls back to the generic tree. Mushroom logs stay generic. Storybook art is image-generated in the existing style (prompts in `static/packs/storybook/sources/tree_kinds_prompts.md`); Classic art is drawn in code (`static/classic/sources/draw_trees.py`). Kind-specific wood and the inventory art for acorn, chestnut and maple seed are in. The Storybook summer maple stump was redrawn to match the snow stump.
@@ -333,7 +341,9 @@ Items lost at a season reset are not destroyed: they go into a chest on floor 25
 ## Idea: satiety, fast and slow energy (Rick, 2026-11-29)
 Priority: tracked in the Priorities table.
 
-Needs time of day first. Food gives two kinds of energy: fast energy arrives right away (jam toast, sweets), slow energy drains into your energy bar over the day (potatoes, stews, hearty meals). Slow energy is capped at 50 and shown as a second, softer bar under energy. The snack limit goes from 2 to 3 a day, for three meals. Gives every cooked dish a job and fixes the "most dishes are traps" finding from the minmax audit.
+Priority: In (2026-12-03). Built after time of day. Food gives two kinds of energy: fast energy arrives right away (jam toast, sweets), slow energy drains into your energy bar over the day (potatoes, stews, hearty meals). Slow energy is capped at 50 and shown as a second, softer bar. The limit went from 2 snacks to 3 meals a day. It gives every cooked dish a job and fixes the "most dishes are traps" finding from the minmax audit.
+
+As built: see "Fast and slow energy" in RULES.md and the In (2026-12-03) entry above. Both fast and slow stop at the base cap, the trickle is energy-based (1 point per 2 energy spent, so Travel boots still trickle), a crash ticks energy off but never below 5, crash foods cannot be eaten at full energy, and raw fish becomes sashimi first. Left for later: per-fish art for the dishes, and a use for slow energy in the recipe pass.
 
 ## Idea: snow days pause plant growth (Rick, 2026-11-26; In, confirmed 2026-12-03)
 Priority: tracked in the Priorities table.

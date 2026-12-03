@@ -55,6 +55,20 @@ If an action costs more energy than you have, it does not happen.
 
 ---
 
+## Fast and slow energy
+
+Every food gives **fast energy**, **slow energy**, or both, and a few sugary foods also bring a **crash**. The Eat button and the recipe book show the split (for example `+22 fast, +34 slow`, or `+32 fast, crash -12`).
+
+- **Fast energy** refills your energy at once, up to your base cap: 100, or 120 with a Ring of Self-Reliance (less any sleep debt). Eating never raises you past that cap, and it never fills up into a morning comfort bonus.
+- **Slow energy** is banked in a second, softer bar (up to 50, shown as `slow n/50`). It trickles into your energy as you work: every 2 energy you spend moves 1 point from the bar into your energy. Walking counts like any other action, and Travel boots too, because walking still costs energy even though it takes 0 minutes. Slow energy also stops at the base cap: points that would not fit wait in the bar, and they never top you up into a comfort bonus above the cap.
+- **Crash** is slow energy taken away. It first pays off against any slow energy you hold; what is left shows as `sugar crash -n` (never below -20). While you are in a crash, each point it pays off takes 1 energy off your bar as you work. A sugar crash never takes your energy below 5: crash ticks stop at 5, and if you are already below 5 from normal work the crash does not lower you further (the point is still used up).
+- **Eating at full energy.** At full energy (at or above your base cap: 100, or 120 with the ring) any food with a crash cannot be eaten, and is refused with a message. Food with no slow energy cannot be eaten either, since it would do nothing. Food with slow energy and no crash can still be eaten at full to bank it, until the slow bar is full.
+- **Dawn.** Leftover slow energy and any crash clear when the day turns.
+- **Meals.** You can eat 3 meals a day (`Meals eaten today: n/3`). HP is healed by the food's total (fast + slow), and the Fed bonus counts that total too.
+- **Raw fish** is not eaten raw; slice it into sashimi first (see Cooking).
+
+---
+
 ## Movement
 
 Leather boots (your starting pair) cost 5 energy per step everywhere except inside the cabin, which is always free.
@@ -80,7 +94,7 @@ Comfort bonuses only apply to a night spent in the cabin, and they stack:
 | Bonus | Extra energy next morning | How you earn it |
 |---|---|---|
 | Fire | +10 | Fuel the fireplace (stand at it, 5 energy, 1 wood in the backpack) |
-| Fed | +10 | Eat at least 10 energy worth of food that day (two small snacks, or one heartier one) |
+| Fed | +10 | Eat at least 10 energy worth of food that day, counting fast plus slow (two small snacks, or one heartier one) |
 | Tea | +10 | Drink one herbal tea that day (`drink herbal tea`). One cup per player per day. |
 | Sleeping close | +10 | Both of you wear a Promise Ring from the same forging (see Rings below), sleep in the double bed (not the singles), and anyone who was not carried home still has more than 10 energy. A player who was carried home is tucked into the bed and still qualifies. Being elsewhere in the cabin is still cabin sleep (fire, fed, tea) but not sleeping close. Without the rings, or with only single beds, there is no bonus. |
 
@@ -209,45 +223,45 @@ The shop sells a seed when the days left in this season, plus the following cons
 
 Annual shop windows today (day of the season, inclusive):
 
-| Crop | Grow days | Buy | Sell | Eat | Yield | Grows in | Shop window |
+| Crop | Grow days | Buy | Sell | Eat (fast + slow) | Yield | Grows in | Shop window |
 |---|---|---|---|---|---|---|---|
-| June-bearing strawberry | 7, then every 7 | 15G | 25G | 30 | 1–3 | Spring, summer | Spring; summer days 1–9 |
-| Everbearing strawberry | 4, then every 7 | 40G | 18G | 20 | 1–3 | Spring, summer, autumn | Any day of spring or summer |
-| Turnip | 9 | 8G | 22G | 12 | 1–2 | Spring, autumn | Spring and autumn, days 1–7 |
-| Radish | 4 | 6G | 14G | 8 | 1–3 | Spring, autumn | Spring and autumn, days 1–12 |
-| Lettuce | 7 | 7G | 18G | 8 | 1–2 | Spring, summer, autumn | Spring, summer; autumn days 1–9 |
-| Spinach | 6 | 7G | 16G | 8 | 1–2 | Spring, summer, autumn | Spring, summer; autumn days 1–10 |
-| Pea | 10, then every 4 | 12G | 15G | 8 | 1–3 | Spring, summer | Spring; summer days 1–6 |
-| Carrot | 12 | 12G | 32G | 10 | 1–2 | All year | All year |
-| Beet | 11 | 10G | 24G | 12 | 1–2 | Spring, summer, autumn | Spring, summer; autumn days 1–5 |
-| Potato | 14 | 14G | 20G | 12 | 2–3 | Spring, summer | Spring; summer days 1–2 |
-| Bush bean | 10, then every 4 | 11G | 16G | 8 | 1–3 | Spring, summer | Spring; summer days 1–6 |
-| Cucumber | 11, then every 3 | 13G | 20G | 10 | 1–2 | Spring, summer | Spring; summer days 1–5 |
-| Zucchini | 9, then every 3 | 13G | 18G | 12 | 1–2 | Spring, summer | Spring; summer days 1–7 |
-| Tomato | 14, then every 4 | 16G | 22G | 12 | 1–3 | Spring, summer, autumn | Spring and summer only |
-| Kabocha | 30 | 20G | 50G | 25 | 1–2 | Spring, summer, autumn | Spring; summer day 1 only |
-| Pumpkin | 33 | 18G | 45G | 20 | 1–2 | Spring, summer, autumn | Spring days 1–13 |
-| Corn | 28 | 14G | 24G | 14 | 1–2 | Spring, summer, autumn | Spring; summer days 1–3 |
-| Onion | 31 | 9G | 20G | 8 | 1–2 | Spring, summer, autumn | Spring only |
+| June-bearing strawberry | 7, then every 7 | 15G | 25G | 22 fast, crash 8 | 1–3 | Spring, summer | Spring; summer days 1–9 |
+| Everbearing strawberry | 4, then every 7 | 40G | 18G | 16 fast, crash 6 | 1–3 | Spring, summer, autumn | Any day of spring or summer |
+| Turnip | 9 | 8G | 22G | 4 fast + 8 slow | 1–2 | Spring, autumn | Spring and autumn, days 1–7 |
+| Radish | 4 | 6G | 14G | 4 fast + 4 slow | 1–3 | Spring, autumn | Spring and autumn, days 1–12 |
+| Lettuce | 7 | 7G | 18G | 6 fast + 2 slow | 1–2 | Spring, summer, autumn | Spring, summer; autumn days 1–9 |
+| Spinach | 6 | 7G | 16G | 4 fast + 4 slow | 1–2 | Spring, summer, autumn | Spring, summer; autumn days 1–10 |
+| Pea | 10, then every 4 | 12G | 15G | 3 fast + 5 slow | 1–3 | Spring, summer | Spring; summer days 1–6 |
+| Carrot | 12 | 12G | 32G | 3 fast + 7 slow | 1–2 | All year | All year |
+| Beet | 11 | 10G | 24G | 4 fast + 8 slow | 1–2 | Spring, summer, autumn | Spring, summer; autumn days 1–5 |
+| Potato | 14 | 14G | 20G | 2 fast + 10 slow | 2–3 | Spring, summer | Spring; summer days 1–2 |
+| Bush bean | 10, then every 4 | 11G | 16G | 3 fast + 5 slow | 1–3 | Spring, summer | Spring; summer days 1–6 |
+| Cucumber | 11, then every 3 | 13G | 20G | 7 fast + 3 slow | 1–2 | Spring, summer | Spring; summer days 1–5 |
+| Zucchini | 9, then every 3 | 13G | 18G | 4 fast + 8 slow | 1–2 | Spring, summer | Spring; summer days 1–7 |
+| Tomato | 14, then every 4 | 16G | 22G | 6 fast + 6 slow | 1–3 | Spring, summer, autumn | Spring and summer only |
+| Kabocha | 30 | 20G | 50G | 6 fast + 19 slow | 1–2 | Spring, summer, autumn | Spring; summer day 1 only |
+| Pumpkin | 33 | 18G | 45G | 5 fast + 15 slow | 1–2 | Spring, summer, autumn | Spring days 1–13 |
+| Corn | 28 | 14G | 24G | 4 fast + 10 slow | 1–2 | Spring, summer, autumn | Spring; summer days 1–3 |
+| Onion | 31 | 9G | 20G | 3 fast + 5 slow | 1–2 | Spring, summer, autumn | Spring only |
 | Rhubarb crown | 10 to settle, then every 6 | 25G | 28G | — | 1–3 | Spring, summer | Any day of spring |
-| Asparagus crown | 10 to settle, then every 5 | 30G | 32G | 10 | 1–3 | Spring, summer | Any day of spring |
+| Asparagus crown | 10 to settle, then every 5 | 30G | 32G | 4 fast + 6 slow | 1–3 | Spring, summer | Any day of spring |
 
 Tomato seeds are not sold in autumn: a frost-tender tomato planted then would be killed by the first snow. Tomatoes planted in spring or summer still ripen into early autumn.
 
 **Staples, year-round:**
 
-| Item | Buy | Sell | Eat |
+| Item | Buy | Sell | Eat (fast + slow) |
 |---|---|---|---|
-| Bread | 8G | 4G | 5 (a loaf splits; a half-loaf is also 5, and is not sold) |
-| Butter | 10G | 5G | 6 |
-| Milk | 8G | 4G | 8 |
+| Bread | 8G | 4G | 4 fast + 1 slow (a loaf splits; a half-loaf gives the same and is not sold) |
+| Butter | 10G | 5G | 5 fast + 1 slow |
+| Milk | 8G | 4G | 3 fast + 5 slow |
 | Sugar | 5G | 2G | — |
 | Herbal tea | 15G | 7G | drink for the +10 morning bonus |
 | Dough bait | 3G | 1G | — (fishing bait; commons only) |
 
 **Materials the stall will buy:** wood 4G (chestnut, oak and maple wood too, 4G each), stone 1G, copper ore 8G, iron ore 12G, gold ore 20G, quartz 6G, runestone ore 15G, pure runestone ore 150G, a finished runestone 20G, slime goo 8G. Unused seeds sell back for half their shop price, rounded down. Fish sell at the stall too (see Fishing).
 
-You may eat up to two snacks a turn, from the backpack. Eating spends the item instead of selling it.
+You may eat up to three meals a day (the look line shows Meals eaten today: n/3), from the backpack. Eating spends the item instead of selling it. See Fast and slow energy for what food gives.
 
 ---
 
@@ -308,10 +322,10 @@ Mushroom logs last one year (60 days). Every 3 days in season they may sprout oy
 
 Wild plants can be foraged (5 energy) in season, 0 to 2 new plants a day, with at most 2 waiting on the hills at once:
 
-| Season | Forage | Eat raw | Notes |
+| Season | Forage | Eat raw (fast + slow) | Notes |
 |---|---|---|---|
-| Spring | Wild onion | 6 | Also cooks into wild onion soup |
-| Summer | Wild berry | 8 | Cooks into wild berry jam |
+| Spring | Wild onion | 3 fast + 3 slow | Also cooks into wild onion soup |
+| Summer | Wild berry | 8 fast, crash 4 | Cooks into wild berry jam |
 | Autumn | Wild mushroom | — | Cook into mushroom soup |
 | Winter | — | — | No wild forage |
 
@@ -349,7 +363,7 @@ The centre hills tile (row 2, column 2) is a pond. Older farms get it on load: a
 | Autumn | perch (common, dough or worm, cloudy, 14G), carp (common, dough or worm, rain, 15G), pike (uncommon, minnow, storm or cloudy, 40G), salmon (rare, worm or minnow, rain, 85G) |
 | Winter (ice) | smelt (common, dough or worm, snow, 10G), burbot (uncommon, worm or minnow, snow, 34G), lake trout (uncommon, minnow or worm, clear, 38G), aurora char (rare, worm or minnow, aurora, 120G) |
 
-**Selling and cooking.** Fish sell at the stall for the prices above. The kitchen cooks any fish into grilled fish, or into fish chowder with a potato and milk (see Cooking).
+**Selling and cooking.** Fish sell at the stall for the prices above. At the kitchen each fish becomes sashimi (no stove needed), grilled fish, or chowder with a potato and milk (see Cooking). Raw fish cannot be eaten.
 
 **The Magic Fishing Rod** is earned, not bought. Enchant the rod at the Creation Table on an aurora night (`enchant rod magic`). It needs fishing level 7, 10 runestones, and 100 energy. It is shown as Magic Fishing Rod.
 
@@ -426,28 +440,47 @@ Jam and kabocha soup start in the recipe book. Other recipes are learned when yo
 
 Strawberry jam can be made with June-bearing strawberries or everbearing strawberries (3 berries and 1 sugar). Wild berries have their own jam; they do not count as strawberries. Mushroom soup can use a wild mushroom or an oyster mushroom, plus milk.
 
-| Recipe | Ingredients | Eat | Sell? |
+| Recipe | Ingredients | Eat (fast + slow) | Sell? |
 |---|---|---|---|
-| Strawberry jam | 3 strawberries, 1 sugar | 40 | 90G |
-| Wild berry jam | 3 wild berries, 1 sugar | 32 | 55G |
-| Rhubarb strawberry jam | 2 rhubarb, 1 strawberry, 1 sugar | 45 | 95G |
-| Kabocha soup | 1 kabocha | 55 | no |
-| Pumpkin soup | 1 pumpkin | 52 | no |
-| Root stew | 1 carrot, 1 turnip | 50 | no |
-| Bread and butter | 1 bread, 1 butter | 22 | no |
-| Jam toast | 1 bread, 1 strawberry jam | 58 | no |
-| Strawberry milk | 1 milk, 1 strawberry | 45 | no |
-| Buttered kabocha | 1 kabocha, 1 butter | 42 | no |
-| Kabocha cream soup | 1 kabocha, 1 milk, 1 butter | 70 | no |
-| Wild onion soup | 1 wild onion, 1 milk | 28 | no |
-| Mushroom soup | 1 mushroom, 1 milk | 32 | no |
-| Roasted chestnuts | 1 chestnut | 35 | no |
-| Garden salad | 1 lettuce, 1 tomato, 1 cucumber | 36 | no |
-| Roasted potatoes | 2 potatoes, 1 butter | 42 | no |
-| Grilled fish | 1 fish (any kind) | 30 | no |
-| Fish chowder | 1 fish (any kind), 1 potato, 1 milk | 62 | no |
+| Strawberry jam | 3 strawberries, 1 sugar | 32 fast, crash 12 | 90G |
+| Wild berry jam | 3 wild berries, 1 sugar | 26 fast, crash 10 | 55G |
+| Rhubarb strawberry jam | 2 rhubarb, 1 strawberry, 1 sugar | 34 fast + 4 slow, crash 10 | 95G |
+| Kabocha soup | 1 kabocha | 10 fast + 45 slow | no |
+| Pumpkin soup | 1 pumpkin | 10 fast + 42 slow | no |
+| Root stew | 1 carrot, 1 turnip | 8 fast + 42 slow | no |
+| Bread and butter | 1 bread, 1 butter | 12 fast + 10 slow | no |
+| Jam toast | 1 bread, 1 strawberry jam | 50 fast, crash 15 | no |
+| Strawberry milk | 1 milk, 1 strawberry | 32 fast + 13 slow, crash 10 | no |
+| Buttered kabocha | 1 kabocha, 1 butter | 22 fast + 34 slow | no |
+| Kabocha cream soup | 1 kabocha, 1 milk, 1 butter | 20 fast + 50 slow | no |
+| Wild onion soup | 1 wild onion, 1 milk | 8 fast + 20 slow | no |
+| Mushroom soup | 1 mushroom, 1 milk | 8 fast + 24 slow | no |
+| Roasted chestnuts | 1 chestnut | 8 fast + 27 slow | no |
+| Garden salad | 1 lettuce, 1 tomato, 1 cucumber | 22 fast + 14 slow | no |
+| Roasted potatoes | 2 potatoes, 1 butter | 6 fast + 36 slow | no |
+| Sashimi (per fish) | 1 fish | see below | no |
+| Grilled fish (per fish) | 1 fish | see below | no |
+| Fish chowder (per fish) | 1 fish, 1 potato, 1 milk | see below | no |
 
-A fish ingredient takes the cheapest fish in your backpack first, so a rare catch is not cooked by accident.
+**Fish dishes.** Raw fish cannot be eaten. Every fish has its own three dishes, named after it (`craft sunfish sashimi`, `craft grilled sunfish`, `craft sunfish chowder`), so a rare catch is never cooked by accident. **Sashimi** is sliced raw at the kitchen and needs no fuelled stove (no wood); grilled fish and chowder still need the stove. Each costs 5 energy to craft. All sashimi share one picture, all grilled fish another, and all chowders another. The old generic Grilled fish and Fish chowder are retired: they cannot be crafted or learned any more, but ones already in a backpack or chest can still be eaten (grilled fish 7 fast + 30 slow, chowder 21 fast + 45 slow).
+
+Chowder is the grilled numbers plus 6 fast and 15 slow, then +8 fast on every chowder (slow stops at 50, and any overflow goes to fast).
+
+| Fish | Sashimi | Grilled | Chowder |
+|---|---|---|---|
+| Minnow | 1 + 6 | 4 + 16 | 18 + 31 |
+| Sunfish, bluegill | 3 + 12 | 6 + 22 | 20 + 37 |
+| Perch | 3 + 13 | 6 + 23 | 20 + 38 |
+| Carp | 3 + 14 | 6 + 24 | 20 + 39 |
+| Smelt | 3 + 10 | 6 + 20 | 20 + 35 |
+| Rainbow trout | 4 + 18 | 7 + 28 | 21 + 43 |
+| Catfish | 4 + 19 | 7 + 29 | 21 + 44 |
+| Largemouth bass, burbot | 4 + 20 | 7 + 30 | 21 + 45 |
+| Pike | 4 + 22 | 7 + 32 | 21 + 47 |
+| Lake trout | 4 + 21 | 7 + 31 | 21 + 46 |
+| Golden carp, salmon | 5 + 30 | 8 + 40 | 27 + 50 |
+| Sturgeon | 5 + 34 | 8 + 44 | 31 + 50 |
+| Aurora char | 6 + 36 | 9 + 46 | 34 + 50 |
 
 Crafting a meal costs 5 energy.
 

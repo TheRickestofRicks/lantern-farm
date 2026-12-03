@@ -392,7 +392,8 @@
     "lake_trout": "items/lake_trout.png",
     "aurora_char": "items/aurora_char.png",
     "grilled_fish": "items/grilled_fish.png",
-    "fish_chowder": "items/fish_chowder.png"
+    "fish_chowder": "items/fish_chowder.png",
+    "sashimi": "items/sashimi.png"
   },
   "sprites": {
     "vine_leaf": "sprites/vine_leaf.png",

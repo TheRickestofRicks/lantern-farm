@@ -83,7 +83,7 @@ on a farm plot with a shovel (10 energy, 80% in rain, none in winter).
 Minnows are a catch and a bait; pike and sturgeon want one. Rain brings more
 bites, storms bring rare fish, and clear days favour commons. Each season has
 3 to 5 fish; in winter the pond freezes and you ice fish for a separate winter
-set. Fish sell at the stall and cook into grilled fish or fish chowder.
+set. Fish sell at the stall, or are sliced into sashimi (no stove needed), grilled, or made into chowder at the kitchen. Each fish has its own three dishes.
 Fishing is a skill, and so is Magic (the seventh, see below), so overall
 level is out of 70. In the web, **F** fishes at the pond (and fertilizes on
 the farm); the button reads `Fish with worm (…, F)`. The Magic
@@ -125,7 +125,7 @@ editing the engine.
   energy. From the cabin, `fuel fireplace` spends 5 energy and one wood (from
   the backpack or the chest) to lay a fire for the night. Whoever sleeps in
   the cabin then wakes with 10 more energy. Eating at least 10 energy worth
-  of food that day (two small snacks, or one heartier one) adds another 10
+  of food that day, fast plus slow (two small snacks, or one heartier one) adds another 10
   the next morning. The morning cap
   can reach 120. End the turn anywhere else and you pass out, waking where
   you fell with **50** energy — the fire and a full belly only help a night
@@ -135,10 +135,16 @@ editing the engine.
 - When **both** have ended their turn for the day, the day advances
   (growth, wither, weather — the same rules as before) and it becomes
   the starting player's turn again.
-- Eat a harvested crop from the backpack with `eat <crop>` (up to two snacks a
-  turn). A strawberry restores 30, an everbearing strawberry 20; leafy and
-  root crops are smaller snacks (radish, lettuce, spinach, and peas 8, carrot 10,
-  turnip and beet 12, kabocha 25, pumpkin 20). Eating spends the crop instead
+- Eat a harvested crop from the backpack with `eat <crop>` (up to three meals a
+  day; the look line shows `Meals eaten today: n/3`). Food gives fast energy
+  (refills at once), slow energy (banked in a second bar, up to 50, and
+  trickling in as you work), or both. A strawberry is 22 fast with a crash of 8;
+  a carrot is 3 fast and 7 slow; a kabocha 6 fast and 19 slow. Sugary foods
+  (strawberries, jams, jam toast, strawberry milk) bring a crash that takes
+  energy off as you work, never below 5, and cannot be eaten at full energy.
+  Fast and slow both stop at your base cap (100, or 120 with a Ring of
+  Self-Reliance). Raw fish cannot be eaten; make sashimi at the kitchen first.
+  See docs/RULES.md, "Fast and slow energy". Eating spends the crop instead
   of selling it.
 - If `notify` is set in `config.local.json`, a short ping is sent on the
   configured handoff (for example when player 1 ends and it becomes player
@@ -249,7 +255,7 @@ Stop it with `kill "$(cat web.pid)"`.
 - `farm_do(player, command)` — one command (`move to 1 1`, `till`, `plant strawberry`, `eat strawberry`, `go cabin`, …)
 - `farm_end_turn(player, note?)` — end that player's turn, optional note
 - `farm_journal(season?)` — this year's journal, or one season of it (`fall` means autumn)
-- `farm_rules()` — energy costs, movement and sleep rules, snacks, crops, and configured players
+- `farm_rules()` — energy costs, movement and sleep rules, meals and satiety, crops, and configured players
 - `farm_forecast()` — the 7-day forecast (also included in `farm_look`)
 
 It uses the same engine, the same `state.json`, and the same turn and energy
@@ -356,32 +362,32 @@ shop has no seeds yet — later seeds for those seasons arrive in a later
 update.
 
 The shop opens as a window (button or `S`, `Esc` to close). Each item shows
-its picture, a short description, season, grow and regrow time, prices, snack
-energy, and buy or sell controls.
+its picture, a short description, season, grow and regrow time, prices, the
+fast and slow energy it gives, and buy or sell controls.
 
 Crop times follow real life, scaled so one 15-day game season is about one
 real season (~90 days, or ~6 real days per game day).
 
-| Crop | Days | Regrow | Seed | Sell | Eat | Yield | Seasons | Shop |
+| Crop | Days | Regrow | Seed | Sell | Eat (fast + slow) | Yield | Seasons | Shop |
 |------|------|--------|------|------|-----|-------|---------|------|
-| strawberry (June-bearing seed) | 7, then every 7 in its fruiting window | 7 | 15G | 25G | 30 | 1–3 | spring, summer (dormant autumn/winter) | spring, summer |
-| everbearing strawberry (seedling) | 4 to settle, then every 7 | 7 | 40G | 18G | 20 | 1–3 | spring through early autumn (dormant winter) | spring, summer |
-| turnip | 9 | — | 8G | 22G | 12 | 1–2 | spring, autumn | spring |
-| radish | 4 | — | 6G | 14G | 8 | 1–3 | spring, autumn | spring |
-| lettuce | 7 | — | 7G | 18G | 8 | 1–2 | spring, autumn | spring |
-| spinach | 6 | — | 7G | 16G | 8 | 1–2 | spring, autumn | spring |
-| pea | 10 | 4 | 12G | 15G | 8 | 1–3 | spring, summer | spring |
-| carrot | 12 | — | 12G | 32G | 10 | 1–2 | spring–winter | spring |
-| beet | 11 | — | 10G | 24G | 12 | 1–2 | spring, summer, autumn | spring |
-| potato | 14 | — | 14G | 20G | 12 | 2–3 | spring, summer | spring |
-| bush bean | 10 | 4 | 11G | 16G | 8 | 1–3 | spring, summer | spring |
-| cucumber | 11 | 3 | 13G | 20G | 10 | 1–2 | spring, summer | spring |
-| zucchini | 9 | 3 | 13G | 18G | 12 | 1–2 | spring, summer | spring |
-| tomato | 14 | 4 | 16G | 22G | 12 | 1–3 | spring, summer, autumn | spring |
-| kabocha | 30 | — | 20G | 50G | 25 | 1–2 | spring–autumn | spring |
-| pumpkin | 33 | — | 18G | 45G | 20 | 1–2 | spring–autumn | spring |
-| corn | 28 | — | 14G | 24G | 14 | 1–2 | spring–autumn | spring |
-| onion | 31 | — | 9G | 20G | 8 | 1–2 | spring–autumn | spring |
+| strawberry (June-bearing seed) | 7, then every 7 in its fruiting window | 7 | 15G | 25G | 22 fast, crash 8 | 1–3 | spring, summer (dormant autumn/winter) | spring, summer |
+| everbearing strawberry (seedling) | 4 to settle, then every 7 | 7 | 40G | 18G | 16 fast, crash 6 | 1–3 | spring through early autumn (dormant winter) | spring, summer |
+| turnip | 9 | — | 8G | 22G | 4 fast + 8 slow | 1–2 | spring, autumn | spring |
+| radish | 4 | — | 6G | 14G | 4 fast + 4 slow | 1–3 | spring, autumn | spring |
+| lettuce | 7 | — | 7G | 18G | 6 fast + 2 slow | 1–2 | spring, autumn | spring |
+| spinach | 6 | — | 7G | 16G | 4 fast + 4 slow | 1–2 | spring, autumn | spring |
+| pea | 10 | 4 | 12G | 15G | 3 fast + 5 slow | 1–3 | spring, summer | spring |
+| carrot | 12 | — | 12G | 32G | 3 fast + 7 slow | 1–2 | spring–winter | spring |
+| beet | 11 | — | 10G | 24G | 4 fast + 8 slow | 1–2 | spring, summer, autumn | spring |
+| potato | 14 | — | 14G | 20G | 2 fast + 10 slow | 2–3 | spring, summer | spring |
+| bush bean | 10 | 4 | 11G | 16G | 3 fast + 5 slow | 1–3 | spring, summer | spring |
+| cucumber | 11 | 3 | 13G | 20G | 7 fast + 3 slow | 1–2 | spring, summer | spring |
+| zucchini | 9 | 3 | 13G | 18G | 4 fast + 8 slow | 1–2 | spring, summer | spring |
+| tomato | 14 | 4 | 16G | 22G | 6 fast + 6 slow | 1–3 | spring, summer, autumn | spring |
+| kabocha | 30 | — | 20G | 50G | 6 fast + 19 slow | 1–2 | spring–autumn | spring |
+| pumpkin | 33 | — | 18G | 45G | 5 fast + 15 slow | 1–2 | spring–autumn | spring |
+| corn | 28 | — | 14G | 24G | 4 fast + 10 slow | 1–2 | spring–autumn | spring |
+| onion | 31 | — | 9G | 20G | 3 fast + 5 slow | 1–2 | spring–autumn | spring |
 | rhubarb (crown) | 10 to settle; harvests the next spring | 6 | 25G | 28G | 6 | 1–3 | spring, summer (dormant autumn/winter) | spring |
 | asparagus (crown) | 10 to settle; harvests the next spring | 5 | 30G | 32G | 10 | 1–3 | spring, summer (dormant autumn/winter) | spring |
 
@@ -398,8 +404,8 @@ orthogonally adjacent tilled, empty plot, at most once per plant per season:
 about a 3-in-4 chance of a new plant each growing season if there is space,
 without filling the farm in a week. A new runner still looks like a seed or
 sprout, with a vine running from the parent plant across the shared edge to
-the new plant (leaves always face up), until it grows into the next stage. A berry sells for 25G and snacks for +30
-energy (more than a kabocha). Two pickings in the fruiting year are not a
+the new plant (leaves always face up), until it grows into the next stage. A berry sells for 25G and gives 22 fast energy
+with a sugar crash of 8 (more fast energy than a kabocha). Two pickings in the fruiting year are not a
 fortune; the joy is the patch, the snack, and the runners.
 
 The shop also sells everbearing strawberry seedlings for 40G — a started
@@ -408,7 +414,7 @@ past establishment (a little more than two June-bearing packets, less than
 three). They settle in 4 watered days and fruit in the planting year, every
 7 days from spring through summer into early autumn (the first 5 days of
 fall), then go dormant only in winter. They live two years and send runners
-the same way. Each berry sells for 18G and snacks for +20, a bit less than
+the same way. Each berry sells for 18G and gives 16 fast energy (crash 6), a bit less than
 the June-bearing handful, so the trade-off is earlier and steadier harvests
 rather than a bigger berry.
 
@@ -419,8 +425,8 @@ the cool of spring or autumn.
 
 A new farm starts on day 1 of spring with 80G and two strawberry seeds, both
 players in the cabin, on the starting player's turn at 100 energy.
-`eat <crop>` restores the Eat energy from a harvested crop in the backpack (up to
-two snacks a turn) and spends that crop instead of selling it.
+`eat <crop>` gives the fast energy at once and banks the slow energy from a harvested crop in the backpack (up to
+three meals a day) and spends that crop instead of selling it.
 
 Stages: seed → sprouting → growing → mature (strawberries also have
 regrowing, and a dormant rest in the off-season). Everbearing seedlings
@@ -447,7 +453,7 @@ start as a small plant rather than a seed.
   the slot (and, for older layouts, under `local/`, also gitignored).
 - `docs/RULES.md` — plain-language rulebook (numbers from `rules.json` and `crops.json`)
 - `crops.json` — crop data and starting conditions
-- `rules.json` — energy costs, movement, sleep, snacks, max energy, and weed rules
+- `rules.json` — energy costs, movement, sleep, meals, the satiety block (slow cap, crash floor), max energy, and weed rules
 - `config.example.json` — generic names, theme, and flavor (Player 1 / Player 2, no notify)
 - `config.local.json` — your overlay (gitignored): names, theme, flavor, optional notify
 - `config.py` — loads the example and overlays the local file

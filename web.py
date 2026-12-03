@@ -34,6 +34,8 @@ from engine import (
     max_energy,
     player_energy_cap,
     stove_is_fueled,
+    satiety_cfg,
+    recipe_needs_stove,
     migrate_state,
     normalize_player,
     session,
@@ -369,6 +371,11 @@ PAGE = r"""<!DOCTYPE html>
     }
     .status b { color: var(--ink); font-weight: 600; }
     .status .stat.energy.over-max b { color: var(--gold2); }
+    .status .stat.slow, .status .stat.crash { font-size: 0.88em; opacity: 0.8; }
+    .status .stat.slow b { color: var(--muted); font-weight: 500; }
+    .status .stat.crash b { color: #c98a6a; font-weight: 500; }
+    .slowbar { display: inline-block; width: 38px; height: 5px; border-radius: 3px; background: rgba(232, 184, 106, 0.18); vertical-align: middle; margin-right: 4px; overflow: hidden; }
+    .slowbar i { display: block; height: 100%; background: rgba(232, 184, 106, 0.55); }
     .gold { color: var(--gold); }
     .turn { color: var(--gold2); }
     .autopass-countdown { color: var(--gold2); white-space: nowrap; }
@@ -3053,9 +3060,19 @@ PAGE = r"""<!DOCTYPE html>
           ? " <span class='stat homesick' title='Homesickness' aria-label='Homesick minus " + homesick + " energy'>"
             + "homesick −" + homesick + "</span>"
           : "";
+        const slowPool = Number(slot.slow_energy || 0);
+        const slowCap = Number((data.satiety && data.satiety.slow_cap) || 50);
+        const slowBit = slowPool > 0
+          ? " <span class='stat slow' title='Slow energy: trickles into your energy as you work (1 point per 2 energy spent), up to the base cap' aria-label='Slow energy " + slowPool + " of " + slowCap + "'>"
+            + "<span class='slowbar'><i style='width:" + Math.min(100, Math.round(100 * slowPool / slowCap)) + "%'></i></span><b>" + slowPool + "/" + slowCap + " slow</b></span>"
+          : (slowPool < 0
+            ? " <span class='stat crash' title='Sugar crash: takes energy off as you work, never below 5' aria-label='Sugar crash minus " + (-slowPool) + "'>"
+              + "<b>crash −" + (-slowPool) + "</b></span>"
+            : "");
         return displayName(name)
           + " <span class='stat energy" + (over ? " over-max" : "") + "' title='Energy' aria-label='Energy " + en + " of " + capBase + "'>"
           + energyIcon() + "<b>" + en + "/" + capBase + "</b></span>"
+          + slowBit
           + " <span class='stat hp' title='HP' aria-label='HP " + hpPair[0] + " of " + hpPair[1] + "'>"
           + hpIcon() + "<b>" + hpPair[0] + "/" + hpPair[1] + "</b></span>"
           + homeBit
@@ -4394,7 +4411,7 @@ PAGE = r"""<!DOCTYPE html>
         (windowBit ? " · " + windowBit : "") +
         " · " + info.seed_price + "G" +
         (info.sell_price ? " · sell " + info.sell_price + "G" : "") +
-        (eat ? " · eat +" + eat + " energy" : "") +
+        (eat ? " · " + (info.eat_text || ("eat +" + eat + " energy")) : "") +
         " · " + shopOwnedCount(kind, info, opts, data);
       card.title = meta;
       body.innerHTML = "<b>" + escapeHtml(title) + "</b>" +
@@ -4515,6 +4532,33 @@ PAGE = r"""<!DOCTYPE html>
       if (forage.eat_energy) return forage.eat_energy;
       const info = (data && data.crops && data.crops[item]) || {};
       return info.eat_energy || 0;
+    }
+    function eatSplit(item, data) {
+      // Fast / slow / crash for an edible item. Items with only a total count as all fast.
+      const named = (data && data.item_names && data.item_names[item]) || {};
+      if (named.eat_fast != null || named.eat_slow != null) {
+        return { fast: named.eat_fast || 0, slow: named.eat_slow || 0, crash: named.eat_crash || 0 };
+      }
+      return { fast: snackEnergy(item, data) || 0, slow: 0, crash: 0 };
+    }
+    function eatSplitText(split) {
+      const bits = [];
+      if (split.fast) bits.push("+" + split.fast + " fast");
+      if (split.slow) bits.push("+" + split.slow + " slow");
+      if (split.crash) bits.push("crash −" + split.crash);
+      return bits.join(", ") || "+0";
+    }
+    function eatBlockedAtFull(split, haveE, foodCap, data) {
+      // Mirrors the server: at or above the base cap, food with a crash or with no slow energy
+      // cannot be eaten, and slow-only food needs room in the slow bar.
+      if (haveE < foodCap) return "";
+      if (split.crash > 0) return "Food with a sugar crash can't be eaten at full energy.";
+      if (split.slow <= 0) return "Already at full energy. Sell it or save it.";
+      const me = (data && data.players && data.players[PLAYER]) || {};
+      const pool = Number(me.slow_energy || 0);
+      const cap = Number((data && data.satiety && data.satiety.slow_cap) || 50);
+      if (Math.max(-20, Math.min(cap, pool + split.slow - split.crash)) <= pool) return "The slow energy bar is full.";
+      return "";
     }
     function slotsOfChest(data) {
       const chest = (data && data.chest) || (data && data.state && data.state.chest) || [];
@@ -4712,11 +4756,12 @@ PAGE = r"""<!DOCTYPE html>
       const atStall = !!(opts.data && opts.data.at_stall && opts.data.your_turn);
       const atChest = !!(opts.data && opts.data.at_chest && opts.data.your_turn);
       const atFire = !!(opts.data && opts.data.at_fireplace && opts.data.your_turn);
-      function addBtn(label, cmd, enabled) {
+      function addBtn(label, cmd, enabled, tip) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "btn";
         btn.textContent = label;
+        if (tip) btn.title = tip;
         btn.disabled = !enabled;
         btn.addEventListener("click", function () { actCmd(cmd); });
         btns.appendChild(btn);
@@ -4773,10 +4818,14 @@ PAGE = r"""<!DOCTYPE html>
         const haveE = (me.energy != null) ? me.energy : 0;
         const foodCap = (opts.data && opts.data.base_energy != null && opts.data.base_energy > 0)
           ? opts.data.base_energy : 100;
+        const split = eatSplit(slot.item, opts.data);
+        const blockedWhy = eatBlockedAtFull(split, haveE, foodCap, opts.data);
+        const eatLabel = "Eat (" + eatSplitText(split) + ")";
+        const eatTip = blockedWhy || ("Fast energy refills now; slow energy trickles in as you work (1 per 2 energy spent). " + eatSplitText(split) + ".");
         if (opts.take) {
-          if (atChest && haveE < foodCap) addBtn("Eat (+" + energy + ")", eatCmd, true);
+          if (atChest && !blockedWhy) addBtn(eatLabel, eatCmd, true, eatTip);
         } else if (yourTurn) {
-          addBtn("Eat (+" + energy + ")", eatCmd, haveE < foodCap);
+          addBtn(eatLabel, eatCmd, !blockedWhy, eatTip);
         }
       }
       if (slot.item === "herbal_tea") {
@@ -4921,7 +4970,7 @@ PAGE = r"""<!DOCTYPE html>
         const bits = [];
         if (entry.ingredients_text) bits.push(entry.ingredients_text);
         if (entry.sell_price) bits.push("sells for " + entry.sell_price + "G");
-        if (entry.eat_energy) bits.push("eat +" + entry.eat_energy + " energy");
+        if (entry.eat_energy) bits.push(entry.eat_text || ("eat +" + entry.eat_energy + " energy"));
         meta.textContent = bits.join(" · ");
         row.appendChild(meta);
         if (entry.missing) {
@@ -4936,7 +4985,7 @@ PAGE = r"""<!DOCTYPE html>
           desc.textContent = entry.description;
           row.appendChild(desc);
         }
-        if (data.at_kitchen && data.stove_fueled && entry.craftable && data.your_turn) {
+        if (data.at_kitchen && entry.craftable && data.your_turn) {
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "btn";
@@ -6528,12 +6577,21 @@ def _item_name_catalog(crops: dict, rules: dict | None = None, state: dict | Non
         entry = {"name": name, "name_plural": name_plural}
         energy = item_eat_energy(key, crops, rules)
         if energy:
+            from inventory import item_satiety
+            fast, slow, crash = item_satiety(key, crops, rules) or (int(energy), 0, 0)
             entry["eat_energy"] = int(energy)
+            entry["eat_fast"], entry["eat_slow"], entry["eat_crash"] = int(fast), int(slow), int(crash)
         sell = item_sell_price(key, crops, rules)
         if sell:
             entry["sell_price"] = int(sell)
         out[key] = entry
     return out
+
+
+def _eat_text(item: str, crops: dict | None = None, rules: dict | None = None) -> str:
+    """'eat +20 fast, +37 slow, crash -8' for an edible item, or '' if it is not food."""
+    from engine import eat_split_phrase
+    return eat_split_phrase(item, crops, rules)
 
 
 def _recipe_catalog(rules: dict | None = None) -> dict:
@@ -6555,6 +6613,7 @@ def _recipe_catalog(rules: dict | None = None) -> dict:
             "name": rec.get("name") or item.replace("_", " "),
             "sell_price": sell,
             "eat_energy": eat,
+            "eat_text": _eat_text(item, None, rules) if eat is not None else "",
         }
     return out
 
@@ -6684,6 +6743,7 @@ def _staple_catalog(rules: dict | None = None, season: str | None = None) -> dic
             "seed_price": int(info.get("price") or 0),
             "sell_price": int(info.get("sell_price") or 0),
             "eat_energy": int(info["eat_energy"]) if info.get("eat_energy") is not None else None,
+            "eat_text": _eat_text(item, None, rules) if info.get("eat_energy") is not None else "",
             "available": True if on_shelf is None else item in on_shelf,
             "seasons": list(seasons),
             "shop_seasons": list(seasons),
@@ -6792,8 +6852,9 @@ def _recipe_book_payload(state: dict, crops: dict, rules: dict | None, player: s
             "description": rec.get("description") or "",
             "sell_price": sell,
             "eat_energy": eat,
+            "eat_text": _eat_text(rec_id, crops, rules) if eat is not None else "",
             "missing": bool(missing),
-            "craftable": at_kitchen and stove_is_fueled(state) and recipe_is_craftable(state, rec_id, player, rules, crops),
+            "craftable": at_kitchen and (stove_is_fueled(state) or not recipe_needs_stove(rec)) and recipe_is_craftable(state, rec_id, player, rules, crops),
         })
     return out
 
@@ -6849,6 +6910,7 @@ def _crop_catalog(crops: dict, state: dict | None = None) -> dict:
             "fruiting_early_summer_days": int(info.get("fruiting_early_summer_days") or 0),
             "fruiting_early_autumn_days": int(info.get("fruiting_early_autumn_days") or 0),
             "eat_energy": info.get("eat_energy", info.get("raw_energy")),
+            "eat_text": _eat_text(kind, crops, None),
         }
     return out
 
@@ -7009,6 +7071,7 @@ def api_payload(
             name: player_base_cap(state, name, rules) for name in known_players()
         },
         "base_energy": player_base_cap(state, viewer, rules) if viewer else max_energy(rules),
+        "satiety": satiety_cfg(rules),
         "your_turn": viewer == current,
         "forecast": weather_forecast(state, crops, rules),
         "aurora_visible": aurora_visible(state, viewer),

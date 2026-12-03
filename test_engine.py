@@ -657,7 +657,7 @@ class TurnsAndEnergy(unittest.TestCase):
         self.assertEqual(energy_cost("climb_down", self.rules), 5)
         self.assertEqual(energy_cost("climb_up", self.rules), 5)
         self.assertEqual(step_energy(self.rules), 5)
-        self.assertEqual(snacks_per_turn(self.rules), 2)
+        self.assertEqual(snacks_per_turn(self.rules), 3)
         self.assertEqual(pass_out_energy(self.rules), 50)
         custom = copy.deepcopy(self.rules)
         custom["action_energy"]["till"] = 25
@@ -1300,7 +1300,7 @@ class ConfigAndMCP(unittest.TestCase):
         self.assertEqual(rules["action_energy"]["pluck"], 5)
         self.assertEqual(rules["action_energy"]["till"], 10)
         self.assertEqual(rules["action_energy"]["move"], 5)
-        self.assertEqual(rules["snacks_per_turn"], 2)
+        self.assertEqual(rules["snacks_per_turn"], 3)
         self.assertEqual(rules["pass_out_energy"], 50)
         self.assertEqual(rules["max_energy"], 100)
         ok, msg = mcp_server.farm_do(p2, "till 1 1")
@@ -1786,20 +1786,26 @@ class AvatarsSleepAndSnacks(unittest.TestCase):
     def test_eat_restores_energy_and_is_capped_at_two_snacks(self):
         self.assertEqual(eat_energy_for(self.crops, "carrot"), 10)
         self.assertEqual(eat_energy_for(self.crops, "turnip"), 12)
-        self.assertEqual(eat_energy_for(self.crops, "strawberry"), 30)
-        self.assertEqual(eat_energy_for(self.crops, "everbearing"), 20)
+        self.assertEqual(eat_energy_for(self.crops, "strawberry"), 22)
+        self.assertEqual(eat_energy_for(self.crops, "everbearing"), 16)
         self.assertEqual(eat_energy_for(self.crops, "kabocha"), 25)
-        give_item(self.state, "carrot", 3, player=P1)
+        give_item(self.state, "carrot", 4, player=P1)
         self.state["players"][P1]["energy"] = 20
         ok, msg = do_action(self.state, self.crops, "eat carrot", player=P1)
         self.assertTrue(ok, msg)
-        self.assertEqual(self.state["players"][P1]["energy"], 30)
-        self.assertEqual(self.state["inventory"]["carrot"], 2)
+        # A carrot is 3 fast + 7 slow: only the fast part lands now.
+        self.assertEqual(self.state["players"][P1]["energy"], 23)
+        self.assertEqual(self.state["players"][P1]["slow_energy"], 7)
+        self.assertEqual(self.state["inventory"]["carrot"], 3)
+        ok, msg = do_action(self.state, self.crops, "eat carrot", player=P1)
+        self.assertTrue(ok, msg)
         ok, msg = do_action(self.state, self.crops, "eat carrot", player=P1)
         self.assertTrue(ok, msg)
         self.assertEqual(self.state["inventory"]["carrot"], 1)
+        # Three meals a day; the fourth is refused.
         ok, msg = do_action(self.state, self.crops, "eat carrot", player=P1)
         self.assertFalse(ok)
+        self.assertIn("3 meals", msg)
         self.assertEqual(self.state["inventory"]["carrot"], 1)
         # Seeds are not snacks; leftover crop can still be sold.
         ok, msg = do_action(self.state, self.crops, "eat carrot_seed", player=P1)
@@ -1814,15 +1820,18 @@ class AvatarsSleepAndSnacks(unittest.TestCase):
 
     def test_eat_will_not_exceed_max_energy(self):
         give_item(self.state, "kabocha", 1, player=P1)
-        self.state["players"][P1]["energy"] = 90
+        self.state["players"][P1]["energy"] = 97
         ok, msg = do_action(self.state, self.crops, "eat kabocha", player=P1)
         self.assertTrue(ok, msg)
         self.assertEqual(self.state["players"][P1]["energy"], 100)
         self.assertEqual(self.state["inventory"]["kabocha"], 0)
-        give_item(self.state, "kabocha", 1, player=P1)
-        ok, msg = do_action(self.state, self.crops, "eat kabocha", player=P1)
+        # Pure fast food is refused at full energy (nothing to bank).
+        give_item(self.state, "lettuce", 1, player=P1)
+        self.state["players"][P1]["slow_energy"] = 50
+        ok, msg = do_action(self.state, self.crops, "eat lettuce", player=P1)
         self.assertFalse(ok)
-        self.assertEqual(self.state["inventory"]["kabocha"], 1)
+        self.assertIn("full", msg.lower())
+        self.assertEqual(self.state["inventory"]["lettuce"], 1)
 
     def test_food_cannot_raise_energy_above_base_max_even_after_a_bonus_wake(self):
         from describe import turn_header_lines
@@ -1834,11 +1843,12 @@ class AvatarsSleepAndSnacks(unittest.TestCase):
         cap = max_energy(self.rules)
         self.assertEqual(cap, 100)
         line = format_legal_action("eat strawberry", self.state, self.crops, P1, self.rules)
-        self.assertIn("+30 energy", line)
+        self.assertIn("+22 energy", line)
+        self.assertIn("crash -8", line)
         ok, msg = do_action(self.state, self.crops, "eat strawberry", player=P1)
         self.assertTrue(ok, msg)
-        self.assertEqual(self.state["players"][P1]["energy"], 47)
-        self.assertIn("47/100", msg)
+        self.assertEqual(self.state["players"][P1]["energy"], 39)
+        self.assertIn("39/100", msg)
         self.assertNotIn("/135", msg)
         self.state["players"][P1]["energy"] = 90
         self.state["players"][P1]["snacks_eaten"] = 0
@@ -2018,7 +2028,8 @@ class SpringCropsAndShop(unittest.TestCase):
                 self.assertIsNone(eat_energy_for(self.crops, f"{kind}_seed"))
         give_item(self.state, "radish", 1, player=P1)
         self.state["players"][P1]["energy"] = 20
-        restore = eat_energy_for(self.crops, "radish")
+        from inventory import item_satiety
+        restore = item_satiety("radish", self.crops, self.rules)[0]
         ok, msg = do_action(self.state, self.crops, "eat radish", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
         self.assertEqual(self.state["players"][P1]["energy"], 20 + restore)
@@ -2168,7 +2179,7 @@ class SpringCropsAndShop(unittest.TestCase):
         self.state["players"][P1]["energy"] = 80
         ok, msg = do_action(self.state, self.crops, "eat carrot", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
-        self.assertEqual(self.state["players"][P1]["energy"], 90)
+        self.assertEqual(self.state["players"][P1]["energy"], 83)  # carrot: 3 fast now, 7 slow banked
 
     def _grow_days(self, r, c, n):
         for _ in range(n):
@@ -2470,7 +2481,7 @@ class SpringCropsAndShop(unittest.TestCase):
         self.state["players"][P1]["energy"] = 50
         ok, msg = do_action(self.state, self.crops, "eat everbearing", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
-        self.assertEqual(self.state["players"][P1]["energy"], 70)
+        self.assertEqual(self.state["players"][P1]["energy"], 66)
         self.assertEqual(self.state["inventory"]["everbearing"], 0)
         state = fresh_state(self.crops)
         gold = state["gold"]
@@ -3064,7 +3075,7 @@ class ArtPackAndPage(unittest.TestCase):
             "quartz", "runestone_ore", "runestone", "goo", "sleeping_bag",
             "chestnut", "acorn", "maple_seed", "roasted_chestnuts",
             "pure_runestone_ore", "promise_ring", "ring_of_self_reliance",
-            "fishing_rod", "worm", "dough_bait", "grilled_fish", "fish_chowder",
+            "fishing_rod", "worm", "dough_bait", "grilled_fish", "fish_chowder", "sashimi",
             "minnow", "sunfish", "rainbow_trout", "golden_carp", "bluegill", "catfish",
             "largemouth_bass", "sturgeon", "perch", "carp", "pike", "salmon",
             "smelt", "burbot", "lake_trout", "aurora_char",
@@ -3150,7 +3161,9 @@ class ArtPackAndPage(unittest.TestCase):
         for kind, info in (crops.get("crops") or {}).items():
             keys.append(kind)
             keys.append(stock_key(kind, info))
-        missing = sorted({k for k in keys if k not in items})
+        from inventory import item_icon_base
+        # Per-fish dishes (sashimi, grilled, chowder) share one sprite per kind.
+        missing = sorted({k for k in keys if (item_icon_base(k) or k) not in items})
         self.assertEqual(
             missing,
             [],
@@ -3399,7 +3412,7 @@ class PackChestAndCraft(unittest.TestCase):
         self.state["players"][P1]["energy"] = 20
         ok, msg = do_action(self.state, self.crops, "eat kabocha_soup", player=P1)
         self.assertTrue(ok, msg)
-        self.assertEqual(self.state["players"][P1]["energy"], 75)
+        self.assertEqual(self.state["players"][P1]["energy"], 30)  # 10 fast now, 45 slow banked
         self.assertIn("kabocha soup", msg)
         self.assertNotIn("kabocha_soup", msg)
 
@@ -3791,7 +3804,7 @@ class CraftedFoodSellAndEat(unittest.TestCase):
         self.assertTrue(ok, msg)
         self.assertIn("strawberry jam", msg)
         self.assertNotIn("strawberry_jam", msg)
-        self.assertEqual(self.state["players"][P1]["energy"], 60)
+        self.assertEqual(self.state["players"][P1]["energy"], 52)
         self.assertTrue(pack_has(self.state, P1, "strawberry_jam", 1, self.rules))
         at_town(self.state, P1, "stall")
         ok, msg = do_action(self.state, self.crops, "sell strawberry jam 1", player=P1, rules=self.rules)
@@ -3812,7 +3825,7 @@ class CraftedFoodSellAndEat(unittest.TestCase):
         self.assertTrue(ok, msg)
         self.assertEqual(stack_count(chest_of(self.state, self.rules), "strawberry_jam"), 1)
         self.assertTrue(pack_has(self.state, P1, "strawberry_jam", 1, self.rules))
-        self.assertEqual(self.state["players"][P1]["energy"], 60)
+        self.assertEqual(self.state["players"][P1]["energy"], 52)
         stand(self.state, P1, 1, 1)
         ok, msg = do_action(self.state, self.crops, "eat strawberry jam chest", player=P1, rules=self.rules)
         self.assertFalse(ok)
@@ -4123,7 +4136,7 @@ class StaplesAndRecipeBook(unittest.TestCase):
         self.state["players"][P1]["energy"] = 20
         ok, msg = do_action(self.state, self.crops, "eat bread", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
-        self.assertEqual(self.state["players"][P1]["energy"], 25)
+        self.assertEqual(self.state["players"][P1]["energy"], 24)
         self.assertIn("bread", msg)
         self.assertFalse(pack_has(self.state, P1, "bread", 1, self.rules))
         self.assertTrue(pack_has(self.state, P1, "bread_half", 1, self.rules))
@@ -4448,7 +4461,7 @@ class ActionDescriptorsUnearthAndShovel(unittest.TestCase):
         self.state["players"][P1]["energy"] = 80
         self.assertEqual(
             format_legal_action("eat bread", self.state, self.crops, P1, self.rules),
-            "eat bread (+5 energy)",
+            "eat bread (+4 energy, +1 slow)",
         )
         add_to_pack(self.state, P1, "strawberry", 3, self.rules)
         add_to_pack(self.state, P1, "sugar", 1, self.rules)
@@ -4894,7 +4907,8 @@ class SpringPlantedCrops(unittest.TestCase):
         energy = self.state["players"][P1]["energy"]
         ok, msg = do_action(self.state, self.crops, "eat garden_salad", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
-        self.assertEqual(self.state["players"][P1]["energy"], energy + item_eat_energy("garden_salad", self.crops, self.rules))
+        from inventory import item_satiety
+        self.assertEqual(self.state["players"][P1]["energy"], energy + item_satiety("garden_salad", self.crops, self.rules)[0])
         add_to_pack(self.state, P1, "potato", 2, self.rules)
         add_to_pack(self.state, P1, "butter", 1, self.rules)
         inside(self.state, P1, 'kitchen')
@@ -5522,7 +5536,7 @@ class HillsPhaseOne(unittest.TestCase):
         self.assertTrue(ok, msg)
         hp, cap = player_hp(self.state, P1, self.rules)
         self.assertEqual(hp, 85)
-        self.assertEqual(self.state["players"][P1]["energy"], 95)
+        self.assertEqual(self.state["players"][P1]["energy"], 94)
         self.assertIn("HP", msg)
         self.state["players"][P1]["hp"] = 40
         self.state["players"][P1]["snacks_eaten"] = 0
@@ -5660,14 +5674,14 @@ class ForageFood(unittest.TestCase):
 
         ok, msg = do_action(self.state, self.crops, "eat wild onion", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
-        self.assertEqual(self.state["players"][P1]["energy"], 46)
+        self.assertEqual(self.state["players"][P1]["energy"], 43)
         hp, cap = player_hp(self.state, P1, self.rules)
         self.assertEqual(hp, 86)
         self.assertFalse(pack_has(self.state, P1, "wild_onion", 1, self.rules))
 
         ok, msg = do_action(self.state, self.crops, "eat wild berry", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
-        self.assertEqual(self.state["players"][P1]["energy"], 54)
+        self.assertEqual(self.state["players"][P1]["energy"], 51)
         hp, cap = player_hp(self.state, P1, self.rules)
         self.assertEqual(hp, 94)
         self.assertFalse(pack_has(self.state, P1, "wild_berry", 1, self.rules))
@@ -5847,14 +5861,14 @@ class BreadHalvesAndChopGrammar(unittest.TestCase):
         add_to_pack(self.state, P1, "bread", 1, self.rules)
         ok, msg = do_action(self.state, self.crops, "eat bread", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
-        self.assertEqual(self.state["players"][P1]["energy"], 45)
+        self.assertEqual(self.state["players"][P1]["energy"], 44)
         self.assertFalse(pack_has(self.state, P1, "bread", 1, self.rules))
         self.assertTrue(pack_has(self.state, P1, "bread_half", 1, self.rules))
         self.assertIn("half loaf", msg)
 
         ok, msg = do_action(self.state, self.crops, "eat half loaf", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
-        self.assertEqual(self.state["players"][P1]["energy"], 50)
+        self.assertEqual(self.state["players"][P1]["energy"], 48)
         self.assertFalse(pack_has(self.state, P1, "bread_half", 1, self.rules))
 
     def test_a_half_loaf_can_be_left_in_the_chest_for_a_companion(self):
@@ -5875,7 +5889,7 @@ class BreadHalvesAndChopGrammar(unittest.TestCase):
         inside(self.state, P2, "chest")
         ok, msg = eat(self.state, self.crops, "half loaf", P2, self.rules, from_chest=True)
         self.assertTrue(ok, msg)
-        self.assertEqual(self.state["players"][P2]["energy"], 45)
+        self.assertEqual(self.state["players"][P2]["energy"], 44)
         self.assertEqual(stack_count(chest_of(self.state, self.rules), "bread_half"), 0)
 
     def test_shop_does_not_sell_half_loaves(self):
@@ -7212,7 +7226,7 @@ class FarmPlotActionsArea(unittest.TestCase):
         ok, msg = do_action(self.state, self.crops, "eat half loaf", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
         self.assertIn("5", msg)
-        self.assertEqual(self.state["players"][P1]["energy"], 55)
+        self.assertEqual(self.state["players"][P1]["energy"], 54)
         self.assertEqual(self.state["players"][P1]["snacks_eaten"], 1)
         self.assertTrue(self.state["players"][P1].get("ate_today"))
         self.assertFalse(pack_has(self.state, P1, "bread_half", 1, self.rules))
@@ -7363,7 +7377,7 @@ class HillsHotkeysWeb(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stdout + "\n" + proc.stderr)
             data = json.loads(proc.stdout.strip().splitlines()[-1])
         self.assertRegex((data.get("invPackText") or "").lower(), r"half loaf")
-        self.assertTrue(any("eat" in t.lower() and "5" in t for t in data.get("invChestButtons") and [] or data.get("eatButtons") or []))
+        self.assertTrue(any("eat" in t.lower() and "4 fast" in t and "1 slow" in t for t in data.get("eatButtons") or []), data.get("eatButtons"))
         eats = [t for t in (data.get("eatButtons") or []) if "eat" in t.lower()]
         self.assertTrue(eats, data)
 
@@ -7994,7 +8008,7 @@ class EatButtonsWeb(unittest.TestCase):
         data = self._run(payload, html)
         self.assertTrue(data["packHalf"]["present"], data.get("invText"))
         self.assertTrue(
-            any(t.lower().startswith("eat") and "5" in t for t in data["packHalf"]["buttons"]),
+            any(t.lower().startswith("eat") and "4 fast" in t and "1 slow" in t for t in data["packHalf"]["buttons"]),
             data["packHalf"],
         )
         self.assertFalse(
@@ -8003,7 +8017,7 @@ class EatButtonsWeb(unittest.TestCase):
         )
         self.assertTrue(data["chestOnion"]["present"], data.get("invText"))
         self.assertTrue(
-            any(t.lower().startswith("eat") and "6" in t for t in data["chestOnion"]["buttons"]),
+            any(t.lower().startswith("eat") and "+3 energy" in t and "+3 slow" in t for t in data["chestOnion"]["buttons"]),
             data["chestOnion"],
         )
 
@@ -8229,11 +8243,12 @@ class CabinComfort(unittest.TestCase):
         stand(self.state, P1, CABIN_ROW, CABIN_COL)
         self.state["players"][P1]["energy"] = 110
         add_to_pack(self.state, P1, "bread_half", 1, self.rules)
-        self.assertNotIn("eat bread_half", legal_actions(self.state, self.crops, P1, self.rules))
+        # Slow food with no crash may still be eaten at full energy: it only banks slow energy.
+        self.assertIn("eat bread_half", legal_actions(self.state, self.crops, P1, self.rules))
         ok, msg = do_action(self.state, self.crops, "eat half loaf", player=P1, rules=self.rules)
-        self.assertFalse(ok, msg)
-        self.assertIn("full energy", msg.lower())
+        self.assertTrue(ok, msg)
         self.assertEqual(self.state["players"][P1]["energy"], 110)
+        self.assertEqual(self.state["players"][P1]["slow_energy"], 1)
 
     def test_passing_out_skips_comfort_even_if_fed_and_the_fire_is_fueled(self):
         from inventory import add_to_chest, add_to_pack, stack_count, chest_of, sync_inventory_view
@@ -17959,12 +17974,16 @@ class Fishing20261203(unittest.TestCase):
         stoke_stove(self.state)
         add_to_pack(self.state, P1, "pike", 1, self.rules)
         add_to_pack(self.state, P1, "minnow", 1, self.rules)
+        # The generic dish is retired: every fish is cooked by name.
         ok, msg = do_action(self.state, self.crops, "craft grilled fish", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("by name", msg)
+        ok, msg = do_action(self.state, self.crops, "craft grilled minnow", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
         pack = pack_of(self.state, P1, self.rules)
         self.assertEqual(stack_count(pack, "minnow"), 0)
         self.assertEqual(stack_count(pack, "pike"), 1)
-        self.assertEqual(stack_count(pack, "grilled_fish"), 1)
+        self.assertEqual(stack_count(pack, "grilled_minnow"), 1)
 
     def test_old_saves_get_the_pond_without_losing_the_centre_tree(self):
         from hills import get_hills_tile, ensure_pond, make_tree, hills_tiles, AREA_HILLS
@@ -18193,3 +18212,447 @@ class FishHotkeyAndForageArt20261203(unittest.TestCase):
         self.assertEqual(man["overlays"]["forage_chestnut"], "overlays/forage_chestnut_painted.png")
         # The flat original is kept on disk, untouched, as a fallback.
         self.assertTrue((root / "overlays/forage_chestnut.png").is_file())
+
+
+class FastSlowEnergy20261203(unittest.TestCase):
+    """Food gives fast energy now and slow energy over the day; some sweets crash."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = no_weed_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        self.state["current_player"] = P1
+        stand(self.state, P1, 1, 1)
+        self.slot = self.state["players"][P1]
+        self.slot["energy"] = 50
+
+    def _pool(self):
+        return int(self.slot.get("slow_energy") or 0)
+
+    def _eat(self, item):
+        return do_action(self.state, self.crops, f"eat {item}", player=P1, rules=self.rules)
+
+    # --- the numbers ---
+
+    def test_totals_are_fast_plus_slow_for_every_edible(self):
+        from inventory import item_satiety, item_eat_energy, recipes, STAPLES, FORAGE_ITEMS
+        keys = [k for k in self.crops["crops"] if k != "rhubarb"]
+        keys += [k for k, r in recipes(self.rules).items() if r.get("eat_energy") is not None]
+        keys += [k for k in list(STAPLES) + list(FORAGE_ITEMS) if item_eat_energy(k, self.crops, self.rules)]
+        self.assertGreater(len(keys), 60)
+        for key in keys:
+            sat = item_satiety(key, self.crops, self.rules)
+            self.assertIsNotNone(sat, key)
+            fast, slow, crash = sat
+            self.assertGreaterEqual(fast, 0, key)
+            self.assertGreaterEqual(slow, 0, key)
+            self.assertGreaterEqual(crash, 0, key)
+            self.assertEqual(item_eat_energy(key, self.crops, self.rules), fast + slow, key)
+        self.assertIsNone(item_satiety("rhubarb", self.crops, self.rules))
+        self.assertIsNone(item_satiety("sugar", self.crops, self.rules))
+
+    def test_old_data_with_only_eat_energy_counts_as_all_fast(self):
+        from inventory import item_satiety, recipes
+        rules = copy.deepcopy(self.rules)
+        rules["recipes"]["old_dish"] = {"name": "old dish", "ingredients": {"carrot": 1}, "eat_energy": 12}
+        self.assertEqual(item_satiety("old_dish", self.crops, rules), (12, 0, 0))
+
+    def test_headline_numbers(self):
+        from inventory import item_satiety
+        sat = lambda k: item_satiety(k, self.crops, self.rules)
+        self.assertEqual(sat("strawberry_jam"), (32, 0, 12))
+        self.assertEqual(sat("jam_toast"), (50, 0, 15))
+        self.assertEqual(sat("buttered_kabocha"), (22, 34, 0))
+        self.assertEqual(sat("strawberry_milk"), (32, 13, 10))
+        self.assertEqual(sat("kabocha_soup"), (10, 45, 0))
+        self.assertEqual(sat("minnow_sashimi"), (1, 6, 0))
+        self.assertEqual(sat("pike_sashimi"), (4, 22, 0))
+        self.assertEqual(sat("grilled_pike"), (7, 32, 0))
+        self.assertEqual(sat("minnow_chowder"), (18, 31, 0))
+        self.assertEqual(sat("aurora_char_chowder"), (34, 50, 0))
+        self.assertEqual(sat("grilled_fish"), (7, 30, 0))  # retired generic dish, still edible
+        self.assertEqual(sat("fish_chowder"), (21, 45, 0))
+
+    def test_every_chowder_has_the_extra_eight_fast(self):
+        from inventory import item_satiety, FISH_DISH_ICON
+        chowders = [k for k, base in FISH_DISH_ICON.items() if base == "fish_chowder"]
+        self.assertEqual(len(chowders), 16)
+        for dish in chowders:
+            fish = dish[: -len("_chowder")]
+            grilled = item_satiety(f"grilled_{fish}", self.crops, self.rules)
+            chow = item_satiety(dish, self.crops, self.rules)
+            self.assertGreaterEqual(chow[0], grilled[0] + 6 + 8, dish)
+            self.assertLessEqual(chow[1], 50, dish)
+            self.assertEqual(chow[2], 0)
+
+    # --- eating ---
+
+    def test_eating_gives_fast_now_and_banks_slow(self):
+        give_item(self.state, "kabocha_soup", 1, player=P1)
+        ok, msg = self._eat("kabocha_soup")
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.slot["energy"], 60)
+        self.assertEqual(self._pool(), 45)
+        self.assertIn("banks 45 slow energy", msg)
+
+    def test_fast_stops_at_the_base_cap(self):
+        self.slot["energy"] = 95
+        give_item(self.state, "strawberry_jam", 1, player=P1)
+        ok, msg = self._eat("strawberry_jam")
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.slot["energy"], 100)
+        self.assertIn("100/100", msg)
+
+    def test_crash_food_cannot_be_eaten_at_full_energy(self):
+        give_item(self.state, "strawberry", 2, player=P1)
+        self.slot["energy"] = 100
+        ok, msg = self._eat("strawberry")
+        self.assertFalse(ok)
+        self.assertIn("full energy", msg.lower())
+        self.assertIn("sugar crash", msg.lower())
+        self.assertEqual(self._pool(), 0)
+        self.assertNotIn("eat strawberry", legal_actions(self.state, self.crops, P1, self.rules))
+        # Strawberry milk has slow energy but also a crash, so it is refused too.
+        give_item(self.state, "strawberry_milk", 1, player=P1)
+        ok, msg = self._eat("strawberry_milk")
+        self.assertFalse(ok)
+        self.assertIn("sugar crash", msg.lower())
+        # Below full it works.
+        self.slot["energy"] = 99
+        ok, msg = self._eat("strawberry")
+        self.assertTrue(ok, msg)
+
+    def test_crash_food_is_refused_at_120_for_self_reliant_players_only_when_full(self):
+        from inventory import add_to_pack, pack_of
+        add_to_pack(self.state, P1, "ring_of_self_reliance", 1, self.rules)
+        idx = next(i for i, s in enumerate(pack_of(self.state, P1, self.rules)) if s and s["item"] == "ring_of_self_reliance") + 1
+        ok, msg = do_action(self.state, self.crops, f"equip pack {idx} ring", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        give_item(self.state, "strawberry_jam", 2, player=P1)
+        self.slot["energy"] = 110  # above 100 but below the 120 cap
+        ok, msg = self._eat("strawberry_jam")
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.slot["energy"], 120)
+        ok, msg = self._eat("strawberry_jam")
+        self.assertFalse(ok)
+        self.assertIn("sugar crash", msg.lower())
+        self.assertEqual(self.slot["energy"], 120)
+
+    def test_slow_food_without_crash_can_be_eaten_at_full_until_the_bar_is_full(self):
+        self.slot["energy"] = 100
+        give_item(self.state, "kabocha_soup", 3, player=P1)
+        ok, msg = self._eat("kabocha_soup")
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.slot["energy"], 100)
+        self.assertEqual(self._pool(), 45)
+        ok, msg = self._eat("kabocha_soup")
+        self.assertTrue(ok, msg)
+        self.assertEqual(self._pool(), 50)  # the pool stops at 50
+        ok, msg = self._eat("kabocha_soup")
+        self.assertFalse(ok)
+        self.assertIn("slow energy bar is full", msg)
+
+    def test_pure_fast_food_is_refused_at_full_energy(self):
+        self.slot["energy"] = 100
+        give_item(self.state, "lettuce", 1, player=P1)
+        give_item(self.state, "garden_salad", 1, player=P1)
+        ok, msg = self._eat("lettuce")  # 6 fast, 2 slow: allowed (it banks the slow part)
+        self.assertTrue(ok, msg)
+        self.slot["energy"] = 100
+        give_item(self.state, "strawberry_jam", 1, player=P1)
+        ok, msg = self._eat("strawberry_jam")
+        self.assertFalse(ok)
+
+    def test_the_pool_is_clamped_to_50_and_minus_20(self):
+        from engine import slow_pool_after
+        self.assertEqual(slow_pool_after(40, 45, 0, self.rules), 50)
+        self.assertEqual(slow_pool_after(0, 0, 12, self.rules), -12)
+        self.assertEqual(slow_pool_after(-15, 0, 12, self.rules), -20)
+        # A crash first pays off against banked slow energy.
+        self.assertEqual(slow_pool_after(20, 0, 12, self.rules), 8)
+        give_item(self.state, "strawberry_jam", 3, player=P1)
+        for _ in range(3):
+            ok, msg = self._eat("strawberry_jam")
+            self.assertTrue(ok, msg)
+            self.slot["energy"] = 50
+        self.assertEqual(self._pool(), -20)
+
+    # --- the trickle ---
+
+    def test_one_slow_point_per_two_energy_spent(self):
+        from engine import apply_slow_energy_tick
+        self.slot["slow_energy"] = 10
+        note = apply_slow_energy_tick(self.state, P1, 4, self.rules)
+        self.assertEqual(self.slot["energy"], 52)
+        self.assertEqual(self._pool(), 8)
+        self.assertIn("Slow energy settles in", note)
+        # An odd amount carries over.
+        apply_slow_energy_tick(self.state, P1, 1, self.rules)
+        self.assertEqual(self.slot["energy"], 52)
+        apply_slow_energy_tick(self.state, P1, 1, self.rules)
+        self.assertEqual(self.slot["energy"], 53)
+        self.assertEqual(self._pool(), 7)
+
+    def test_slow_energy_trickles_while_working(self):
+        self.slot["energy"] = 80
+        self.slot["slow_energy"] = 20
+        give_item(self.state, "hoe", 0, player=P1)
+        kit_out(self.state, P1)
+        before = self.slot["energy"]
+        ok, msg = do_action(self.state, self.crops, "till 1 1", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        spent = 10
+        self.assertEqual(self.slot["energy"], before - spent + spent // 2)
+        self.assertEqual(self._pool(), 20 - spent // 2)
+        self.assertIn("Slow energy settles in", msg)
+
+    def test_walking_with_travel_boots_still_trickles(self):
+        from gear import gear_of, SLOT_BOOTS, set_gear
+        boots = gear_of(self.state, P1, SLOT_BOOTS)
+        boots["enchant"] = "travel"
+        set_gear(self.state, P1, SLOT_BOOTS, boots)
+        stand(self.state, P1, 1, 1)
+        self.slot["energy"] = 80
+        self.slot["slow_energy"] = 20
+        ok, msg = do_action(self.state, self.crops, "move to 3 3", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertLess(self._pool(), 20)
+        self.assertIn("Slow energy settles in", msg)
+
+    def test_slow_energy_stops_at_the_base_cap_and_ignores_comfort_bonuses(self):
+        from engine import apply_slow_energy_tick
+        self.slot["energy"] = 99
+        self.slot["slow_energy"] = 10
+        apply_slow_energy_tick(self.state, P1, 10, self.rules)
+        self.assertEqual(self.slot["energy"], 100)
+        self.assertEqual(self._pool(), 9)  # the rest waits in the bar
+        # A morning comfort bonus above the cap is not topped up.
+        self.slot["energy"] = 110
+        apply_slow_energy_tick(self.state, P1, 10, self.rules)
+        self.assertEqual(self.slot["energy"], 110)
+        self.assertEqual(self._pool(), 9)
+
+    def test_slow_energy_stops_at_120_for_self_reliant_players(self):
+        from engine import apply_slow_energy_tick
+        from inventory import add_to_pack, pack_of
+        add_to_pack(self.state, P1, "ring_of_self_reliance", 1, self.rules)
+        idx = next(i for i, s in enumerate(pack_of(self.state, P1, self.rules)) if s and s["item"] == "ring_of_self_reliance") + 1
+        ok, msg = do_action(self.state, self.crops, f"equip pack {idx} ring", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.slot["energy"] = 100
+        self.slot["slow_energy"] = 30
+        apply_slow_energy_tick(self.state, P1, 100, self.rules)
+        self.assertEqual(self.slot["energy"], 120)
+        self.assertEqual(self._pool(), 10)
+
+    # --- the crash ---
+
+    def test_a_crash_ticks_energy_off_as_you_work(self):
+        from engine import apply_slow_energy_tick
+        self.slot["energy"] = 50
+        self.slot["slow_energy"] = -10
+        note = apply_slow_energy_tick(self.state, P1, 6, self.rules)
+        self.assertEqual(self.slot["energy"], 47)
+        self.assertEqual(self._pool(), -7)
+        self.assertIn("sugar crash hits", note)
+
+    def test_a_crash_never_takes_energy_below_five(self):
+        from engine import apply_slow_energy_tick
+        self.slot["energy"] = 8
+        self.slot["slow_energy"] = -10
+        apply_slow_energy_tick(self.state, P1, 10, self.rules)  # 5 points, only 3 can land
+        self.assertEqual(self.slot["energy"], 5)
+        self.assertEqual(self._pool(), -5)
+        # At the floor the crash does nothing, but the points are still used up.
+        apply_slow_energy_tick(self.state, P1, 4, self.rules)
+        self.assertEqual(self.slot["energy"], 5)
+        self.assertEqual(self._pool(), -3)
+
+    def test_if_already_below_five_the_crash_does_not_lower_it_further(self):
+        from engine import apply_slow_energy_tick
+        self.slot["energy"] = 3
+        self.slot["slow_energy"] = -10
+        apply_slow_energy_tick(self.state, P1, 20, self.rules)
+        self.assertEqual(self.slot["energy"], 3)
+        self.assertEqual(self._pool(), 0)
+
+    def test_the_crash_floor_is_in_the_rules_and_the_notes(self):
+        from engine import satiety_cfg
+        from describe import describe_state
+        cfg = satiety_cfg(self.rules)
+        self.assertEqual(cfg["crash_energy_floor"], 5)
+        self.assertEqual(cfg["slow_cap"], 50)
+        self.assertEqual(cfg["crash_floor"], -20)
+        self.assertEqual(cfg["energy_per_slow_point"], 2)
+        text = describe_state(self.state, self.crops, viewer=P1)
+        self.assertIn("never below 5 energy", text)
+        self.assertIn("already at 5 or less, the crash does not lower you further", text)
+        self.assertIn("Food with a crash cannot be eaten at full energy", text)
+        self.assertIn("Travel boots too", text)
+        rules_doc = (Path(__file__).resolve().parent / "docs" / "RULES.md").read_text(encoding="utf-8")
+        self.assertIn("never takes your energy below 5", rules_doc)
+        self.assertIn("full energy", rules_doc)
+
+    def test_the_header_shows_the_slow_bar_or_the_crash(self):
+        from describe import turn_header_lines
+        self.slot["slow_energy"] = 22
+        header = "\n".join(turn_header_lines(self.state, self.crops, viewer=P1))
+        self.assertIn("slow 22/50", header)
+        self.slot["slow_energy"] = -8
+        header = "\n".join(turn_header_lines(self.state, self.crops, viewer=P1))
+        self.assertIn("sugar crash -8", header)
+        self.slot["slow_energy"] = 0
+        header = "\n".join(turn_header_lines(self.state, self.crops, viewer=P1))
+        self.assertNotIn("slow 0", header)
+        self.assertNotIn("sugar crash", header)
+
+    # --- dawn and saves ---
+
+    def test_slow_energy_and_crash_clear_at_dawn(self):
+        self.slot["slow_energy"] = 30
+        self.slot["slow_tick"] = 1
+        self.state["players"][P2]["slow_energy"] = -12
+        for name in (P1, P2):
+            ok, msg = do_action(self.state, self.crops, "end turn", player=self.state["current_player"], rules=self.rules)
+            self.assertTrue(ok, msg)
+        self.assertEqual(self.state["day"], 2)
+        for name in (P1, P2):
+            self.assertEqual(self.state["players"][name]["slow_energy"], 0)
+            self.assertEqual(self.state["players"][name]["slow_tick"], 0)
+
+    def test_migration_adds_the_slow_fields_with_setdefault(self):
+        for name in (P1, P2):
+            self.state["players"][name].pop("slow_energy", None)
+            self.state["players"][name].pop("slow_tick", None)
+        migrate_state(self.state, self.rules)
+        for name in (P1, P2):
+            self.assertEqual(self.state["players"][name]["slow_energy"], 0)
+            self.assertEqual(self.state["players"][name]["slow_tick"], 0)
+        # Existing values are never overwritten.
+        self.state["players"][P1]["slow_energy"] = 17
+        self.state["players"][P1]["slow_tick"] = 1
+        migrate_state(self.state, self.rules)
+        self.assertEqual(self.state["players"][P1]["slow_energy"], 17)
+        self.assertEqual(self.state["players"][P1]["slow_tick"], 1)
+
+    # --- meals ---
+
+    def test_three_meals_a_day_and_the_look_line(self):
+        from describe import turn_header_lines
+        self.assertEqual(snacks_per_turn(self.rules), 3)
+        give_item(self.state, "carrot", 4, player=P1)
+        ok, msg = self._eat("carrot")
+        self.assertTrue(ok, msg)
+        header = "\n".join(turn_header_lines(self.state, self.crops, viewer=P1))
+        self.assertIn("Meals eaten today: 1/3", header)
+        self.assertNotIn("Snacks eaten", header)
+        for n in (2, 3):
+            ok, msg = self._eat("carrot")
+            self.assertTrue(ok, msg)
+        header = "\n".join(turn_header_lines(self.state, self.crops, viewer=P1))
+        self.assertIn("Meals eaten today: 3/3", header)
+        ok, msg = self._eat("carrot")
+        self.assertFalse(ok)
+        self.assertIn("3 meals", msg)
+
+    # --- sashimi and the fish dishes ---
+
+    def test_raw_fish_is_not_eaten_raw(self):
+        give_item(self.state, "sunfish", 1, player=P1)
+        ok, msg = self._eat("sunfish")
+        self.assertFalse(ok)
+        self.assertIn("sashimi", msg.lower())
+        self.assertNotIn("eat sunfish", legal_actions(self.state, self.crops, P1, self.rules))
+
+    def test_sashimi_is_made_at_the_kitchen_without_a_fuelled_stove(self):
+        from inventory import pack_has
+        give_item(self.state, "sunfish", 2, player=P1)
+        inside(self.state, P1, "kitchen")
+        self.state["stove_fueled"] = False
+        self.slot["energy"] = 50
+        self.assertIn("craft sunfish_sashimi", legal_actions(self.state, self.crops, P1, self.rules))
+        self.assertNotIn("craft grilled_sunfish", legal_actions(self.state, self.crops, P1, self.rules))
+        ok, msg = do_action(self.state, self.crops, "craft sunfish sashimi", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertTrue(pack_has(self.state, P1, "sunfish_sashimi", 1, self.rules))
+        self.assertTrue(pack_has(self.state, P1, "sunfish", 1, self.rules))
+        self.assertEqual(self.slot["energy"], 45)  # the normal crafting cost
+        # Cooking still needs the stove.
+        ok, msg = do_action(self.state, self.crops, "craft grilled sunfish", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("stove", msg.lower())
+        # And the sashimi is edible with its own numbers (3 fast, 12 slow).
+        self.slot["energy"] = 50
+        ok, msg = self._eat("sunfish sashimi")
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.slot["energy"], 53)
+        self.assertEqual(self._pool(), 12)
+
+    def test_each_fish_has_its_own_sashimi_grilled_and_chowder(self):
+        from inventory import recipes
+        import fishing
+        recs = recipes(self.rules)
+        fish = [k for k in fishing.FISH] if hasattr(fishing, "FISH") else []
+        self.assertEqual(len(fish), 16)
+        for name in fish:
+            for dish in (f"{name}_sashimi", f"grilled_{name}", f"{name}_chowder"):
+                self.assertIn(dish, recs)
+                self.assertFalse(recs[dish].get("retired"), dish)
+            self.assertTrue(recs[f"{name}_sashimi"].get("no_stove"))
+            self.assertFalse(recs[f"grilled_{name}"].get("no_stove"))
+            self.assertEqual(recs[f"{name}_sashimi"]["ingredients"], {name: 1})
+
+    def test_the_generic_grilled_fish_and_chowder_are_retired_but_still_edible(self):
+        from engine import discovered_recipe_ids
+        from inventory import pack_has
+        self.assertNotIn("grilled_fish", discovered_recipe_ids(self.state, self.rules))
+        self.assertNotIn("fish_chowder", discovered_recipe_ids(self.state, self.rules))
+        give_item(self.state, "pike", 1, player=P1)
+        inside(self.state, P1, "kitchen")
+        self.state["stove_fueled"] = True
+        ok, msg = do_action(self.state, self.crops, "craft grilled fish", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("by name", msg)
+        give_item(self.state, "grilled_fish", 1, player=P1)
+        self.slot["energy"] = 40
+        ok, msg = self._eat("grilled_fish")
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.slot["energy"], 47)
+        self.assertEqual(self._pool(), 30)
+
+    # --- art ---
+
+    def test_per_fish_dishes_share_one_sprite_per_kind(self):
+        from inventory import item_icon_base
+        from sprites import svg_for_item
+        import packs
+        self.assertEqual(item_icon_base("grilled_pike"), "grilled_fish")
+        self.assertEqual(item_icon_base("aurora_char_chowder"), "fish_chowder")
+        self.assertEqual(item_icon_base("sunfish_sashimi"), "sashimi")
+        self.assertIsNone(item_icon_base("carrot"))
+        items = next(p for p in packs.public_packs() if p["id"] == "storybook")["items"]
+        self.assertEqual(items["grilled_pike"], items["grilled_fish"])
+        self.assertEqual(items["minnow_chowder"], items["fish_chowder"])
+        self.assertEqual(items["catfish_sashimi"], "items/sashimi.png")
+        root = Path(__file__).resolve().parent / "static"
+        self.assertTrue((root / "packs/storybook/items/sashimi.png").is_file())
+        self.assertTrue((root / "classic/fishing/sashimi.png").is_file())
+        self.assertIn("data:image/png", svg_for_item("burbot_sashimi"))
+
+    # --- the page ---
+
+    def test_the_web_payload_carries_the_split_and_the_slow_bar(self):
+        import web
+        self.slot["slow_energy"] = 12
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        self.assertEqual(payload["satiety"]["slow_cap"], 50)
+        self.assertEqual(payload["players"][P1]["slow_energy"], 12)
+        named = payload["item_names"]["kabocha_soup"]
+        self.assertEqual((named["eat_fast"], named["eat_slow"], named["eat_crash"]), (10, 45, 0))
+        berry = payload["item_names"]["strawberry"]
+        self.assertEqual(berry["eat_crash"], 8)
+        self.assertEqual(payload["recipes"]["jam_toast"]["eat_text"], "eat +50 fast, crash -15")
+        page = web.render_page(viewer=P1)
+        self.assertIn("slowbar", page)
+        self.assertIn("function eatBlockedAtFull(", page)
+        self.assertIn("Food with a sugar crash can't be eaten at full energy.", page)

@@ -281,8 +281,148 @@ def travel_cost(
 
 
 def snacks_per_turn(rules: dict | None = None) -> int:
+    """Meals a player may eat in a day (rules.json snacks_per_turn, default 3)."""
     rules = rules or load_rules()
-    return int(rules.get("snacks_per_turn", 2))
+    return int(rules.get("snacks_per_turn", 3))
+
+
+# --- fast and slow energy (food satiety) -------------------------------------
+# Fast energy refills the bar the moment you eat. Slow energy goes into a
+# per-player pool (slot["slow_energy"], at most slow_cap) and trickles into the
+# bar as you spend energy: 1 point for every energy_per_slow_point energy
+# spent. A sugar crash is slow energy taken away: the pool can go negative (down
+# to crash_floor) and then each point it pays off takes 1 energy off the bar,
+# but never below crash_energy_floor (5). Fast refills and slow trickle both
+# stop at the base cap (100, 120 with a Ring of Self-Reliance, less sleep debt).
+# The pool and the tick leftover clear at dawn.
+
+SATIETY_DEFAULTS = {
+    "slow_cap": 50,
+    "crash_floor": -20,
+    "crash_energy_floor": 5,
+    "energy_per_slow_point": 2,
+}
+
+
+def satiety_cfg(rules: dict | None = None) -> dict:
+    rules = rules or load_rules()
+    out = dict(SATIETY_DEFAULTS)
+    raw = rules.get("satiety")
+    if isinstance(raw, dict):
+        for key in out:
+            if raw.get(key) is not None:
+                try:
+                    out[key] = int(raw[key])
+                except (TypeError, ValueError):
+                    pass
+    out["energy_per_slow_point"] = max(1, out["energy_per_slow_point"])
+    return out
+
+
+def player_slow_energy(state: dict, player: str | None) -> int:
+    """The player's slow-energy pool: positive is banked, negative is a sugar crash."""
+    if not player:
+        return 0
+    slot = (state.get("players") or {}).get(player)
+    if not isinstance(slot, dict):
+        return 0
+    try:
+        return int(slot.get("slow_energy") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def slow_pool_after(pool: int, slow: int, crash: int, rules: dict | None = None) -> int:
+    """The pool after eating food with this slow energy and crash, clamped."""
+    cfg = satiety_cfg(rules)
+    return max(cfg["crash_floor"], min(cfg["slow_cap"], int(pool) + int(slow) - int(crash)))
+
+
+def eat_blocker(
+    state: dict,
+    player: str,
+    item: str,
+    crops: dict | None = None,
+    rules: dict | None = None,
+) -> str | None:
+    """Why this player cannot usefully eat this item right now, or None.
+
+    Applies at full energy only (energy at or above the base cap):
+    - food with a crash is never eaten at full (it would only bring the crash);
+    - food with no slow energy has nothing to bank, so it waits;
+    - slow-only food needs room in the slow pool.
+    """
+    from inventory import item_satiety
+
+    rules = rules or load_rules()
+    sat = item_satiety(item, crops, rules)
+    if sat is None:
+        return None
+    fast, slow, crash = sat
+    slot = player_slot(state, player)
+    cap = player_base_cap(state, player, rules)
+    energy = int(slot["energy"])
+    if energy < cap:
+        return None
+    who = display_name(player)
+    if crash > 0:
+        return (
+            f"{who} is already at full energy ({energy}/{cap}). Food with a sugar crash can't be eaten "
+            "at full energy. Save it for when you are running low."
+        )
+    if slow <= 0:
+        return f"{who} is already at full energy. Sell it or save it."
+    pool = player_slow_energy(state, player)
+    if slow_pool_after(pool, slow, crash, rules) <= pool:
+        return f"{who} is already at full energy and the slow energy bar is full ({pool}/{satiety_cfg(rules)['slow_cap']})."
+    return None
+
+
+def apply_slow_energy_tick(state: dict, player: str, spent: int, rules: dict | None = None) -> str:
+    """Trickle slow energy after an action that spent `spent` energy.
+
+    Rule: every energy_per_slow_point (2) energy spent moves 1 point of the pool.
+    A positive pool adds 1 energy per point, up to the base cap (extra points wait
+    in the pool). A negative pool (sugar crash) takes 1 energy per point off the
+    bar, but never below crash_energy_floor (5); if you are already at or below 5
+    the crash does not lower you further, and the point is still used up. Walking
+    counts like any other action, so Travel boots (0 minutes) still trickle.
+    Returns a short note for the action message, or "".
+    """
+    rules = rules or load_rules()
+    slot = player_slot(state, player)
+    pool = player_slow_energy(state, player)
+    if pool == 0 or int(spent) <= 0:
+        if pool == 0:
+            slot["slow_tick"] = 0
+        return ""
+    cfg = satiety_cfg(rules)
+    per = cfg["energy_per_slow_point"]
+    tick = max(0, int(slot.get("slow_tick") or 0)) + int(spent)
+    points = tick // per
+    slot["slow_tick"] = tick % per
+    if points <= 0:
+        return ""
+    energy = int(slot["energy"])
+    note = ""
+    if pool > 0:
+        room = max(0, player_base_cap(state, player, rules) - energy)
+        give = min(points, pool, room)
+        if give:
+            slot["energy"] = energy + give
+            pool -= give
+            note = f" Slow energy settles in (+{give} energy, {pool} slow left)."
+    else:
+        take = min(points, -pool)
+        lose = max(0, min(take, energy - cfg["crash_energy_floor"]))
+        pool += take
+        if lose:
+            slot["energy"] = energy - lose
+            note = f" The sugar crash hits (-{lose} energy)."
+    slot["slow_energy"] = pool
+    if pool == 0:
+        slot["slow_tick"] = 0
+    return note
 
 
 
@@ -1002,6 +1142,8 @@ def player_slot(state: dict, player: str) -> dict:
     slot.setdefault("row", CABIN_ROW)
     slot.setdefault("col", CABIN_COL)
     slot.setdefault("snacks_eaten", 0)
+    slot.setdefault("slow_energy", 0)
+    slot.setdefault("slow_tick", 0)
     # Do not rebuild the pack here. normalize_pack copies every stack, and
     # equip/transfer held the previous list, so a copy could stay in the pack
     # after the original was moved to a worn slot.
@@ -2826,6 +2968,8 @@ def apply_new_day_turns(state: dict, rules: dict | None = None) -> None:
             "hp": hp,
             "hp_max": hp_max,
             "snacks_eaten": 0,
+            "slow_energy": 0,
+            "slow_tick": 0,
             "homesickness": int(homesick["stacks"].get(key) or 0),
             "pack": normalize_pack(prev.get("pack")) if prev.get("pack") is not None else empty_pack(),
         })
@@ -2859,6 +3003,8 @@ def apply_new_day_turns(state: dict, rules: dict | None = None) -> None:
                 "hp": hills_max_hp(rules),
                 "hp_max": hills_max_hp(rules),
                 "snacks_eaten": 0,
+                "slow_energy": 0,
+                "slow_tick": 0,
                 "pack": empty_pack(),
                 "minute": daytime.today_daylight(state, rules)[0],
                 "woke_at": daytime.today_daylight(state, rules)[0],
@@ -3054,6 +3200,8 @@ def migrate_state(state: dict, rules: dict | None = None) -> bool:
                     "row": CABIN_ROW,
                     "col": CABIN_COL,
                     "snacks_eaten": 0,
+                    "slow_energy": 0,
+                    "slow_tick": 0,
                 }
                 changed = True
             else:
@@ -3073,6 +3221,10 @@ def migrate_state(state: dict, rules: dict | None = None) -> bool:
                 if "snacks_eaten" not in slot:
                     slot["snacks_eaten"] = 0
                     changed = True
+                for _slow_key in ("slow_energy", "slow_tick"):
+                    if _slow_key not in slot:
+                        slot[_slow_key] = 0
+                        changed = True
         from daytime import migrate_clock
 
         if migrate_clock(state, rules):
@@ -5620,6 +5772,9 @@ def eat(
     restore = item_eat_energy(item, crops, rules)
     if restore is None:
         label = item_label(item, crops, rules) if item else str(kind)
+        from fishing import is_fish
+        if is_fish(item):
+            return False, f"{label} isn't eaten raw. Slice it into sashimi at the kitchen (no fire needed), or cook it."
         if crop_info(crops, item) or is_forage_item(item):
             return False, f"{label} isn't edible raw."
         return False, f"Unknown snack '{kind}'. Eat a harvested crop or a crafted food."
@@ -5637,15 +5792,21 @@ def eat(
     eaten = int(slot.get("snacks_eaten") or 0)
     cap_snacks = snacks_per_turn(rules)
     if eaten >= cap_snacks:
-        return False, f"{display_name(player)} already had {cap_snacks} snacks this turn."
-    from hills import player_hp, heal_hp, max_hp as hills_max_hp
-    # Food never fills above the base max (100). Wake bonuses may still
-    # put energy above that at dawn; snacks cannot add to it.
+        return False, f"{display_name(player)} already had {cap_snacks} meals today."
+    from hills import player_hp, heal_hp
+    from inventory import item_satiety
+    fast, slow, crash = item_satiety(kind, crops, rules) or (restore, 0, 0)
+    # Fast and slow energy both stop at the base cap (100, or 120 with a Ring of
+    # Self-Reliance, less sleep debt). Wake bonuses may put energy above that at
+    # dawn; food cannot add to them.
     cap_e = player_base_cap(state, player, rules)
     energy = int(slot["energy"])
-    if energy >= cap_e:
-        return False, f"{display_name(player)} is already at full energy. Sell it or save it."
-    gained = min(restore, cap_e - energy)
+    blocked = eat_blocker(state, player, kind, crops, rules)
+    if blocked:
+        return False, blocked
+    gained = min(fast, max(0, cap_e - energy))
+    pool = player_slow_energy(state, player)
+    new_pool = slow_pool_after(pool, slow, crash, rules)
     taken = take_available(
         state,
         kind,
@@ -5659,22 +5820,27 @@ def eat(
         where = "chest" if from_chest else "backpack"
         return False, f"No {label} in the {where}."
     slot["energy"] = energy + gained
+    slot["slow_energy"] = new_pool
+    if new_pool == 0:
+        slot["slow_tick"] = 0
     hp_gained = heal_hp(state, player, restore, rules)
     slot["snacks_eaten"] = eaten + 1
     slot["ate_today"] = True
     slot["ate_energy_today"] = player_ate_energy_today(state, player) + int(restore)
     left = cap_snacks - (eaten + 1)
-    snack_bit = "No snacks left this turn." if left <= 0 else f"{left} snack(s) left this turn."
+    snack_bit = "No meals left today." if left <= 0 else f"{left} meal(s) left today."
     bits = []
     if gained:
         bits.append(f"recovers {gained} energy ({slot['energy']}/{cap_e})")
+    if crash > 0:
+        bits.append(f"a sugar crash is coming (slow energy {new_pool})")
+    elif slow > 0 and new_pool > pool:
+        bits.append(f"banks {new_pool - pool} slow energy ({new_pool}/{satiety_cfg(rules)['slow_cap']})")
     if hp_gained:
         new_hp, cap_hp = player_hp(state, player, rules)
         bits.append(f"heals {hp_gained} HP ({new_hp}/{cap_hp})")
     if not bits:
         bits.append(f"eats {label} (already full)")
-        # Should not happen because we refused when both were full.
-    body = " and ".join(bits)
     leftover_bit = ""
     if kind == "bread":
         prefer = "chest" if from_chest else "pack"
@@ -5683,14 +5849,11 @@ def eat(
             leftover_bit = " A half loaf remains in the backpack."
         else:
             leftover_bit = " A half loaf remains in the chest."
-    if body.startswith("recovers") or body.startswith("heals"):
-        msg = f"{display_name(player)} eats {label} and {body}.{leftover_bit} {snack_bit}"
+    if bits and not bits[0].startswith("eats "):
+        msg = f"{display_name(player)} eats {label} and {' and '.join(bits)}.{leftover_bit} {snack_bit}"
     else:
         msg = f"{display_name(player)} eats {label}.{leftover_bit} {snack_bit}"
-    return (
-        True,
-        msg,
-    )
+    return True, msg
 
 
 def drink(
@@ -6473,6 +6636,19 @@ def recipe_is_craftable(
     return recipe_ingredients_met(rec, pack_item_counts(state, player, rules))
 
 
+def recipe_is_retired(rec: dict | None) -> bool:
+    """A retired recipe is a dish that can still be eaten and held, but is no longer cooked.
+
+    The old any-fish grilled fish and fish chowder are retired: each fish now has
+    its own dishes, and backpacks from before still hold valid food."""
+    return bool(rec and rec.get("retired"))
+
+
+def recipe_needs_stove(rec: dict | None) -> bool:
+    """Most recipes need a fuelled stove. Sashimi is raw prep and does not."""
+    return not bool(rec and rec.get("no_stove"))
+
+
 def discovered_recipe_ids(state: dict, rules: dict | None = None) -> list[str]:
     from inventory import recipes, STARTING_DISCOVERED_RECIPES
     recs = recipes(rules)
@@ -6481,10 +6657,10 @@ def discovered_recipe_ids(state: dict, rules: dict | None = None) -> list[str]:
     if isinstance(raw, list):
         for item in raw:
             key = str(item)
-            if key in recs and key not in found:
+            if key in recs and key not in found and not recipe_is_retired(recs[key]):
                 found.append(key)
     for item in STARTING_DISCOVERED_RECIPES:
-        if item in recs and item not in found:
+        if item in recs and item not in found and not recipe_is_retired(recs[item]):
             found.append(item)
     return found
 
@@ -6513,7 +6689,7 @@ def ensure_discovered_recipes(state: dict, rules: dict | None = None) -> bool:
     changed = before != found
     counts = _cabin_item_counts(state, rules)
     for rec_id, rec in recs.items():
-        if rec_id in found:
+        if rec_id in found or recipe_is_retired(rec):
             continue
         if recipe_ingredients_met(rec, counts):
             found.append(rec_id)
@@ -6522,6 +6698,23 @@ def ensure_discovered_recipes(state: dict, rules: dict | None = None) -> bool:
         state["discovered_recipes"] = found
         changed = True
     return changed
+
+
+def eat_split_phrase(item: str, crops: dict | None = None, rules: dict | None = None) -> str:
+    """Short text for what eating an item gives: 'eat +20 fast, +37 slow, crash -8'."""
+    from inventory import item_satiety
+    sat = item_satiety(item, crops, rules)
+    if sat is None:
+        return ""
+    fast, slow, crash = sat
+    bits = []
+    if fast:
+        bits.append(f"+{fast} fast")
+    if slow:
+        bits.append(f"+{slow} slow")
+    if crash:
+        bits.append(f"crash -{crash}")
+    return "eat " + (", ".join(bits) if bits else "+0 energy")
 
 
 def format_recipe_book(
@@ -6554,14 +6747,14 @@ def format_recipe_book(
         if sell is not None:
             extra.append(f"sells for {int(sell)}G")
         if eat is not None:
-            extra.append(f"eat +{int(eat)} energy")
+            extra.append(eat_split_phrase(rec_id, crops, rules))
         tail = f" ({'; '.join(extra)})" if extra else ""
         ready = ""
         missing = [row for row in rows if int(row["have"]) < int(row["need"])]
         if missing:
             ready = " Missing from the backpack — take them from the chest first."
         elif player and player_at_cabin_tile(state, player, "kitchen"):
-            if not stove_is_fueled(state):
+            if recipe_needs_stove(rec) and not stove_is_fueled(state):
                 ready = " The stove needs wood first."
             else:
                 ready = " Ready to cook."
@@ -6589,11 +6782,13 @@ def craft(state: dict, recipe, player: str, rules: dict | None = None, crops: di
     from cabin import player_at_cabin_tile
     if not player_at_cabin_tile(state, player, "kitchen"):
         return False, "Craft at the kitchen inside the cabin."
-    if not stove_is_fueled(state):
-        return False, "Load wood into the stove first. Take wood from the chest into your backpack, then stand at the kitchen and use: fuel stove"
     key = normalize_item(str(recipe)) or str(recipe or "").strip().lower().replace(" ", "_")
     recs = recipes(rules)
     rec = recs.get(key)
+    if recipe_needs_stove(rec) and not stove_is_fueled(state):
+        return False, "Load wood into the stove first. Take wood from the chest into your backpack, then stand at the kitchen and use: fuel stove"
+    if recipe_is_retired(rec):
+        return False, "That dish isn't cooked any more. Make a dish for each fish by name, like: craft grilled sunfish"
     ensure_discovered_recipes(state, rules)
     if not rec:
         names = ", ".join(
@@ -7108,22 +7303,25 @@ def legal_actions(
             actions.extend(_tier_drop_actions(pack_stacks, actor, state, rules))
     if player_at_cabin_tile(state, actor, "kitchen"):
         ensure_discovered_recipes(state, rules)
-        if stove_is_fueled(state) and energy >= energy_cost("craft", rules):
+        if energy >= energy_cost("craft", rules):
+            from inventory import recipes as _all_recipes
+            _recs = _all_recipes(rules)
+            _fueled = stove_is_fueled(state)
             for rec_id in discovered_recipe_ids(state, rules):
+                if not (_fueled or not recipe_needs_stove(_recs.get(rec_id))):
+                    continue
                 if recipe_is_craftable(state, rec_id, actor, rules, crops):
                     actions.append(f"craft {rec_id}")
     if actor:
-        can_snack = (
-            int(player_slot(state, actor).get("snacks_eaten") or 0) < snacks_per_turn(rules)
-            and energy < player_base_cap(state, actor, rules)
-        )
+        can_snack = int(player_slot(state, actor).get("snacks_eaten") or 0) < snacks_per_turn(rules)
         if can_snack:
             for slot in pack_of(state, actor, rules):
                 if not slot:
                     continue
                 item = slot.get("item")
                 if item and item_eat_energy(item, crops, rules) is not None:
-                    actions.append(f"eat {item}")
+                    if eat_blocker(state, actor, item, crops, rules) is None:
+                        actions.append(f"eat {item}")
             if player_at_cabin_tile(state, actor, "chest"):
                 from inventory import is_recipe_item
                 for slot in chest_of(state, rules):
@@ -7131,7 +7329,8 @@ def legal_actions(
                         continue
                     item = slot.get("item")
                     if item and item_eat_energy(item, crops, rules) is not None:
-                        actions.append(f"eat {item} chest")
+                        if eat_blocker(state, actor, item, crops, rules) is None:
+                            actions.append(f"eat {item} chest")
         if not player_drank_herbal_tea(state, actor):
             if pack_has(state, actor, "herbal_tea", 1, rules):
                 actions.append("drink herbal_tea")
@@ -7749,13 +7948,20 @@ def action_descriptor(
         restore = item_eat_energy(item, crops, rules)
         if restore is None:
             return ""
+        from inventory import item_satiety
+        fast, slow, crash = item_satiety(item, crops, rules) or (int(restore), 0, 0)
         if actor:
             cap = player_base_cap(state, actor, rules)
             energy = int(player_slot(state, actor)["energy"])
-            gained = min(int(restore), max(0, cap - energy))
+            gained = min(int(fast), max(0, cap - energy))
         else:
-            gained = int(restore)
-        return f"+{gained} energy"
+            gained = int(fast)
+        bits = [f"+{gained} energy"]
+        if slow:
+            bits.append(f"+{slow} slow")
+        if crash:
+            bits.append(f"crash -{crash}")
+        return ", ".join(bits)
     if verb == "drink":
         return "+10 energy tomorrow if you sleep in the cabin"
     if verb == "repair" and args and " ".join(args).lower() in {"elevator", "lift", "stop", "platform"}:
@@ -8024,6 +8230,8 @@ def do_action(
     if spent <= 0:
         record.finish(state, ok, msg)
         return ok, msg
+    # Slow energy trickles (or a sugar crash bites) from the energy just spent.
+    msg += apply_slow_energy_tick(state, actor, spent, rules)
     _minutes, passed_out = daytime.charge_action(
         state, actor, verb, spent, start_minute, area_before, rules
     )

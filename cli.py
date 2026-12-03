@@ -86,9 +86,12 @@ as craft actions. Kitchen recipes include bread and butter, jam toast,
 strawberry milk, buttered kabocha, and kabocha cream soup.
 
 Each step costs 5 energy, including diagonals. Harvest, buy, sell, eat,
-take and drop are free; crafting costs 5 energy. Eat a snack from the backpack (up to 2 a turn)
-to restore energy: strawberry 30, everbearing 20, jam 40, soup 55, stew 50,
-bread 10, butter 6, milk 8, and any harvested crop you have (radish 8, lettuce 8, spinach 8, peas 8, carrot 10, turnip 12, beet 12, potato 12, tomato 12, kabocha 25, pumpkin 20, and the rest).
+take and drop are free; crafting costs 5 energy. Eat from the backpack (up to 3 meals a day).
+Food gives fast energy now, slow energy as you work, or both; sugary food (strawberries, jams,
+jam toast, strawberry milk) brings a sugar crash and can't be eaten at full energy. Raw fish is
+made into sashimi at the kitchen first (no fire needed). Examples (fast / slow / crash):
+strawberry 22/0/8, potato 2/10/0, kabocha soup 10/45/0, root stew 8/42/0, jam toast 50/0/15.
+`recipes` and each eat button show every split.
 
 Ending your turn in the cabin is sleep — next day you wake there with 100
 energy. Ending it anywhere else is passing out — you wake where you fell

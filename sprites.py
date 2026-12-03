@@ -24,7 +24,7 @@ RING_ITEMS = ("pure_runestone_ore", "promise_ring", "ring_of_self_reliance")
 # Fishing icons drawn by static/classic/sources/draw_fishing.py.
 from fishing import FISH as _FISH  # noqa: E402
 
-FISHING_ICON_ITEMS = ("fishing_rod", "worm", "dough_bait", "grilled_fish", "fish_chowder") + tuple(_FISH)
+FISHING_ICON_ITEMS = ("fishing_rod", "worm", "dough_bait", "grilled_fish", "fish_chowder", "sashimi") + tuple(_FISH)
 
 
 VINE_STAGES = frozenset({"seed", "sprouting", "seedling"})
@@ -2297,8 +2297,10 @@ def svg_for_item(item: str) -> str:
                 item, "#e6d6b0",
                 f'<image href="{uri}" x="4" y="6" width="72" height="72"/>',
             )
-    if item in FISHING_ICON_ITEMS:
-        uri = _classic_item_png(CLASSIC_FISHING, item)
+    from inventory import item_icon_base
+    shared = item_icon_base(item)  # per-fish dishes share one drawing per kind
+    if shared or item in FISHING_ICON_ITEMS:
+        uri = _classic_item_png(CLASSIC_FISHING, shared or item)
         if uri:
             return _item_tile(
                 item, "#d8e6ea",

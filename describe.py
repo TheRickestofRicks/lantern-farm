@@ -573,6 +573,12 @@ def turn_header_lines(state: dict, crops: dict | None = None, viewer: str | None
         from engine import player_base_cap
 
         line = f"{display_name(name)} {energy}/{player_base_cap(state, name, rules)} energy, {hp}/{cap_hp} HP"
+        from engine import player_slow_energy, satiety_cfg
+        pool = player_slow_energy(state, name)
+        if pool > 0:
+            line += f", slow {pool}/{satiety_cfg(rules)['slow_cap']}"
+        elif pool < 0:
+            line += f", sugar crash {pool}"
         if homesick:
             line += f", homesick −{homesick}"
         bits.append(line)
@@ -620,7 +626,7 @@ def turn_header_lines(state: dict, crops: dict | None = None, viewer: str | None
             snacks = int(player_slot(state, view).get("snacks_eaten") or 0)
             if snacks:
                 from engine import snacks_per_turn
-                lines.append(f"Snacks eaten this turn: {snacks}/{snacks_per_turn()}.")
+                lines.append(f"Meals eaten today: {snacks}/{snacks_per_turn()}.")
     return lines
 
 
@@ -751,7 +757,7 @@ def describe_state(
         "Each season has its own fish: rain brings more bites, with rain-loving kinds more common; storms bring rare fish but cost more energy; clear days favour common fish. "
         "In winter the pond is frozen and you ice fish through a hole for a separate winter set (smelt, burbot, lake trout, and the aurora char on aurora nights). "
         "Catching the same species over and over in a week makes it a little scarcer until the week turns. "
-        "Fish sell at the stall, and the kitchen cooks any fish into grilled fish, or fish chowder with a potato and milk (the cheapest fish goes in first). "
+        "Fish sell at the stall. Raw fish is not eaten raw: at the kitchen, `craft <fish> sashimi` (for example `craft sunfish sashimi`) slices one fish with no fire and no stove wood (5 energy), `craft grilled <fish>` grills it on the stove, and `craft <fish> chowder` simmers it with a potato and milk. Every fish has its own dishes with its own numbers (a rare fish feeds you more), and all grilled fish share one picture, all chowders one, all sashimi one. Dishes appear in the recipe book once you hold the fish. The old any-fish grilled fish and fish chowder are retired: ones you already hold can still be eaten, but they are not cooked any more. "
         "Fishing has its own skill and XP (common 5, uncommon 10, rare 20, a miss 1). The Magic Fishing Rod is earned, not bought: a Magic enchant on the rod (fishing level 7, 10 runestones, 100 energy, at the Creation Table on an aurora night) adds bite chance, better odds of uncommon and rare fish, and 3 less energy a cast. "
         "`fishbook` (or `fish book`) shows the farm's shared fish book with season and weather notes. "
         "Magic is the seventh skill (overall level is out of 70 and starts at 0). It earns 50 XP the first time each player puts on each Promise Ring (one ring per forging, once per player, never daily) and about 1 XP per 2 energy spent on an enchant (100 energy is 50 XP, the axe Yield's 50 is 25). It uses the same XP curve as the other skills, shown in the Skills line here and in the web skill panel; for now it unlocks nothing by itself (spells are still a roadmap idea). "
@@ -817,7 +823,13 @@ def describe_state(
         "or `sell now` for 50 energy. `craft` is still at the cabin kitchen, and "
         "`forge` is at the town forge: carry a hoe, watering can, axe, shovel, or pickaxe there "
         "and that one tool is upgraded (each tool keeps its own tier). "
-        "Eat a snack from the backpack with `eat <crop>` (free, up to 2 snacks a turn). "
+        "Eat from the backpack with `eat <item>` (free, up to 3 meals a day; the look line shows Meals eaten today: n/3). "
+        "Food gives fast energy, slow energy, or both, and a few sugary foods bring a crash. Fast energy refills your energy at once. Slow energy is banked in a second, softer bar (up to 50, shown as slow n/50) and trickles into your energy as you work: 1 point for every 2 energy you spend, walking included (Travel boots too, since walking still costs energy). "
+        "Fast and slow energy both stop at your base cap, 100 energy (120 with a Ring of Self-Reliance, less any sleep debt); they never fill up into a morning comfort bonus, and eating cannot raise you past that cap. "
+        "A sugar crash (strawberries, wild berries, the jams, jam toast, strawberry milk) is slow energy taken away: it first pays off against any slow energy you hold, and what is left shows as sugar crash -n (never below -20). While you are in a crash, each point it pays off takes 1 energy off your bar as you work, but never below 5 energy: if you are already at 5 or less, the crash does not lower you further. "
+        "Food with a crash cannot be eaten at full energy (at or above your base cap), and food with no slow energy cannot either, so slow foods like stews and fish are the ones to eat early and bank. Eating at full energy is allowed for food with slow energy and no crash, until the slow bar is full. "
+        "Leftover slow energy and any crash clear at dawn. Each item's split is shown as fast, slow, and crash on its eat button and in the recipe book. "
+        "Food still heals HP by its total (fast plus slow), and the fed bonus counts that total too. "
         "The shop sells a seed when the days left in this season plus the following "
         "consecutive growing seasons are enough for it to finish (planting today still "
         "gets tonight's growth). June-bearing strawberry seeds and everbearing strawberry "

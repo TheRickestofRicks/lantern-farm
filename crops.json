@@ -51,7 +51,7 @@
       "regrow_days": 7,
       "seed_price": 15,
       "sell_price": 25,
-      "eat_energy": 30,
+      "eat_energy": 22,
       "available": true,
       "seasons": [
         "spring",
@@ -96,7 +96,10 @@
         1,
         3
       ],
-      "min_harvest_growth": 70
+      "min_harvest_growth": 70,
+      "eat_fast": 22,
+      "eat_slow": 0,
+      "eat_crash": 8
     },
     "everbearing": {
       "name": "everbearing strawberry",
@@ -108,7 +111,7 @@
       "regrow_days": 7,
       "seed_price": 40,
       "sell_price": 18,
-      "eat_energy": 20,
+      "eat_energy": 16,
       "available": true,
       "seasons": [
         "spring",
@@ -152,7 +155,10 @@
         1,
         3
       ],
-      "min_harvest_growth": 70
+      "min_harvest_growth": 70,
+      "eat_fast": 16,
+      "eat_slow": 0,
+      "eat_crash": 6
     },
     "turnip": {
       "name": "turnip",
@@ -196,7 +202,10 @@
         1,
         2
       ],
-      "min_harvest_growth": 70
+      "min_harvest_growth": 70,
+      "eat_fast": 4,
+      "eat_slow": 8,
+      "eat_crash": 0
     },
     "radish": {
       "name": "radish",
@@ -241,7 +250,10 @@
         3
       ],
       "min_harvest_growth": 70,
-      "description": "A peppery little root that is up in a handful of days. Best in the cool of spring or autumn; summer heat makes it bolt."
+      "description": "A peppery little root that is up in a handful of days. Best in the cool of spring or autumn; summer heat makes it bolt.",
+      "eat_fast": 4,
+      "eat_slow": 4,
+      "eat_crash": 0
     },
     "lettuce": {
       "name": "lettuce",
@@ -286,7 +298,10 @@
         2
       ],
       "min_harvest_growth": 70,
-      "description": "A loose head of tender leaves. It likes cool weather and finishes in about a week. Heat will make it bitter."
+      "description": "A loose head of tender leaves. It likes cool weather and finishes in about a week. Heat will make it bitter.",
+      "eat_fast": 6,
+      "eat_slow": 2,
+      "eat_crash": 0
     },
     "spinach": {
       "name": "spinach",
@@ -331,7 +346,10 @@
         2
       ],
       "min_harvest_growth": 70,
-      "description": "Dark, iron-rich leaves that come up quickly in cool soil. A spring or autumn crop; it bolts when the days turn hot."
+      "description": "Dark, iron-rich leaves that come up quickly in cool soil. A spring or autumn crop; it bolts when the days turn hot.",
+      "eat_fast": 4,
+      "eat_slow": 4,
+      "eat_crash": 0
     },
     "pea": {
       "name": "pea",
@@ -376,7 +394,10 @@
         3
       ],
       "min_harvest_growth": 70,
-      "description": "Climbing spring peas. The first pods are ready in about ten days, then you can pick again every four days into early summer."
+      "description": "Climbing spring peas. The first pods are ready in about ten days, then you can pick again every four days into early summer.",
+      "eat_fast": 3,
+      "eat_slow": 5,
+      "eat_crash": 0
     },
     "carrot": {
       "name": "carrot",
@@ -422,7 +443,10 @@
         1,
         2
       ],
-      "min_harvest_growth": 75
+      "min_harvest_growth": 75,
+      "eat_fast": 3,
+      "eat_slow": 7,
+      "eat_crash": 0
     },
     "beet": {
       "name": "beet",
@@ -468,7 +492,10 @@
         2
       ],
       "min_harvest_growth": 70,
-      "description": "A round crimson root with edible greens. Planted in spring, it is ready in a little over a week, and does not mind finishing in summer."
+      "description": "A round crimson root with edible greens. Planted in spring, it is ready in a little over a week, and does not mind finishing in summer.",
+      "eat_fast": 4,
+      "eat_slow": 8,
+      "eat_crash": 0
     },
     "potato": {
       "name": "potato",
@@ -513,7 +540,10 @@
         3
       ],
       "min_harvest_growth": 70,
-      "description": "A hill of seed potatoes planted in spring. In about two weeks the plants yield a couple of whole potatoes, sometimes three."
+      "description": "A hill of seed potatoes planted in spring. In about two weeks the plants yield a couple of whole potatoes, sometimes three.",
+      "eat_fast": 2,
+      "eat_slow": 10,
+      "eat_crash": 0
     },
     "bush_bean": {
       "name": "bush bean",
@@ -558,7 +588,10 @@
         3
       ],
       "min_harvest_growth": 70,
-      "description": "Compact bush beans. The first picking is ready in about ten days, then the plants keep bearing every four days through summer."
+      "description": "Compact bush beans. The first picking is ready in about ten days, then the plants keep bearing every four days through summer.",
+      "eat_fast": 3,
+      "eat_slow": 5,
+      "eat_crash": 0
     },
     "cucumber": {
       "name": "cucumber",
@@ -602,7 +635,10 @@
         2
       ],
       "min_harvest_growth": 70,
-      "description": "A vining cucumber planted in spring. The first fruit is ready in about eleven days, then new ones follow every three days in the heat."
+      "description": "A vining cucumber planted in spring. The first fruit is ready in about eleven days, then new ones follow every three days in the heat.",
+      "eat_fast": 7,
+      "eat_slow": 3,
+      "eat_crash": 0
     },
     "zucchini": {
       "name": "zucchini",
@@ -647,7 +683,10 @@
         2
       ],
       "min_harvest_growth": 70,
-      "description": "A generous summer squash. The first zucchini is ready in about nine days, and the plant keeps offering more every three days."
+      "description": "A generous summer squash. The first zucchini is ready in about nine days, and the plant keeps offering more every three days.",
+      "eat_fast": 4,
+      "eat_slow": 8,
+      "eat_crash": 0
     },
     "tomato": {
       "name": "tomato",
@@ -694,7 +733,10 @@
         3
       ],
       "min_harvest_growth": 70,
-      "description": "A spring-planted tomato that ripens in summer. The first fruit takes about two weeks, then the vine keeps ripening a few more every four days into early autumn."
+      "description": "A spring-planted tomato that ripens in summer. The first fruit takes about two weeks, then the vine keeps ripening a few more every four days into early autumn.",
+      "eat_fast": 6,
+      "eat_slow": 6,
+      "eat_crash": 0
     },
     "kabocha": {
       "name": "kabocha",
@@ -739,7 +781,10 @@
         1,
         2
       ],
-      "min_harvest_growth": 60
+      "min_harvest_growth": 60,
+      "eat_fast": 6,
+      "eat_slow": 19,
+      "eat_crash": 0
     },
     "pumpkin": {
       "name": "pumpkin",
@@ -783,7 +828,10 @@
         2
       ],
       "min_harvest_growth": 60,
-      "description": "A large autumn pumpkin. Planted in spring, it rambles through summer and is ready early in autumn. One vine gives one or two whole pumpkins."
+      "description": "A large autumn pumpkin. Planted in spring, it rambles through summer and is ready early in autumn. One vine gives one or two whole pumpkins.",
+      "eat_fast": 5,
+      "eat_slow": 15,
+      "eat_crash": 0
     },
     "corn": {
       "name": "corn",
@@ -828,7 +876,10 @@
         2
       ],
       "min_harvest_growth": 70,
-      "description": "Tall sweet corn planted in spring. The ears ripen at the turn of autumn, one or two to a stalk."
+      "description": "Tall sweet corn planted in spring. The ears ripen at the turn of autumn, one or two to a stalk.",
+      "eat_fast": 4,
+      "eat_slow": 10,
+      "eat_crash": 0
     },
     "onion": {
       "name": "onion",
@@ -872,7 +923,10 @@
         2
       ],
       "min_harvest_growth": 70,
-      "description": "A long-season onion started from seed in spring. The bulbs cure in early autumn."
+      "description": "A long-season onion started from seed in spring. The bulbs cure in early autumn.",
+      "eat_fast": 3,
+      "eat_slow": 5,
+      "eat_crash": 0
     },
     "rhubarb": {
       "name": "rhubarb",
@@ -977,7 +1031,10 @@
       "fruiting_seasons": [
         "spring"
       ],
-      "description": "A perennial started from a crown. It spends the first year settling in, then returns with harvestable spears each spring after its first winter, like a June-bearing berry. It rests through autumn and winter and can live about four years."
+      "description": "A perennial started from a crown. It spends the first year settling in, then returns with harvestable spears each spring after its first winter, like a June-bearing berry. It rests through autumn and winter and can live about four years.",
+      "eat_fast": 4,
+      "eat_slow": 6,
+      "eat_crash": 0
     }
   }
 }
