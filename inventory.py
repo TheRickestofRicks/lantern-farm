@@ -756,6 +756,16 @@ def till_hold_days(rules: dict | None = None) -> int:
     return max(1, n)
 
 
+def _recipe_item_id(key: str) -> str:
+    """Canonical recipe or ingredient id without calling normalize_item.
+
+    normalize_item looks recipes up, so using it here would recurse and re-read
+    crops.json once per ingredient on every recipes() call (which the web payload
+    makes hundreds of times).
+    """
+    return ITEM_ALIASES.get(_folded_item_text(key)) or str(key).strip().lower().replace(" ", "_")
+
+
 def recipes(rules: dict | None = None) -> dict:
     """Cooked recipes. rules.json is the only source of truth.
 
@@ -764,9 +774,13 @@ def recipes(rules: dict | None = None) -> dict:
     """
     if not isinstance(rules, dict):
         try:
-            rules = json.loads(_RULES_PATH.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            rules = {}
+            from engine import cached_rules
+            rules = cached_rules()
+        except (OSError, json.JSONDecodeError, FileNotFoundError):
+            try:
+                rules = json.loads(_RULES_PATH.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                rules = {}
     data: dict = {}
     custom = rules.get("recipes")
     if isinstance(custom, dict):
@@ -774,11 +788,11 @@ def recipes(rules: dict | None = None) -> dict:
             if not isinstance(rec, dict):
                 continue
             # Not normalize_item: it looks recipes up, which would recurse.
-            item = ITEM_ALIASES.get(_folded_item_text(key)) or str(key).strip().lower().replace(" ", "_")
+            item = _recipe_item_id(key)
             base = dict(rec)
             if "ingredients" in rec and isinstance(rec["ingredients"], dict):
                 base["ingredients"] = {
-                    (k if ingredient_group_items(k) else (normalize_item(k) or k)): int(v)
+                    (k if ingredient_group_items(k) else _recipe_item_id(k)): int(v)
                     for k, v in rec["ingredients"].items()
                 }
             data[item] = base
@@ -1107,9 +1121,9 @@ def normalize_item(raw: str | None) -> str | None:
         return ITEM_ALIASES[text]
     if compact in ITEM_ALIASES:
         return ITEM_ALIASES[compact]
-    from engine import crop_info, load_crops, stock_key
+    from engine import crop_info, cached_crops, stock_key
 
-    crops = load_crops()
+    crops = cached_crops()
     stock_hint = False
     kind_text = text
     for suffix in _STOCK_TEXT_SUFFIXES:

@@ -58,6 +58,33 @@ POSITION_NAMES = {
 
 
 
+# Parsed crops.json / rules.json, keyed by path. Re-read when mtime or size changes.
+# The dict is shared and must be treated as read-only. Public load_crops() and
+# load_rules() still return a fresh parse so tests can mutate their copy.
+_JSON_CACHE: dict[str, tuple[int, int, dict]] = {}
+
+
+def _cached_json(path: Path) -> dict:
+    st = path.stat()
+    key = str(path.resolve())
+    hit = _JSON_CACHE.get(key)
+    if hit is not None and hit[0] == st.st_mtime_ns and hit[1] == st.st_size:
+        return hit[2]
+    data = json.loads(path.read_text(encoding="utf-8"))
+    _JSON_CACHE[key] = (st.st_mtime_ns, st.st_size, data)
+    return data
+
+
+def cached_crops() -> dict:
+    """Read-only crops.json, reused until the file changes. Do not mutate."""
+    return _cached_json(CROPS_PATH)
+
+
+def cached_rules() -> dict:
+    """Read-only rules.json, reused until the file changes. Do not mutate."""
+    return _cached_json(RULES_PATH)
+
+
 def load_crops() -> dict:
     return json.loads(CROPS_PATH.read_text(encoding="utf-8"))
 
@@ -3162,6 +3189,21 @@ def migrate_runner_from(state: dict) -> bool:
     return True
 
 
+# Object-identity memo so a single request that calls migrate_state several
+# times (payload, legal actions, describe) does not walk a large save again.
+_RENAMED_ITEM_SCANS: list[tuple[int, dict]] = []
+
+
+def _renamed_items_already_scanned(state: dict) -> bool:
+    return any(sid == id(state) and obj is state for sid, obj in _RENAMED_ITEM_SCANS)
+
+
+def _mark_renamed_items_scanned(state: dict) -> None:
+    _RENAMED_ITEM_SCANS.append((id(state), state))
+    if len(_RENAMED_ITEM_SCANS) > 16:
+        del _RENAMED_ITEM_SCANS[:8]
+
+
 def migrate_renamed_items(state: dict, rules: dict | None = None) -> bool:
     """Rename retired item ids to their current ones. Idempotent; returns True if anything moved.
 
@@ -3173,6 +3215,9 @@ def migrate_renamed_items(state: dict, rules: dict | None = None) -> bool:
     recipes. Counts and enchant fields are kept as they are.
     """
     from inventory import LEGACY_ITEM_IDS
+
+    if _renamed_items_already_scanned(state):
+        return False
 
     changed = False
 
@@ -3212,6 +3257,7 @@ def migrate_renamed_items(state: dict, rules: dict | None = None) -> bool:
                 walk(value)
 
     walk(state)
+    _mark_renamed_items_scanned(state)
     return changed
 
 

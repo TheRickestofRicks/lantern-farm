@@ -19250,3 +19250,48 @@ class RecipeGaps20261203(unittest.TestCase):
             self.assertEqual(im.size, (512, 512), dish)
             self.assertEqual(im.mode, "RGBA", dish)
             self.assertEqual(im.getpixel((2, 2))[3], 0, dish)
+
+    def test_recipes_keeps_group_keys_and_does_not_reload_crops_to_build(self):
+        from inventory import recipes
+        import engine
+        reads = {"n": 0}
+        real = engine.cached_crops
+
+        def wrapped():
+            reads["n"] += 1
+            return real()
+
+        engine.cached_crops = wrapped
+        try:
+            recs = recipes(self.rules)
+        finally:
+            engine.cached_crops = real
+        self.assertEqual(reads["n"], 0)
+        self.assertEqual(recs["garden_soup"]["ingredients"], {"any_vegetable": 3, "milk": 1})
+        self.assertEqual(recs["three_sisters"]["ingredients"], {"corn": 1, "bush_bean": 1, "any_squash": 1})
+        self.assertEqual(recs["onion_soup"]["ingredients"], {"any_onion": 1, "milk": 1})
+
+    def test_web_payload_does_not_reread_crops_for_every_item(self):
+        """The page used to sit on Looking around while /api/state reopened crops.json thousands of times."""
+        import web
+        import engine
+        reads = {"n": 0}
+        real = Path.read_text
+        crops_path = engine.CROPS_PATH.resolve()
+
+        def wrapped(self, *args, **kwargs):
+            try:
+                if self.resolve() == crops_path:
+                    reads["n"] += 1
+            except OSError:
+                pass
+            return real(self, *args, **kwargs)
+
+        Path.read_text = wrapped
+        try:
+            payload = web.api_payload(self.state, self.crops, player=P1)
+        finally:
+            Path.read_text = real
+        self.assertTrue(payload.get("ok"))
+        # The broken path reopened crops.json thousands of times. A few dozen leftover load_crops() calls are fine.
+        self.assertLess(reads["n"], 100, f"crops.json was read {reads['n']} times during one payload")
