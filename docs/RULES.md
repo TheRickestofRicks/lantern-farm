@@ -217,7 +217,7 @@ Winter starts on day 46.
 
 Walk east from the cabin to town. You arrive at row 1, column 1. The market stall is row 1, column 2. The honour store is row 2, column 1. The forge is row 2, column 3.
 
-Buy at the honour store, standing on that tile. Coins come straight from the purse. Sell at the stall: drop goods there and they sell overnight when the day ends, or `sell now` for 50 energy. The stall does not buy foraged goods, or cooked meals other than jam. Leftover unsellable goods stay in the stall.
+Buy at the honour store, standing on that tile. Coins come straight from the purse. Sell at the stall: drop goods there and they sell overnight when the day ends, or `sell now` for 50 energy. The stall buys foraged goods (wild onion 8G, wild berry 10G, wild mushroom 8G, oyster mushroom 6G, chestnut 8G; LUM-123, 2026-12-03), but not cooked meals other than jam. Leftover unsellable goods stay in the stall.
 
 The shop sells a seed when the days left in this season, plus the following consecutive growing seasons, are enough for that crop to finish (planting today still gets tonight's growth). Perennial starters and crowns use a fixed shop-season list instead of that window: everbearing starters in spring and summer, rhubarb and asparagus crowns in spring. Staples, the sleeping bag, hiking boots, basic tools (hoe 20G, watering can 25G, shovel 20G, axe 25G), and the fishing rod (60G) are year-round. Fertilizer is spring and summer only. A pickaxe (40G) appears after someone finds the mine entrance, and the farm may have up to two.
 
@@ -329,7 +329,7 @@ Wild plants can be foraged (5 energy) in season, 0 to 2 new plants a day, with a
 | Autumn | Wild mushroom | — | Cook into mushroom soup |
 | Winter | — | — | No wild forage |
 
-The stall does not buy foraged goods. Cook them, or eat the ones that are safe raw.
+The stall buys foraged goods (LUM-123, 2026-12-03): wild onion 8G, wild berry 10G, wild mushroom 8G, oyster mushroom 6G. Prices are in `rules.json` (`hills.forage_sell_prices`). You can also cook them, or eat the ones that are safe raw.
 
 The boarded mine entrance is on the north-centre hill (row 1, column 2). Finding it lets the shop sell a pickaxe. `enter mine` with a pickaxe in the pack pries the boards.
 

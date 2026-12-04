@@ -311,6 +311,7 @@ FORAGE_ITEMS = {
         "eat_fast": 3,
         "eat_slow": 3,
         "seasons": ("spring",),
+        "sell_price": 8,
         "description": "A wild spring onion, pulled from the hills. A small snack, or the start of a soup.",
     },
     "wild_berry": {
@@ -321,18 +322,21 @@ FORAGE_ITEMS = {
         "eat_slow": 0,
         "eat_crash": 4,
         "seasons": ("summer",),
+        "sell_price": 10,
         "description": "A handful of wild summer berries. Good raw, or simmered into jam.",
     },
     "wild_mushroom": {
         "name": "wild mushroom",
         "name_plural": "wild mushrooms",
         "seasons": ("autumn",),
+        "sell_price": 8,
         "description": "A wild autumn mushroom from the hills. Not safe to eat raw — cook it into a soup.",
     },
     "oyster_mushroom": {
         "name": "oyster mushroom",
         "name_plural": "oyster mushrooms",
         "seasons": ("spring", "summer", "autumn"),
+        "sell_price": 6,
         "description": (
             "A pale shelf mushroom from a hills log. "
             "Not safe to eat raw — cook it into mushroom soup."
@@ -1373,8 +1377,9 @@ def item_sell_price(item: str, crops: dict | None = None, rules: dict | None = N
         except (KeyError, TypeError, ValueError):
             return None
     if item in FORAGE_ITEMS:
-        # Foraged goods are not sold at the shop.
-        raw = FORAGE_ITEMS[item].get("sell_price")
+        # LUM-123: foraged goods sell at the stall (prices in rules.json hills.forage_sell_prices).
+        priced = ((rules or {}).get("hills") or {}).get("forage_sell_prices")
+        raw = priced.get(item) if isinstance(priced, dict) and item in priced else FORAGE_ITEMS[item].get("sell_price")
         if raw is None:
             return None
         try:

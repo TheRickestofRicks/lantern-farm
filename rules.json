@@ -664,6 +664,12 @@
     "chop_wood": 2,
     "chop_wood_min": 2,
     "chop_wood_max": 3,
+    "forage_sell_prices": {
+      "wild_onion": 8,
+      "wild_berry": 10,
+      "wild_mushroom": 8,
+      "oyster_mushroom": 6
+    },
     "forage_cap": 2,
     "forage_min": 0,
     "forage_max": 2

@@ -293,8 +293,6 @@ def stall_sell_price(item: str, crops: dict | None = None, rules: dict | None = 
     crops = crops or load_crops()
     rules = rules or load_rules()
     item = normalize_item(item) or item
-    if is_forage_item(item):
-        return None
     recs = recipes(rules)
     rec = recs.get(item)
     if rec and not recipe_is_sellable(item, rec):
@@ -309,8 +307,6 @@ def stall_unsellable_reason(item: str, crops: dict | None = None, rules: dict | 
     crops = crops or load_crops()
     rules = rules or load_rules()
     item = normalize_item(item) or item
-    if is_forage_item(item):
-        return "The stall doesn't buy foraged goods."
     recs = recipes(rules)
     rec = recs.get(item)
     if rec and not recipe_is_sellable(item, rec):

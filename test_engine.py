@@ -4128,7 +4128,8 @@ class StaplesAndRecipeBook(unittest.TestCase):
         pooled_berry = min(berry, int(crop_info(self.crops, "everbearing")["sell_price"]))
         # Old input costs (no sugar): 75 / 0 / 81. New costs include 5G sugar.
         self.assertEqual(ingredient_cost(jam, self.crops, self.rules), 3 * berry + 5)
-        self.assertEqual(ingredient_cost(wild, self.crops, self.rules), 5)
+        # 3 wild berries at 10G (LUM-123 forage prices) plus 5G sugar.
+        self.assertEqual(ingredient_cost(wild, self.crops, self.rules), 3 * 10 + 5)
         self.assertEqual(ingredient_cost(rhub, self.crops, self.rules), 2 * rhubarb + pooled_berry + 5)
         self.assertEqual(item_sell_price("strawberry_jam", self.crops, self.rules), 90)
         self.assertEqual(item_sell_price("wild_berry_jam", self.crops, self.rules), 55)
@@ -5663,8 +5664,9 @@ class ForageFood(unittest.TestCase):
         self.assertEqual(item_eat_energy("wild_onion", self.crops, self.rules), 6)
         self.assertEqual(item_eat_energy("wild_berry", self.crops, self.rules), 8)
         self.assertIsNone(item_eat_energy("wild_mushroom", self.crops, self.rules))
-        for item in ("wild_onion", "wild_berry", "wild_mushroom"):
-            self.assertIsNone(item_sell_price(item, self.crops, self.rules))
+        # LUM-123: forage sells at the stall now.
+        for item, price in (("wild_onion", 8), ("wild_berry", 10), ("wild_mushroom", 8)):
+            self.assertEqual(item_sell_price(item, self.crops, self.rules), price)
 
         give_item(self.state, "wild_onion", 1, player=P1)
         give_item(self.state, "wild_berry", 1, player=P1)
@@ -5699,22 +5701,54 @@ class ForageFood(unittest.TestCase):
         self.assertNotIn("eat wild_mushroom", actions)
         self.assertFalse(any(a.startswith("sell wild") for a in actions))
 
-    def test_shop_does_not_buy_foraged_goods(self):
-        from inventory import pack_has
+    def test_stall_buys_every_forage_item(self):
+        # LUM-123 (Rick, 2026-12-03): players expect every forage item to be
+        # sellable at the stall. Day 71: it refused wild onions but took strawberries.
+        from inventory import pack_has, FORAGE_ITEMS
+        from town import stall_of, stall_counts, stall_sell_price
 
-        give_item(self.state, "wild_onion", 1, player=P1)
+        expected = {
+            "wild_onion": 8,
+            "wild_berry": 10,
+            "wild_mushroom": 8,
+            "oyster_mushroom": 6,
+            "chestnut": 8,
+        }
+        for item in FORAGE_ITEMS:
+            self.assertIn(item, expected, item)
+        at_town(self.state, P1, "stall")
+        for item, price in expected.items():
+            self.assertEqual(stall_sell_price(item, self.crops, self.rules), price, item)
+            give_item(self.state, item, 1, player=P1)
+            actions = legal_actions(self.state, self.crops, player=P1, rules=self.rules)
+            self.assertTrue(any(a.startswith(f"drop {item}") for a in actions), (item, actions))
+            ok, msg = do_action(self.state, self.crops, f"drop {item} 1", player=P1, rules=self.rules)
+            self.assertTrue(ok, (item, msg))
+            self.assertFalse(pack_has(self.state, P1, item, 1, self.rules), item)
+        counts = stall_counts(self.state, self.rules)
+        for item in expected:
+            self.assertEqual(counts.get(item), 1, item)
+
+        # Instant sale pays the forage prices.
+        self.state["players"][P1]["energy"] = 100
+        gold = int(self.state["gold"])
+        ok, msg = do_action(self.state, self.crops, "sell now", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(int(self.state["gold"]) - gold, sum(expected.values()))
+        self.assertFalse(stall_of(self.state))
+
+    def test_sell_command_pays_for_wild_onions(self):
+        give_item(self.state, "wild_onion", 2, player=P1)
         gold = int(self.state["gold"])
         at_town(self.state, P1, "stall")
-        ok, msg = do_action(self.state, self.crops, "sell wild onion", player=P1, rules=self.rules)
-        self.assertFalse(ok, msg)
-        self.assertEqual(msg, "The stall doesn't buy foraged goods.")
-        self.assertEqual(self.state["gold"], gold)
-        self.assertTrue(pack_has(self.state, P1, "wild_onion", 1, self.rules))
-
-        for cmd in ("sell wild berry", "sell wild mushroom", "sell oyster mushroom", "sell wild_onion 1"):
-            ok, msg = do_action(self.state, self.crops, cmd, player=P1, rules=self.rules)
-            self.assertFalse(ok, msg)
-            self.assertEqual(msg, "The stall doesn't buy foraged goods.", cmd)
+        ok, msg = do_action(self.state, self.crops, "sell wild onion 2", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        from town import stall_counts
+        self.assertEqual(stall_counts(self.state, self.rules).get("wild_onion"), 2)
+        self.state["players"][P1]["energy"] = 100
+        ok, msg = do_action(self.state, self.crops, "sell now", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(int(self.state["gold"]) - gold, 16)
 
     def test_forage_recipes_craft_and_wild_berries_make_their_own_jam(self):
         from inventory import (
@@ -5785,7 +5819,7 @@ class ForageFood(unittest.TestCase):
         from inventory import add_to_pack, pack_has, item_eat_energy, item_sell_price
         from engine import legal_actions
         self.assertIsNone(item_eat_energy("oyster_mushroom", self.crops, self.rules))
-        self.assertIsNone(item_sell_price("oyster_mushroom", self.crops, self.rules))
+        self.assertEqual(item_sell_price("oyster_mushroom", self.crops, self.rules), 6)
         add_to_pack(self.state, P1, "oyster_mushroom", 1, self.rules)
         actions = legal_actions(self.state, self.crops, player=P1, rules=self.rules)
         self.assertNotIn("eat oyster_mushroom", actions)
@@ -5794,9 +5828,9 @@ class ForageFood(unittest.TestCase):
         self.assertIn("isn't edible raw", msg)
         at_town(self.state, P1, "stall")
         ok, msg = do_action(self.state, self.crops, "sell oyster mushroom 1", player=P1, rules=self.rules)
-        self.assertFalse(ok, msg)
-        self.assertIn("foraged", msg.lower())
-        self.assertTrue(pack_has(self.state, P1, "oyster_mushroom", 1, self.rules))
+        self.assertTrue(ok, msg)
+        self.assertFalse(pack_has(self.state, P1, "oyster_mushroom", 1, self.rules))
+        add_to_pack(self.state, P1, "oyster_mushroom", 1, self.rules)
         add_to_pack(self.state, P1, "milk", 1, self.rules)
         inside(self.state, P1, 'kitchen')
         stoke_stove(self.state)
@@ -11230,9 +11264,9 @@ class EastMarketTown(unittest.TestCase):
         give_item(self.state, "kabocha_soup", 1, player=P1)
         ok, msg = do_action(self.state, self.crops, "sell carrot 1", P1, self.rules)
         self.assertTrue(ok, msg)
+        # LUM-123: forage is sellable at the stall now.
         ok, msg = do_action(self.state, self.crops, "sell wild_onion 1", P1, self.rules)
-        self.assertFalse(ok)
-        self.assertIn("foraged", msg.lower())
+        self.assertTrue(ok, msg)
         ok, msg = do_action(self.state, self.crops, "sell kabocha_soup 1", P1, self.rules)
         self.assertFalse(ok)
         self.assertIn("jam", msg.lower())

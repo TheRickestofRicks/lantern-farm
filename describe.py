@@ -820,7 +820,7 @@ def describe_state(
         "Buy at the honour store in town (`buy`, coins come straight from the purse), "
         "including a sleeping bag, basic replacement tools (hoe 20G, watering can 25G, shovel 20G, axe 25G), a fishing rod (60G), dough bait (3G), and wood at 25G each. A pickaxe (40G) is sold once the mine entrance is found, up to two on the farm. "
         "Sell at the market stall: drop goods there and they sell when the day ends, "
-        "or `sell now` for 50 energy. `craft` is still at the cabin kitchen, and "
+        "or `sell now` for 50 energy. The stall buys every foraged good: wild onion 8G, wild berry 10G, wild mushroom 8G, oyster mushroom 6G, and chestnut 8G. `craft` is still at the cabin kitchen, and "
         "`forge` is at the town forge: carry a hoe, watering can, axe, shovel, or pickaxe there "
         "and that one tool is upgraded (each tool keeps its own tier), paying the ore from your backpack only, never from the chest. "
         "Eat from the backpack with `eat <item>` (free, up to 3 meals a day; the look line shows Meals eaten today: n/3). "

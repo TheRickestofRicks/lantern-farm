@@ -77,13 +77,14 @@ FORAGE_INFO = {
     "wild_mushroom": {
         "name": "wild mushroom",
         "name_plural": "wild mushrooms",
-        "sell_price": 12,
+        "sell_price": 8,
         "eat_energy": 12,
         "seasons": ("autumn",),
     },
     "oyster_mushroom": {
         "name": "oyster mushroom",
         "name_plural": "oyster mushrooms",
+        "sell_price": 6,
         "seasons": ("spring", "summer", "autumn"),
     },
     # Dropped once a year by a grown chestnut tree (not wild forage).
