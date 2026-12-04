@@ -349,9 +349,13 @@ FORAGE_ITEMS = {
         "name_plural": "dandelions",
         "sell_price": 1,
         "flower": True,
+        "eat_energy": 2,
+        "eat_fast": 1,
+        "eat_slow": 1,
         "description": (
             "A sunny yellow dandelion, plucked from a farm plot. "
-            "Sell it at the stall, or give it to your partner as a gift."
+            "Edible raw for a tiny bite (+1 fast, +1 slow). "
+            "Sell it at the stall, give it as a gift, or steep two into dandelion tea."
         ),
     },
     "oyster_mushroom": {
@@ -599,6 +603,10 @@ ITEM_ALIASES = {
     "crocuses": "prairie_crocus",
     "dandelion": "dandelion",
     "dandelions": "dandelion",
+    "dandelion_tea": "dandelion_tea",
+    "dandelion tea": "dandelion_tea",
+    "ingredient_soup": "ingredient_soup",
+    "ingredient soup": "ingredient_soup",
     "chestnut": "chestnut",
     "chestnuts": "chestnut",
     "acorn": "acorn",

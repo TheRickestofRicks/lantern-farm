@@ -417,7 +417,9 @@
     "creamed_spinach": "items/creamed_spinach.png",
     "three_sisters": "items/three_sisters.png",
     "prairie_crocus": "items/prairie_crocus.png",
-    "dandelion": "items/dandelion.png"
+    "dandelion": "items/dandelion.png",
+    "dandelion_tea": "items/dandelion_tea.png",
+    "ingredient_soup": "items/ingredient_soup.png"
   },
   "sprites": {
     "vine_leaf": "sprites/vine_leaf.png",

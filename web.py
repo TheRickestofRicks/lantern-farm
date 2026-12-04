@@ -953,6 +953,14 @@ PAGE = r"""<!DOCTYPE html>
       outline: none;
       border-color: var(--gold);
     }
+    .kitchen-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.3rem 0; }
+    .kitchen-chip { display: inline-flex; align-items: center; gap: 0.3rem; }
+    .kitchen-chip img, .kitchen-pot img { width: 28px; height: 28px; image-rendering: auto; }
+    .kitchen-pot { min-height: 2.4rem; border: 1px dashed var(--gold); border-radius: 8px; padding: 0.4rem; display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.3rem 0; }
+    .kitchen-pot .empty { color: var(--muted); }
+    .kitchen-preview { margin: 0.3rem 0; color: var(--ink); }
+    .kitchen-cook { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.4rem; }
+    #kitchen-search { width: 100%; box-sizing: border-box; margin: 0.2rem 0 0.5rem; padding: 0.35rem 0.5rem; }
     .journal-tabs {
       display: flex;
       flex-wrap: wrap;
@@ -1397,10 +1405,11 @@ PAGE = r"""<!DOCTYPE html>
         <button class="btn" id="open-inventory" type="button">Inventory <kbd>I</kbd></button>
         <button class="btn" id="open-chest" type="button" hidden>Chest</button>
         <button class="btn" id="open-table" type="button" hidden>Table</button>
+        <button class="btn" id="open-kitchen" type="button" hidden>Kitchen</button>
         <button class="btn" id="open-journal" type="button">Journal <kbd>J</kbd></button>
         <button class="btn" id="open-saves" type="button">Saves</button>
       </div>
-      <details class="recipe-book" id="recipe-book">
+      <details class="recipe-book" id="recipe-book" hidden>
         <summary class="recipe-book-head">Recipe book</summary>
         <div id="recipe-book-body"></div>
       </details>
@@ -1537,6 +1546,26 @@ PAGE = r"""<!DOCTYPE html>
       <p class="chest-meta" id="table-meta"></p>
       <div id="table-actions"></div>
       <p class="chest-help" id="table-help"></p>
+    </div>
+  </div>
+  <div id="kitchen-modal" class="shop-modal" hidden>
+    <div class="shop-backdrop" id="kitchen-backdrop"></div>
+    <div class="shop-dialog kitchen-dialog" role="dialog" aria-modal="true" aria-labelledby="kitchen-title">
+      <div class="shop-head">
+        <h2 id="kitchen-title">Kitchen</h2>
+        <button type="button" class="btn" id="kitchen-close">Close</button>
+      </div>
+      <p class="chest-meta" id="kitchen-meta"></p>
+      <div id="kitchen-stove"></div>
+      <h3 class="shop-section-title">The pot</h3>
+      <div id="kitchen-backpack" class="kitchen-chips"></div>
+      <div id="kitchen-pot" class="kitchen-pot"></div>
+      <p class="kitchen-preview" id="kitchen-preview"></p>
+      <div id="kitchen-cook" class="kitchen-cook"></div>
+      <h3 class="shop-section-title">Recipes you can make right now</h3>
+      <input id="kitchen-search" type="search" placeholder="Search these recipes" autocomplete="off">
+      <div id="kitchen-ready"></div>
+      <p class="chest-help" id="kitchen-help">Toss ingredients from your backpack into the pot. An exact recipe makes that dish; anything else simmers into a weak ingredient soup. Cooking earns cooking XP, and higher cooking levels learn new recipes. Cooked dishes give +1 slow energy per 2 cooking levels, up to +5.</p>
     </div>
   </div>
   <div id="aurora-veil" class="aurora-veil" hidden aria-hidden="true">
@@ -1748,7 +1777,9 @@ PAGE = r"""<!DOCTYPE html>
     let inventoryPending = null;
     let savesSwitch = null;
     let savesRenameId = null;
-    let journalSeason = "spring";
+    // ?journal=fish opens the Journal on its Fish book tab (used for screenshots).
+    const JOURNAL_PARAM = new URLSearchParams(location.search).get("journal");
+    let journalSeason = (JOURNAL_PARAM === "fish") ? "fish" : "spring";
     const JOURNAL_SEASONS = ["spring", "summer", "autumn", "winter"];
     const shopQty = {};
     const ART_PACKS = __ART_PACKS__;
@@ -3148,6 +3179,7 @@ PAGE = r"""<!DOCTYPE html>
       renderBackpack(data);
       renderRecipeBook(data);
       renderFishBook(data);
+      renderKitchen(data);
       renderCraftingBook(data);
       renderPartnerAwayNotes(data);
       const endBtn = $("end-turn");
@@ -3974,12 +4006,13 @@ PAGE = r"""<!DOCTYPE html>
       const journal = journalFrom(data);
       if (title) title.textContent = "Journal — Year " + journal.year;
       tabs.innerHTML = "";
-      JOURNAL_SEASONS.forEach(function (season) {
+      JOURNAL_SEASONS.concat(["fish"]).forEach(function (season) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "btn";
-        btn.textContent = season.charAt(0).toUpperCase() + season.slice(1);
+        btn.textContent = season === "fish" ? "Fish book" : (season.charAt(0).toUpperCase() + season.slice(1));
         btn.setAttribute("role", "tab");
+        if (season === "fish") btn.id = "journal-fish-tab";
         btn.setAttribute("aria-selected", season === journalSeason ? "true" : "false");
         btn.addEventListener("click", function () {
           journalSeason = season;
@@ -3987,6 +4020,11 @@ PAGE = r"""<!DOCTYPE html>
         });
         tabs.appendChild(btn);
       });
+      if (journalSeason === "fish") {
+        body.innerHTML = "";
+        renderFishPages(data, body);
+        return;
+      }
       const entries = journal.seasons[journalSeason] || [];
       const seen = {};
       const unique = [];
@@ -4898,14 +4936,21 @@ PAGE = r"""<!DOCTYPE html>
 
     function renderFishBook(data) {
       // The farm's shared fish book: a page per species once caught, a season hint before.
+      // Sidebar copy stays hidden; the Journal's Fish book tab shows it.
       const panel = $("fish-book");
       const el = $("fish-book-body");
       if (!panel || !el) return;
       const pages = data.fish_book || [];
       const caught = pages.filter(function (p) { return p.caught; });
-      const show = !!(data.at_pond || caught.length);
+      const show = false; // The fish book now lives in the Journal.
       panel.hidden = !show;
       if (!show) { panel.open = false; el.innerHTML = ""; return; }
+      renderFishPages(data, el);
+    }
+
+    function renderFishPages(data, el) {
+      const pages = data.fish_book || [];
+      const caught = pages.filter(function (p) { return p.caught; });
       el.innerHTML = "";
       const head = document.createElement("p");
       head.className = "shop-empty";
@@ -4954,7 +4999,7 @@ PAGE = r"""<!DOCTYPE html>
       const panel = $("recipe-book");
       const el = $("recipe-book-body");
       if (!el) return;
-      const show = !!(data.at_chest || data.at_kitchen);
+      const show = false; // LUM-119: the kitchen popup replaces the sidebar recipe book.
       if (panel) {
         panel.hidden = !show;
         if (!show) panel.open = false;
@@ -5950,7 +5995,7 @@ PAGE = r"""<!DOCTYPE html>
       const xp = inv.xp || {};
       const levelEl = $("inventory-level");
       if (levelEl) {
-        const cap = xp.overall_cap || 70;
+        const cap = xp.overall_cap || 80;
         levelEl.textContent = "Overall level " + (xp.overall_level ?? 0) + "/" + cap +
           " — " + (xp.total_xp || 0) + " total XP.";
       }
@@ -6011,6 +6056,245 @@ PAGE = r"""<!DOCTYPE html>
         });
       }
     }
+    // ?kitchen=1 opens the kitchen popup on load (used for screenshots and UI tests).
+    let kitchenOpen = (new URLSearchParams(location.search).get("kitchen") === "1");
+    let kitchenPot = {};
+    function kitchenExactCover(tossed, slots) {
+      const needTotal = slots.reduce(function (a, s) { return a + s.count; }, 0);
+      const tossTotal = Object.keys(tossed).reduce(function (a, k) { return a + tossed[k]; }, 0);
+      if (!needTotal || tossTotal !== needTotal) return false;
+      const items = Object.keys(tossed).filter(function (k) { return tossed[k] > 0; }).map(function (k) { return [k, tossed[k]]; });
+      function rec(i, rem) {
+        if (i >= items.length) return rem.every(function (v) { return v === 0; });
+        const item = items[i][0];
+        const count = items[i][1];
+        const options = [];
+        slots.forEach(function (s, j) { if ((s.items || []).indexOf(item) >= 0) options.push(j); });
+        function place(k, left) {
+          if (left === 0) return rec(i + 1, rem);
+          if (k >= options.length) return false;
+          const j = options[k];
+          const maxTake = Math.min(left, rem[j]);
+          for (let take = maxTake; take >= 0; take--) {
+            rem[j] -= take;
+            if (place(k + 1, left - take)) { rem[j] += take; return true; }
+            rem[j] += take;
+          }
+          return false;
+        }
+        return place(0, count);
+      }
+      return rec(0, slots.map(function (s) { return s.count; }));
+    }
+    function kitchenPreview(k) {
+      const tossed = {};
+      Object.keys(kitchenPot).forEach(function (id) { if (kitchenPot[id] > 0) tossed[id] = kitchenPot[id]; });
+      if (!Object.keys(tossed).length) return {kind: "empty"};
+      const matches = (k.pot_rules || []).filter(function (r) { return kitchenExactCover(tossed, r.slots || []); });
+      const usable = matches.filter(function (r) { return k.stove_fueled || !r.needs_stove; });
+      const blocked = matches.filter(function (r) { return !k.stove_fueled && r.needs_stove; });
+      if (!matches.length && !k.stove_fueled) return {kind: "stove"};
+      if (!usable.length && blocked.length) return {kind: "stove", names: blocked.map(function (r) { return r.name; })};
+      if (!usable.length) return {kind: "soup", soup: k.soup || {id: "ingredient_soup", name: "ingredient soup"}};
+      if (usable.length > 1) return {kind: "choice", matches: usable};
+      return {kind: "dish", recipe: usable[0]};
+    }
+    function kitchenItemLabel(id) {
+      return String(id || "").replace(/_/g, " ");
+    }
+    function kitchenTossText() {
+      return Object.keys(kitchenPot).filter(function (id) { return kitchenPot[id] > 0; })
+        .map(function (id) { return kitchenPot[id] + " " + id; }).join(" ");
+    }
+    function openKitchen() {
+      kitchenOpen = true;
+      const modal = $("kitchen-modal");
+      if (modal) modal.hidden = false;
+      renderKitchen(lastData);
+    }
+    function closeKitchen() {
+      kitchenOpen = false;
+      const modal = $("kitchen-modal");
+      if (modal) modal.hidden = true;
+    }
+    function renderKitchen(data) {
+      data = data || {};
+      const k = data.kitchen || {};
+      const launch = $("open-kitchen");
+      if (launch) {
+        launch.hidden = !k.at_kitchen;
+        launch.disabled = !k.at_kitchen;
+      }
+      if (kitchenOpen && !k.at_kitchen) { closeKitchen(); return; }
+      if (!kitchenOpen) return;
+      const kitchenModal = $("kitchen-modal");
+      if (kitchenModal) kitchenModal.hidden = false;
+      const can = !!(data.your_turn && k.at_kitchen);
+      const meta = $("kitchen-meta");
+      if (meta) {
+        const lvl = k.cooking_level || 0;
+        const bonus = k.slow_bonus || 0;
+        meta.textContent = "Cooking level " + lvl + ". Cooked dishes give +" + bonus + " slow energy (+1 per 2 levels, up to +5).";
+      }
+      const stove = $("kitchen-stove");
+      if (stove) {
+        stove.innerHTML = "";
+        if (!k.stove_fueled) {
+          const hint = document.createElement("p");
+          hint.className = "shop-empty";
+          hint.textContent = "The stove needs wood before you can cook today. Load wood from your backpack.";
+          stove.appendChild(hint);
+          if (can) {
+            const load = document.createElement("button");
+            load.type = "button";
+            load.className = "btn";
+            load.textContent = "Load wood (1 wood, " + energyTimeLabel((data.fuel_stove_energy != null) ? data.fuel_stove_energy : 5, data.fuel_stove_minutes) + ")";
+            load.addEventListener("click", function () { actCmd("fuel stove"); });
+            stove.appendChild(load);
+          }
+        }
+      }
+      // Drop pot items you no longer carry.
+      const have = {};
+      (k.toss || []).forEach(function (t) { have[t.id] = t.count; });
+      Object.keys(kitchenPot).forEach(function (id) {
+        if (!(have[id] > 0)) delete kitchenPot[id];
+        else if (kitchenPot[id] > have[id]) kitchenPot[id] = have[id];
+      });
+      const bag = $("kitchen-backpack");
+      if (bag) {
+        bag.innerHTML = "";
+        const label = document.createElement("p");
+        label.className = "shop-empty";
+        label.textContent = (k.toss || []).length ? "Backpack ingredients (click to toss one in):" : "No cooking ingredients in your backpack.";
+        bag.appendChild(label);
+        (k.toss || []).forEach(function (t) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "btn kitchen-chip";
+          const img = document.createElement("img");
+          img.src = itemIconSrc(t.id);
+          img.alt = "";
+          b.appendChild(img);
+          const left = t.count - (kitchenPot[t.id] || 0);
+          b.appendChild(document.createTextNode(kitchenItemLabel(t.id) + " ×" + left));
+          b.disabled = left <= 0;
+          b.addEventListener("click", function () {
+            kitchenPot[t.id] = (kitchenPot[t.id] || 0) + 1;
+            renderKitchen(lastData || data);
+          });
+          bag.appendChild(b);
+        });
+      }
+      const pot = $("kitchen-pot");
+      if (pot) {
+        pot.innerHTML = "";
+        const inPot = Object.keys(kitchenPot).filter(function (id) { return kitchenPot[id] > 0; });
+        if (!inPot.length) {
+          const e = document.createElement("span");
+          e.className = "empty";
+          e.textContent = "The pot is empty.";
+          pot.appendChild(e);
+        }
+        inPot.forEach(function (id) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "btn kitchen-chip";
+          b.title = "Take one back out";
+          const img = document.createElement("img");
+          img.src = itemIconSrc(id);
+          img.alt = "";
+          b.appendChild(img);
+          b.appendChild(document.createTextNode(kitchenItemLabel(id) + " ×" + kitchenPot[id] + " ✕"));
+          b.addEventListener("click", function () {
+            kitchenPot[id] -= 1;
+            if (kitchenPot[id] <= 0) delete kitchenPot[id];
+            renderKitchen(lastData || data);
+          });
+          pot.appendChild(b);
+        });
+      }
+      const prev = kitchenPreview(k);
+      const prevEl = $("kitchen-preview");
+      const cookBox = $("kitchen-cook");
+      if (prevEl) prevEl.textContent = "";
+      if (cookBox) cookBox.innerHTML = "";
+      function cookBtn(cmd, label, primary) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = primary ? "btn primary" : "btn";
+        b.textContent = label;
+        b.disabled = !can;
+        b.addEventListener("click", function () {
+          kitchenPot = {};
+          actCmd(cmd);
+        });
+        cookBox.appendChild(b);
+      }
+      if (prev.kind === "empty") {
+        if (prevEl) prevEl.textContent = "Toss something in to see what it makes.";
+      } else if (prev.kind === "stove") {
+        if (prevEl) prevEl.textContent = prev.names
+          ? ("That would be " + prev.names.join(" or ") + ", but the stove needs wood first.")
+          : "The stove needs wood before you can cook.";
+      } else if (prev.kind === "soup") {
+        if (prevEl) prevEl.textContent = "No recipe matches. This makes " + (prev.soup.name || "ingredient soup") + ".";
+        cookBtn("cook " + kitchenTossText(), "Cook " + (prev.soup.name || "ingredient soup"), true);
+      } else if (prev.kind === "choice") {
+        if (prevEl) prevEl.textContent = "That could be " + prev.matches.map(function (m) { return m.name; }).join(" or ") + ". Choose one.";
+        prev.matches.forEach(function (m) {
+          const word = m.id.indexOf("sashimi") >= 0 ? "sashimi" : (m.id.indexOf("grilled") >= 0 ? "grilled" : "");
+          cookBtn((word ? ("cook " + word + " ") : "cook ") + kitchenTossText(), "Cook " + m.name, true);
+        });
+      } else if (prev.kind === "dish") {
+        const known = prev.recipe.known;
+        if (prevEl) {
+          prevEl.textContent = "This makes " + prev.recipe.name + "." + (known ? "" : " A new recipe for you!");
+        }
+        cookBtn("cook " + kitchenTossText(), "Cook " + prev.recipe.name, true);
+      }
+      const ready = $("kitchen-ready");
+      const search = $("kitchen-search");
+      if (ready) {
+        ready.innerHTML = "";
+        const q = search ? String(search.value || "").trim().toLowerCase() : "";
+        const list = (k.ready || []).filter(function (r) {
+          return !q || String(r.name || r.id).toLowerCase().indexOf(q) >= 0;
+        });
+        if (!list.length) {
+          const e = document.createElement("p");
+          e.className = "shop-empty";
+          e.textContent = q ? "Nothing you can make right now matches that." : (
+            k.stove_fueled ? "Nothing you know how to cook is in your backpack right now." : "Nothing you can cook without the stove is in your backpack right now."
+          );
+          ready.appendChild(e);
+        }
+        list.forEach(function (r) {
+          const row = document.createElement("div");
+          row.className = "recipe-entry";
+          const head = document.createElement("div");
+          head.className = "recipe-entry-head";
+          const icon = document.createElement("img");
+          icon.src = itemIconSrc(r.id);
+          icon.alt = r.name || r.id;
+          head.appendChild(icon);
+          const title = document.createElement("b");
+          title.textContent = r.name || r.id;
+          head.appendChild(title);
+          row.appendChild(head);
+          if (can) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "btn";
+            b.textContent = "Cook";
+            b.addEventListener("click", function () { actCmd("cook " + r.id); });
+            row.appendChild(b);
+          }
+          ready.appendChild(row);
+        });
+      }
+    }
+
     function openTable() {
       tableOpen = true;
       const modal = $("table-modal");
@@ -6143,6 +6427,10 @@ PAGE = r"""<!DOCTYPE html>
         }
         if (tableOpen) {
           closeTable();
+          return;
+        }
+        if (kitchenOpen) {
+          closeKitchen();
           return;
         }
         if (chestOpen) {
@@ -6387,13 +6675,7 @@ PAGE = r"""<!DOCTYPE html>
         const data = lastData || {};
         const legal = data.actions || [];
         if (data.at_kitchen) {
-          const book = $("recipe-book");
-          if (book) { book.hidden = false; book.open = true; }
-          if (!data.stove_fueled) {
-            showToast("The stove needs wood first. Load wood from your backpack.", true);
-          } else {
-            showToast("The kitchen. Open the recipe book to cook.", true);
-          }
+          openKitchen();
           return;
         }
         if (data.at_chest || data.at_chest_site) {
@@ -6453,6 +6735,14 @@ PAGE = r"""<!DOCTYPE html>
     if (invBackdrop) invBackdrop.addEventListener("click", function () { closeInventory(); });
     const openTableBtn = $("open-table");
     if (openTableBtn) openTableBtn.addEventListener("click", function () { openTable(); });
+    const openKitchenBtn = $("open-kitchen");
+    if (openKitchenBtn) openKitchenBtn.addEventListener("click", function () { openKitchen(); });
+    const closeKitchenBtn = $("kitchen-close");
+    if (closeKitchenBtn) closeKitchenBtn.addEventListener("click", function () { closeKitchen(); });
+    const kitchenBackdrop = $("kitchen-backdrop");
+    if (kitchenBackdrop) kitchenBackdrop.addEventListener("click", function () { closeKitchen(); });
+    const kitchenSearch = $("kitchen-search");
+    if (kitchenSearch) kitchenSearch.addEventListener("input", function () { renderKitchen(lastData); });
     const closeTableBtn = $("table-close");
     if (closeTableBtn) closeTableBtn.addEventListener("click", function () { closeTable(); });
     const tableBackdrop = $("table-backdrop");
@@ -6504,6 +6794,11 @@ PAGE = r"""<!DOCTYPE html>
     initStreamerControl();
     initLogExport();
     restoreRecentNotesOpen();
+    if (JOURNAL_PARAM) {
+      journalOpen = true;
+      const jm = $("journal-modal");
+      if (jm) jm.hidden = false;
+    }
     poll();
     pollTimer = setInterval(poll, 1500);
   </script>
@@ -6868,8 +7163,11 @@ def _recipe_book_payload(state: dict, crops: dict, rules: dict | None, player: s
     from cabin import player_at_cabin_tile
     at_kitchen = bool(player and player_at_cabin_tile(state, player, "kitchen"))
     pack_counts = pack_item_counts(state, player, rules)
-    for rec_id in discovered_recipe_ids(state, rules):
+    from kitchen import known_recipe_ids
+    for rec_id in known_recipe_ids(state, player, rules):
         rec = recs.get(rec_id) or {}
+        if rec.get("toss_only"):
+            continue
         rows = recipe_ingredient_rows(rec, pack_counts, crops, rules)
         sell = rec.get("sell_price") if recipe_is_sellable(rec_id, rec) else None
         eat = rec.get("eat_energy")
@@ -7184,6 +7482,7 @@ def api_payload(
         "tools": _tool_shop_catalog(state, rules),
         "recipe_book": _recipe_book_payload(state, crops, rules, viewer),
         "fish_book": __import__("fishing").book_pages(state, rules),
+        "kitchen": __import__("kitchen").kitchen_payload(state, crops, rules, viewer),
         "at_pond": bool(viewer and __import__("fishing").at_pond(state, viewer)),
         "pond_note": __import__("fishing").pond_summary(state, viewer, rules),
         "fish_blocker": (__import__("fishing").fish_blocker(state, viewer, rules) if viewer else None),

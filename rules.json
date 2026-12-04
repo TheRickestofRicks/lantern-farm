@@ -45,10 +45,46 @@
     "repair_elevator": 10,
     "ride_elevator": 5
   },
+  "cooking": {
+    "recipe_levels": {
+      "strawberry_jam": 0,
+      "kabocha_soup": 0,
+      "roasted_chestnuts": 1,
+      "pumpkin_soup": 1,
+      "bread_and_butter": 1,
+      "root_stew": 1,
+      "onion_soup": 2,
+      "mushroom_soup": 2,
+      "strawberry_milk": 2,
+      "dandelion_tea": 2,
+      "jam_toast": 3,
+      "buttered_kabocha": 3,
+      "roasted_potatoes": 3,
+      "garden_salad": 3,
+      "garden_soup": 4,
+      "rhubarb_jam": 4,
+      "asparagus_and_peas": 5,
+      "succotash": 5,
+      "creamed_spinach": 5,
+      "three_sisters": 6,
+      "kabocha_cream_soup": 6,
+      "rhubarb_strawberry_jam": 6,
+      "small_fish_sashimi": 7,
+      "grilled_small_fish": 7,
+      "protein_fish_sashimi": 8,
+      "grilled_protein_fish": 8,
+      "small_fish_chowder": 8,
+      "fatty_fish_sashimi": 9,
+      "grilled_fatty_fish": 9,
+      "protein_fish_chowder": 9,
+      "fatty_fish_chowder": 10
+    }
+  },
   "weeds": {
     "min_new_per_day": 1,
     "max_new_per_day": 2,
-    "eligible": "tilled_or_planted"
+    "eligible": "tilled_or_planted",
+    "pluck_keep_chance": 50
   },
   "weather": {
     "guaranteed_aurora": ["winter"],
@@ -570,6 +606,32 @@
       "eat_fast": 30,
       "eat_slow": 50,
       "eat_crash": 0
+    },
+    "dandelion_tea": {
+      "name": "dandelion tea",
+      "name_plural": "cups of dandelion tea",
+      "ingredients": {
+        "dandelion": 2
+      },
+      "sell_price": 0,
+      "sellable": false,
+      "description": "Two dandelions steeped on the stove. A gentle cup, mostly slow energy.",
+      "eat_energy": 6,
+      "eat_fast": 1,
+      "eat_slow": 5,
+      "eat_crash": 0
+    },
+    "ingredient_soup": {
+      "name": "ingredient soup",
+      "name_plural": "bowls of ingredient soup",
+      "toss_only": true,
+      "sell_price": 0,
+      "sellable": false,
+      "description": "Whatever went in the pot, simmered together. Thin and weak, but it is still a cooked dish.",
+      "eat_energy": 6,
+      "eat_fast": 2,
+      "eat_slow": 4,
+      "eat_crash": 0
     }
   },
   "fertilizers": {
@@ -882,6 +944,11 @@
       "ring": 50,
       "energy_per_xp": 2,
       "runestone": 5
+    },
+    "cooking": {
+      "dish": 5,
+      "soup": 2,
+      "discover": 5
     }
   },
   "creation": {

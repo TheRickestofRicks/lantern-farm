@@ -102,6 +102,7 @@ waitFor(() => {
     chestOpen: visible("chest-modal"),
     tableOpen: visible("table-modal"),
     recipeOpen: !!(book && book.open && !book.hidden),
+    kitchenOpen: visible("kitchen-modal"),
     endConfirmShown: !!(endEl && !endEl.hidden),
     endConfirmText: (endEl && !endEl.hidden) ? (endEl.textContent || "") : "",
     toast: (toast && toast.textContent) || "",

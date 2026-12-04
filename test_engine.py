@@ -3088,6 +3088,7 @@ class ArtPackAndPage(unittest.TestCase):
             "largemouth_bass", "sturgeon", "perch", "carp", "pike", "salmon",
             "smelt", "burbot", "lake_trout", "aurora_char",
             "prairie_crocus", "dandelion",
+            "dandelion_tea", "ingredient_soup",
         }
         self.assertEqual(set(items), expected)
         for key, rel in items.items():
@@ -7066,6 +7067,9 @@ class ShopChestWebUi(unittest.TestCase):
         set_player_place(state, P1, AREA_FARM, CABIN_ROW, CABIN_COL)
         inside(state, P1, "kitchen")
         stoke_stove(state)
+        from inventory import add_to_pack
+        add_to_pack(state, P1, "strawberry", 3, rules)
+        add_to_pack(state, P1, "sugar", 1, rules)
         payload = web.api_payload(state, crops, player=P1)
         book = list(payload.get("recipe_book") or [])
         book.append({
@@ -7082,9 +7086,11 @@ class ShopChestWebUi(unittest.TestCase):
         self.assertFalse(data.get("shopBackpackDropPresent"))
         self.assertFalse(data.get("shopKitchenPresent"))
         self.assertRegex((data.get("shopText") or "").lower(), r"sugar")
+        # LUM-119: the sidebar recipe book is gone; the kitchen popup offers Cook.
+        self.assertTrue(data.get("sidebarRecipeHidden"), data.get("sidebarRecipeHidden"))
         self.assertTrue(
-            any((t or "").strip().lower() == "craft" for t in (data.get("recipeCraftButtons") or [])),
-            "recipe book should still offer Craft: " + repr(data.get("recipeCraftButtons")),
+            any((t or "").strip().lower() == "cook" for t in (data.get("kitchenCookButtons") or [])),
+            "kitchen popup should offer Cook: " + repr(data.get("kitchenCookButtons")),
         )
 
     def test_shop_cards_show_growing_seasons_and_days_left_in_late_summer(self):
@@ -13125,8 +13131,9 @@ class MainRoundCreationInventoryAndSkills(unittest.TestCase):
         self.assertIn('id="crafting-book"', html)
         self.assertIn("function renderCraftingBook(", html)
         self.assertIn("const show = !!(data && data.at_table);", html)
-        # Recipe book visibility is unchanged: chest or kitchen only.
-        self.assertIn("const show = !!(data.at_chest || data.at_kitchen);", html)
+        # LUM-119: the sidebar recipe book is gone; cooking moved to the kitchen popup.
+        self.assertIn('id="kitchen-modal"', html)
+        self.assertIn("function renderKitchen(", html)
 
         # Off the table (kitchen): recipe book present, crafting menu hidden.
         inside(self.state, P1, "kitchen")
@@ -13334,7 +13341,7 @@ class MainRoundCreationInventoryAndSkills(unittest.TestCase):
         self.assertTrue(view["skills"]["mining"]["capped"])
         self.assertEqual(view["level_cap"], 10)
         self.assertEqual(view["overall_level"], 10)
-        self.assertEqual(view["overall_cap"], 70)
+        self.assertEqual(view["overall_cap"], 80)
 
     def test_overall_level_is_the_sum_of_skill_levels_capped_at_seventy(self):
         from xp import (
@@ -13343,14 +13350,15 @@ class MainRoundCreationInventoryAndSkills(unittest.TestCase):
         from creation import enchant_info, ENCHANT_NIMBLE
         import web
 
-        self.assertEqual(len(SKILLS), 7)
+        self.assertEqual(len(SKILLS), 8)  # cooking added (LUM-119)
         self.assertIn("fishing", SKILLS)
         self.assertIn("magic", SKILLS)
-        self.assertEqual(overall_cap(self.rules), 70)
+        self.assertIn("cooking", SKILLS)
+        self.assertEqual(overall_cap(self.rules), 80)
         self.assertEqual(overall_level(self.state, P1, self.rules), 0)
         view = xp_view(self.state, P1, self.rules)
         self.assertEqual(view["overall_level"], 0)
-        self.assertEqual(view["overall_cap"], 70)
+        self.assertEqual(view["overall_cap"], 80)
         # One skill at the cap (2500 XP) plus six at 0 is overall 10 — Nimble's requirement.
         grant_xp(self.state, P1, "mining", 2500, self.rules)
         self.assertEqual(skill_level(self.state, P1, "mining", self.rules), 10)
@@ -13358,7 +13366,7 @@ class MainRoundCreationInventoryAndSkills(unittest.TestCase):
         self.assertEqual(int(enchant_info(ENCHANT_NIMBLE, self.rules).get("overall_level") or 0), 10)
         html = web.PAGE
         self.assertIn('textContent = "Overall level " + (xp.overall_level ?? 0) + "/" + cap', html)
-        self.assertIn("xp.overall_cap || 70", html)
+        self.assertIn("xp.overall_cap || 80", html)
 
     def test_aurora_is_rare_accurate_and_counts_as_clear(self):
         from engine import (
@@ -13720,7 +13728,8 @@ class EHotkeyInteractOnly(unittest.TestCase):
         cooked = self._run(payload, html, "kitchen_cook")
         self.assertNotIn("leave cabin", cooked["commands"])
         self.assertNotIn("fuel stove", cooked["commands"])
-        self.assertTrue(cooked["recipeOpen"], cooked)
+        self.assertTrue(cooked["kitchenOpen"], cooked)
+        self.assertFalse(cooked["recipeOpen"], cooked)
 
     def test_e_at_the_creation_table_opens_the_table(self):
         payload, html = self._payload_on("table")
@@ -18319,12 +18328,12 @@ class MagicSkill20261203(unittest.TestCase):
         from xp import grant_xp
         grant_xp(self.state, P1, "magic", 50, self.rules)
         look = describe_state(self.state, self.crops, viewer=P1)
-        self.assertIn("Skills (overall 1/70):", look)
+        self.assertIn("Skills (overall 1/80):", look)
         self.assertIn("magic 1 (50 XP, 50 to next)", look)
-        self.assertIn("Magic is the seventh skill", look)
+        self.assertIn("Magic is one of eight skills", look)
         payload = web.api_payload(self.state, self.crops, player=P1)
         self.assertEqual(payload["inventory"]["xp"]["skills"]["magic"]["level"], 1)
-        self.assertEqual(payload["inventory"]["xp"]["overall_cap"], 70)
+        self.assertEqual(payload["inventory"]["xp"]["overall_cap"], 80)
         self.assertIn('"fishing", "magic", "combat"', web.PAGE)
 
     def test_nimble_and_travel_thresholds_are_unchanged_out_of_seventy(self):
@@ -19133,7 +19142,7 @@ class RecipeGaps20261203(unittest.TestCase):
             self.assertEqual(recs[dish].get("sell_price"), sell, dish)
             self.assertEqual(bool(recs[dish].get("sellable")), dish == "rhubarb_jam", dish)
             self.assertFalse(recs[dish].get("no_stove"), dish)
-        self.assertEqual(len(recs), 31)
+        self.assertEqual(len(recs), 33)  # + dandelion tea and ingredient soup (LUM-119)
 
     def test_three_sisters_is_hearty_but_never_beats_kabocha_cream_soup_and_differs_from_succotash(self):
         from inventory import item_satiety, recipes
@@ -19163,7 +19172,7 @@ class RecipeGaps20261203(unittest.TestCase):
         from inventory import recipes, ingredient_group_items
         used = set()
         for rec in recipes(self.rules).values():
-            for key in rec["ingredients"]:
+            for key in rec.get("ingredients") or {}:
                 used.update(ingredient_group_items(key) or (key,))
         for crop in self.crops["crops"]:
             self.assertIn(crop, used, crop)
@@ -19979,8 +19988,12 @@ class FarmDandelions(unittest.TestCase):
         self.assertIn("sunny yellow dandelion", msg)
         self.assertTrue(pack_has(self.state, P2, "dandelion", 1, self.rules))
 
-    def test_pluck_young_gives_one_and_grown_gives_two(self):
+    def _set_keep(self, chance):
+        self.rules.setdefault("weeds", {})["pluck_keep_chance"] = chance
+
+    def test_pluck_keeps_dandelions_when_the_root_holds(self):
         from inventory import pack_has
+        self._set_keep(100)
         till(self.state, self.crops, 1, 1)
         tile = self.state["tiles"][0][0]
         tile["weed"] = {"kind": "dandelion", "appeared_day": 1}
@@ -20003,6 +20016,39 @@ class FarmDandelions(unittest.TestCase):
         self.assertTrue(ok, msg)
         self.assertIn("1G", msg)
 
+    def test_pluck_root_breaks_off_clears_the_weed_but_gives_nothing(self):
+        from inventory import pack_has
+        from engine import tile_has_weed
+        self._set_keep(0)
+        till(self.state, self.crops, 1, 1)
+        tile = self.state["tiles"][0][0]
+        stand(self.state, P1, 1, 1)
+        for weedy in (False, True):
+            tile["weed"] = {"kind": "dandelion", "appeared_day": 1}
+            tile["weedy"] = weedy
+            ok, msg = do_action(self.state, self.crops, "pluck 1 1", player=P1, rules=self.rules)
+            self.assertTrue(ok, msg)
+            self.assertIn("root breaks off", msg)
+            self.assertFalse(tile_has_weed(tile))
+            self.assertFalse(tile.get("weedy"))
+        self.assertFalse(pack_has(self.state, P1, "dandelion", 1, self.rules))
+
+    def test_pluck_rolls_each_dandelion_separately_at_fifty_percent(self):
+        from engine import _dandelion_pluck_yield, load_rules
+        rules = load_rules()
+        self.assertEqual(int(rules["weeds"]["pluck_keep_chance"]), 50)
+        state = {"weather_seed": 12345, "day": 7}
+        young = [_dandelion_pluck_yield(state, 1, rules) for _ in range(2000)]
+        self.assertEqual(set(young), {0, 1})
+        grown = [_dandelion_pluck_yield(state, 2, rules) for _ in range(4000)]
+        self.assertEqual(set(grown), {0, 1, 2})
+        # About a quarter each for 0 and 2, about a half for 1 when the two rolls are independent.
+        share2 = grown.count(2) / len(grown)
+        share1 = grown.count(1) / len(grown)
+        self.assertTrue(0.20 < share2 < 0.30, share2)
+        self.assertTrue(0.45 < share1 < 0.55, share1)
+        self.assertTrue(0.45 < young.count(1) / len(young) < 0.55)
+
     def test_migrate_existing_weeds_become_dandelions(self):
         from engine import migrate_weeds_to_dandelions
         till(self.state, self.crops, 1, 1)
@@ -20016,6 +20062,159 @@ class FarmDandelions(unittest.TestCase):
         self.assertTrue(self.state["tiles"][0][1]["weedy"])
         # A second pass is a no-op.
         self.assertFalse(migrate_weeds_to_dandelions(self.state))
+
+class KitchenCraftingWindow(unittest.TestCase):
+    """LUM-119: kitchen popup, tossing, ingredient soup, cooking skill, dandelion tea."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        self.state["current_player"] = P1
+        inside(self.state, P1, "kitchen")
+        stoke_stove(self.state)
+        self.state["players"][P1]["energy"] = 100
+
+    def _pack(self, item, n):
+        from inventory import add_to_pack
+        add_to_pack(self.state, P1, item, n, self.rules)
+
+    def _has(self, item, n=1):
+        from inventory import pack_has
+        return pack_has(self.state, P1, item, n, self.rules)
+
+    def _cook(self, cmd):
+        return do_action(self.state, self.crops, cmd, player=P1, rules=self.rules)
+
+    def _cooking_xp(self):
+        from xp import player_xp_map
+        return player_xp_map(self.state, P1)["cooking"]
+
+    def test_tossing_two_dandelions_makes_dandelion_tea(self):
+        from inventory import item_satiety
+        self.assertEqual(item_satiety("dandelion_tea", self.crops, self.rules)[:2], (1, 5))
+        self._pack("dandelion", 2)
+        ok, msg = self._cook("cook 2 dandelion")
+        self.assertTrue(ok, msg)
+        self.assertTrue(self._has("dandelion_tea"), msg)
+        self.assertFalse(self._has("dandelion"))
+        self.assertIn("New recipe", msg)
+        # dish 5 + discover 5
+        self.assertEqual(self._cooking_xp(), 10)
+
+    def test_a_dandelion_is_edible_raw_for_one_fast_and_one_slow(self):
+        from inventory import item_satiety
+        self.assertEqual(item_satiety("dandelion", self.crops, self.rules)[:2], (1, 1))
+        self._pack("dandelion", 1)
+        before = int(self.state["players"][P1].get("slow_energy") or 0)
+        ok, msg = self._cook("eat dandelion")
+        self.assertTrue(ok, msg)
+        self.assertEqual(int(self.state["players"][P1].get("slow_energy") or 0), before + 1)
+        self.assertNotIn("from cooking", msg)
+
+    def test_tossing_a_mismatch_makes_ingredient_soup(self):
+        from inventory import item_satiety
+        self.assertEqual(item_satiety("ingredient_soup", self.crops, self.rules)[:2], (2, 4))
+        self._pack("dandelion", 1)
+        ok, msg = self._cook("cook 1 dandelion")
+        self.assertTrue(ok, msg)
+        self.assertTrue(self._has("ingredient_soup"), msg)
+        self.assertEqual(self._cooking_xp(), 2)
+        self.assertNotIn("ingredient_soup", self.state.get("discovered_recipes") or [])
+
+    def test_tossing_three_dandelions_is_not_tea(self):
+        self._pack("dandelion", 3)
+        ok, msg = self._cook("cook 3 dandelion")
+        self.assertTrue(ok, msg)
+        self.assertTrue(self._has("ingredient_soup"), msg)
+        self.assertFalse(self._has("dandelion_tea"))
+
+    def test_ingredient_soup_needs_the_stove(self):
+        self.state["stove_fueled"] = False
+        self._pack("dandelion", 1)
+        ok, msg = self._cook("cook 1 dandelion")
+        self.assertFalse(ok, msg)
+        self.assertIn("stove", msg)
+        self.assertTrue(self._has("dandelion"))
+        self.assertFalse(self._has("ingredient_soup"))
+
+    def test_ingredient_soup_cannot_be_crafted_by_name(self):
+        ok, msg = self._cook("craft ingredient soup")
+        self.assertFalse(ok, msg)
+
+    def test_tossing_an_unknown_recipe_discovers_it_early(self):
+        from kitchen import known_recipe_ids
+        self.assertNotIn("onion_soup", known_recipe_ids(self.state, P1, self.rules))
+        self._pack("onion", 1)
+        self._pack("milk", 1)
+        ok, msg = self._cook("cook 1 onion, 1 milk")
+        self.assertTrue(ok, msg)
+        self.assertTrue(self._has("onion_soup"), msg)
+        self.assertIn("onion_soup", self.state.get("discovered_recipes") or [])
+
+    def test_one_small_fish_offers_sashimi_or_grilled(self):
+        self._pack("minnow", 1)
+        ok, msg = self._cook("cook 1 minnow")
+        self.assertFalse(ok, msg)
+        self.assertIn("Choose", msg)
+        self.assertTrue(self._has("minnow"))
+        ok, msg = self._cook("cook sashimi 1 minnow")
+        self.assertTrue(ok, msg)
+        self.assertTrue(self._has("small_fish_sashimi"), msg)
+
+    def test_cooking_level_learns_recipes(self):
+        from kitchen import known_recipe_ids
+        from xp import grant_xp
+        self.assertNotIn("dandelion_tea", known_recipe_ids(self.state, P1, self.rules))
+        grant_xp(self.state, P1, "cooking", 100, self.rules)  # level 2
+        self.assertIn("dandelion_tea", known_recipe_ids(self.state, P1, self.rules))
+        self.assertNotIn("wild_berry_jam", known_recipe_ids(self.state, P1, self.rules))
+
+    def test_cooked_dishes_get_slow_bonus_from_cooking_level(self):
+        from kitchen import cooking_slow_bonus
+        from xp import grant_xp
+        grant_xp(self.state, P1, "cooking", 350, self.rules)  # level 4
+        self.assertEqual(cooking_slow_bonus(self.state, P1, self.rules), 2)
+        grant_xp(self.state, P1, "cooking", 2500, self.rules)
+        self.assertEqual(cooking_slow_bonus(self.state, P1, self.rules), 5)
+        self._pack("dandelion_tea", 1)
+        before = int(self.state["players"][P1].get("slow_energy") or 0)
+        ok, msg = self._cook("eat dandelion tea")
+        self.assertTrue(ok, msg)
+        self.assertEqual(int(self.state["players"][P1].get("slow_energy") or 0), before + 5 + 5)
+        self.assertIn("+5 from cooking", msg)
+
+    def test_cooking_costs_craft_energy(self):
+        from engine import energy_cost
+        self._pack("dandelion", 2)
+        before = int(self.state["players"][P1]["energy"])
+        ok, msg = self._cook("cook 2 dandelion")
+        self.assertTrue(ok, msg)
+        self.assertEqual(int(self.state["players"][P1]["energy"]), before - energy_cost("craft", self.rules))
+
+    def test_kitchen_popup_and_journal_fish_tab_markup(self):
+        import web
+        html = web.render_page(viewer=P1)
+        self.assertIn('id="kitchen-modal"', html)
+        self.assertIn('id="open-kitchen"', html)
+        self.assertIn('id="kitchen-search"', html)
+        self.assertIn('<details class="recipe-book" id="recipe-book" hidden>', html)
+        self.assertIn('<details class="recipe-book" id="fish-book" hidden>', html)
+        self.assertIn('"fish"', html)
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        self.assertTrue(payload["kitchen"]["at_kitchen"])
+        self.assertIn("pot_rules", payload["kitchen"])
+
+    def test_migration_adds_cooking_xp_and_pluck_counter(self):
+        from engine import migrate_state
+        for slot in self.state["players"].values():
+            slot["xp"].pop("cooking", None)
+        self.state.pop("pluck_seq", None)
+        self.assertTrue(migrate_state(self.state, self.rules))
+        for slot in self.state["players"].values():
+            self.assertEqual(slot["xp"]["cooking"], 0)
+        self.assertEqual(self.state["pluck_seq"], 0)
+
 
 class PorchLight(unittest.TestCase):
     """LUM-132: porch lantern, softened homesickness, and the Lantern's Beckon."""

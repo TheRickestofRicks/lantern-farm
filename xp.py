@@ -45,9 +45,14 @@ DEFAULT_XP = {
         "ring": 50,
         "energy_per_xp": 2,
     },
+    "cooking": {
+        "dish": 5,
+        "soup": 2,
+        "discover": 5,
+    },
 }
 
-SKILLS = ("mining", "woodcutting", "farming", "combat", "foraging", "fishing", "magic")
+SKILLS = ("mining", "woodcutting", "farming", "combat", "foraging", "fishing", "magic", "cooking")
 
 # Cumulative XP thresholds for levels 0 through 10. The old curve (level 1 = 0 XP)
 # is offset by one; a final 500 XP step (the last existing gap) makes level 10 2500.
@@ -335,12 +340,12 @@ def skill_level(state: dict, player: str | None, skill: str, rules: dict | None 
 
 
 def overall_cap(rules: dict | None = None) -> int:
-    """Maximum overall level: skill cap times the number of skills (10 x 7 = 70)."""
+    """Maximum overall level: skill cap times the number of skills (10 x 8 = 80)."""
     return level_cap(rules) * len(SKILLS)
 
 
 def overall_level(state: dict, player: str | None, rules: dict | None = None) -> int:
-    """Sum of the seven skill levels, starting at 0 and capped at 70."""
+    """Sum of the eight skill levels, starting at 0 and capped at 80."""
     total = sum(skill_level(state, player, skill, rules) for skill in SKILLS)
     return min(max(0, total), overall_cap(rules))
 

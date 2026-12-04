@@ -385,6 +385,7 @@ Priority: tracked in the Priorities table.
 
 - Cooking moves into its own window instead of the sidebar.
 - Recipe search inside that window.
+- **In (2026-12-04, LUM-119):** using the kitchen opens a cooking popup like the crafting table's, with a search box. It lists only the recipes you know and can make right now. Ingredients can be tossed into the pot: an exact recipe makes that dish (and discovers it if it was new), anything else makes ingredient soup. Cooking is a skill; recipes are learned by cooking level, and cooked dishes give +1 slow per 2 cooking levels, up to +5. The fish book moved into a Fish book tab in the Journal. The pantry upgrade is still open.
 - Pantry: a kitchen upgrade built for 10 wood that adds storage to the kitchen. Cooking pulls ingredients from the pantry automatically, so they don't have to be in the backpack.
 
 ## Idea: wood and stone at the honour store (Rick, 2026-11-28)
@@ -700,6 +701,7 @@ Priority: tracked in the Priorities table.
 
 - **Not every weed is bad.** Some weeds that sprout on farm plots are dandelions. Pluck them and they go into the backpack instead of vanishing.
 - **Uses:** eat raw for a tiny energy bonus, brew dandelion root tea at the kitchen (a cheaper cousin of herbal tea), or add to salad recipes.
+- **Dandelion food (In, 2026-12-04):** a dandelion is edible raw (+1 fast, +1 slow). Dandelion tea is a kitchen recipe of 2 dandelions (+1 fast, +5 slow, plus the cooking bonus; there is no water item). To avoid a flood of dandelions, each dandelion on a plucked plant has a 50% chance to be kept, because sometimes the root breaks off: a young plant gives 0 or 1, a grown one 0 to 2. The plot is cleared either way.
 - **Sprite reuse.** The old weed sprite retires from the farm and becomes wildflowers in the hills.
 - **Wildflowers are rare (2026-11-28).** Each wildflower blooms once, in one specific season, and only in a few spots, so finding one feels special.
 - **Prairie crocus is the first wildflower.** Soft lavender, it blooms in early spring, sometimes through the last snow. It needs working mechanics: it can be found and picked as a wildflower, and it can be given as a gift.

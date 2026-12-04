@@ -2681,6 +2681,7 @@ def fresh_state(crops: dict | None = None, weather_seed: int | None = None, rule
         "journal": empty_journal(1),
         "migrated_runner_from": True,
         "discovered_recipes": ["strawberry_jam", "kabocha_soup"],
+        "pluck_seq": 0,
         "chest_built": False,
         "cellar_built": False,
         "starting_goods_placed": False,
@@ -2827,8 +2828,9 @@ def serialize_state(state: dict) -> str:
     """Pretty JSON, except the event log: one compact entry per line so a year of play stays small."""
     log = state.get("event_log")
     if not isinstance(log, list) or not log:
-        return json.dumps(state, indent=2, ensure_ascii=False) + "\n"
-    rest = {k: v for k, v in state.items() if k != "event_log"}
+        clean = {k: v for k, v in state.items() if k != "_discovered_before_action"}
+        return json.dumps(clean, indent=2, ensure_ascii=False) + "\n"
+    rest = {k: v for k, v in state.items() if k not in ("event_log", "_discovered_before_action")}
     head = json.dumps(rest, indent=2, ensure_ascii=False)
     lines = ",\n".join(
         "    " + json.dumps(e, ensure_ascii=False, separators=(",", ":")) for e in log
@@ -3285,6 +3287,28 @@ def migrate_renamed_items(state: dict, rules: dict | None = None) -> bool:
     return changed
 
 
+def migrate_cooking_skill(state: dict) -> bool:
+    """LUM-119: every player gets a cooking XP entry (0), and the pluck roll counter exists."""
+    changed = False
+    players = state.get("players")
+    if isinstance(players, dict):
+        for slot in players.values():
+            if not isinstance(slot, dict):
+                continue
+            xp_map = slot.get("xp")
+            if not isinstance(xp_map, dict):
+                xp_map = {}
+                slot["xp"] = xp_map
+                changed = True
+            if "cooking" not in xp_map:
+                xp_map["cooking"] = 0
+                changed = True
+    if "pluck_seq" not in state:
+        state["pluck_seq"] = 0
+        changed = True
+    return changed
+
+
 def migrate_state(state: dict, rules: dict | None = None) -> bool:
     """Add turn/energy/weed fields to older saves. Returns True if the state changed."""
     rules = rules or load_rules()
@@ -3375,6 +3399,8 @@ def migrate_state(state: dict, rules: dict | None = None) -> bool:
         if porch.migrate_porch_light(state):
             changed = True
         if migrate_weeds_to_dandelions(state):
+            changed = True
+        if migrate_cooking_skill(state):
             changed = True
         return changed
     apply_new_day_turns(state, rules)
@@ -4853,8 +4879,35 @@ def sprout_and_age_weeds(state: dict, rules: dict | None = None) -> list[str]:
     return notes
 
 
+def _pluck_keep_chance(rules: dict | None = None) -> int:
+    cfg = (rules or {}).get("weeds") if isinstance(rules, dict) else None
+    try:
+        return max(0, min(100, int((cfg or {}).get("pluck_keep_chance", 50))))
+    except (TypeError, ValueError):
+        return 50
+
+
+def _dandelion_pluck_yield(state: dict, rolls: int, rules: dict | None = None) -> int:
+    """Each dandelion on the plant has a 50% chance to be kept; sometimes the root breaks off."""
+    seed = int(state.get("weather_seed") or 0)
+    day = int(state.get("day") or 0)
+    seq = int(state.get("pluck_seq") or 0)
+    chance = _pluck_keep_chance(rules)
+    got = 0
+    for _ in range(max(0, int(rolls))):
+        seq += 1
+        if weather_mix(seed, day, salt=0xDADA0000 ^ seq) % 100 < chance:
+            got += 1
+    state["pluck_seq"] = seq
+    return got
+
+
 def pluck(state: dict, crops: dict, row, col, player: str | None = None, rules: dict | None = None) -> tuple[bool, str]:
-    """Pull the dandelion on this plot. A young plant gives 1, a grown (weedy) one gives 2."""
+    """Pull the dandelion on this plot. Each dandelion has a 50% chance to be kept.
+
+    A young plant rolls once (0 or 1). A grown (weedy) plant rolls twice (0 to 2).
+    The weed is cleared either way.
+    """
     rules = rules or load_rules()
     r, c, err = parse_row_col(row, col)
     if err:
@@ -4868,10 +4921,18 @@ def pluck(state: dict, crops: dict, row, col, player: str | None = None, rules: 
         return False, f"That's the cabin ({here}). There are no dandelions on the porch."
     if not tile_has_weed(tile):
         return False, f"There's no dandelion to pluck at {here}."
-    n = 2 if tile.get("weedy") else 1
+    rolls = 2 if tile.get("weedy") else 1
     tile["weed"] = None
     tile["weedy"] = False
     tile["weedy_ticks"] = 0
+    n = _dandelion_pluck_yield(state, rolls, rules)
+    if n <= 0:
+        msg = (
+            f"{who(player, 'pluck', 'plucks')} the dandelion at {here}, "
+            "but the root breaks off and you get nothing."
+        )
+        log_append(state, msg, player)
+        return True, msg
     from inventory import give_or_drop_at_player, item_name
     packed, dropped, phrase = give_or_drop_at_player(state, player, "dandelion", n, rules)
     noun = item_name("dandelion", n, crops, rules, state=state)
@@ -6076,6 +6137,11 @@ def eat(
     from hills import player_hp, heal_hp
     from inventory import item_satiety
     fast, slow, crash = item_satiety(kind, crops, rules) or (restore, 0, 0)
+    cooking_bonus = 0
+    from kitchen import is_cooked_dish, cooking_slow_bonus
+    if is_cooked_dish(kind, rules):
+        cooking_bonus = cooking_slow_bonus(state, player, rules)
+        slow += cooking_bonus
     # Fast and slow energy both stop at the base cap (100, or 120 with a Ring of
     # Self-Reliance, less sleep debt). Wake bonuses may put energy above that at
     # dawn; food cannot add to them.
@@ -6115,7 +6181,8 @@ def eat(
     if crash > 0:
         bits.append(f"a sugar crash is coming (slow energy {new_pool})")
     elif slow > 0 and new_pool > pool:
-        bits.append(f"banks {new_pool - pool} slow energy ({new_pool}/{satiety_cfg(rules)['slow_cap']})")
+        extra = f", including +{cooking_bonus} from cooking" if cooking_bonus else ""
+        bits.append(f"banks {new_pool - pool} slow energy ({new_pool}/{satiety_cfg(rules)['slow_cap']}{extra})")
     if hp_gained:
         new_hp, cap_hp = player_hp(state, player, rules)
         bits.append(f"heals {hp_gained} HP ({new_hp}/{cap_hp})")
@@ -6977,7 +7044,7 @@ def discovered_recipe_ids(state: dict, rules: dict | None = None) -> list[str]:
     if isinstance(raw, list):
         for item in raw:
             key = str(item)
-            if key in recs and key not in found:
+            if key in recs and key not in found and not recs[key].get("toss_only"):
                 found.append(key)
     for item in STARTING_DISCOVERED_RECIPES:
         if item in recs and item not in found:
@@ -7010,6 +7077,8 @@ def ensure_discovered_recipes(state: dict, rules: dict | None = None) -> bool:
     counts = _cabin_item_counts(state, rules)
     for rec_id, rec in recs.items():
         if rec_id in found:
+            continue
+        if rec.get("toss_only"):
             continue
         if recipe_ingredients_met(rec, counts):
             found.append(rec_id)
@@ -7111,6 +7180,7 @@ def craft(state: dict, recipe, player: str, rules: dict | None = None, crops: di
             return False, hint
     if recipe_needs_stove(rec) and not stove_is_fueled(state):
         return False, "Load wood into the stove first. Take wood from the chest into your backpack, then stand at the kitchen and use: fuel stove"
+    discovered_before = list(state.get("_discovered_before_action") or discovered_recipe_ids(state, rules))
     ensure_discovered_recipes(state, rules)
     if not rec:
         names = ", ".join(
@@ -7118,7 +7188,10 @@ def craft(state: dict, recipe, player: str, rules: dict | None = None, crops: di
             for k in discovered_recipe_ids(state, rules)
         ) or "nothing yet"
         return False, f"Unknown recipe {recipe!r}. You can craft: {names}."
-    if key not in discovered_recipe_ids(state, rules):
+    from kitchen import known_recipe_ids
+    if rec.get("toss_only"):
+        return False, "Ingredient soup isn't a recipe. Toss ingredients that don't match a recipe and it makes ingredient soup."
+    if key not in known_recipe_ids(state, player, rules):
         return False, f"You haven't found that recipe yet."
     # Ingredients must be in the backpack. The chest is not drawn from
     # (a later pantry upgrade will sit beside the stove for that).
@@ -7212,7 +7285,17 @@ def craft(state: dict, recipe, player: str, rules: dict | None = None, crops: di
     from inventory import pack_has
     where = "the backpack" if pack_has(state, player, key, 1, rules) else "the chest"
     mark_recipe_discovered(state, key, rules)
+    # Holding the ingredients at the cabin can discover it in ensure above; that still counts as new.
+    discovered_new = key not in discovered_before
+    from kitchen import grant_cooking_xp
+    gained = grant_cooking_xp(state, player, "dish", rules)
+    if discovered_new:
+        gained += grant_cooking_xp(state, player, "discover", rules)
     msg = f"{display_name(player)} cooks {item_name(key, 1, crops, rules)} at the cabin ({where})."
+    if discovered_new:
+        msg += f" New recipe: {name}."
+    if gained:
+        msg += f" +{gained} cooking XP."
     log_append(state, msg, player)
     return True, msg
 
@@ -7655,7 +7738,10 @@ def legal_actions(
             from inventory import recipes as _all_recipes
             _recs = _all_recipes(rules)
             _fueled = stove_is_fueled(state)
-            for rec_id in discovered_recipe_ids(state, rules):
+            from kitchen import known_recipe_ids
+            for rec_id in known_recipe_ids(state, actor, rules):
+                if (_recs.get(rec_id) or {}).get("toss_only"):
+                    continue
                 if not (_fueled or not recipe_needs_stove(_recs.get(rec_id))):
                     continue
                 if recipe_is_craftable(state, rec_id, actor, rules, crops):
@@ -8670,6 +8756,8 @@ def _do_action_core(
 ) -> tuple[bool, str]:
     """Apply one command to the in-memory state. Does not load or save files."""
     rules = rules or load_rules()
+    # Recipes already known before this command (migrate can discover from cabin ingredients).
+    state["_discovered_before_action"] = list(discovered_recipe_ids(state, rules))
     migrate_state(state, rules)
     raw = strip_action_descriptor((command or "").strip())
     if not raw:
@@ -8899,6 +8987,28 @@ def _do_action_core(
         target = " ".join(a.lower() for a in args[1:] if a.lower() not in {"the", "cabin", "door"})
         if target in {"porch light", "porch lantern", "lantern", "porch"}:
             return porch.put_out_porch_light(state, actor, rules)
+    if verb == "cook":
+        from cabin import player_at_cabin_tile
+        if not player_at_cabin_tile(state, actor, "kitchen"):
+            return False, "Cook at the kitchen inside the cabin."
+        cost = energy_cost("craft", rules)
+        energy = int(player_slot(state, actor)["energy"])
+        if cost > energy:
+            return False, energy_short_message("craft", cost, energy, verb="cook")
+        from kitchen import cook_toss
+        choose = None
+        rest = list(args)
+        # Optional leading choice for sashimi vs grilled: "cook sashimi 1 minnow"
+        if rest and rest[0].lower() in {"sashimi", "grilled"}:
+            choose_word = rest[0].lower()
+            rest = rest[1:]
+        else:
+            choose_word = None
+        ok, msg = cook_toss(state, rest, actor, rules, crops, choose=choose_word)
+        if ok and cost:
+            player_slot(state, actor)["energy"] = energy - cost
+        return ok, msg
+
     if verb in {"take", "drop", "put", "stow", "craft"}:
         if verb in {"put", "stow"}:
             verb = "drop"

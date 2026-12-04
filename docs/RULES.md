@@ -342,7 +342,7 @@ The stall buys foraged goods (LUM-123, 2026-12-03): wild onion 8G, wild berry 10
 
 **Spring wildflowers (LUM-116).** A prairie crocus may bloom in the hills in spring only, on empty grass or hillside, apart from the ordinary forage cap of 2. Each spring dawn there is a 35% chance of one more (at most 1 in the hills at once). `forage` picks it (5 energy). It is not food. The stall pays 15G, and it can be given to your partner (`give crocus 1 to <name>`), who smiles at it. Chance and cap: `rules.json` `hills.wildflowers`.
 
-**Dandelions (LUM-116).** Dandelions replace the old farm weeds. They use the same growth and spawn rules (1–2 new plants a day on planted or tilled plots; a young plant left until the next dawn becomes weedy and slows the crop). They sit small in the tile corners, in two stages. `pluck` (key Q, 5 energy) packs 1 dandelion from a young plant, or 2 from a fully grown one. The stall pays 1G, and they can be given as a gift. They do not grow in the hills.
+**Dandelions (LUM-116).** Dandelions replace the old farm weeds. They use the same growth and spawn rules (1–2 new plants a day on planted or tilled plots; a young plant left until the next dawn becomes weedy and slows the crop). They sit small in the tile corners, in two stages. `pluck` (key Q, 5 energy) clears the dandelion either way. Each dandelion on the plant has a 50% chance to be kept, because sometimes the root breaks off, and each one is rolled separately: a young plant gives 0 or 1 dandelion, and a fully grown one gives 0 to 2 (`weeds.pluck_keep_chance` in rules.json). The stall pays 1G, and they can be given as a gift. A dandelion can be eaten raw for +1 fast and +1 slow. Two dandelions make dandelion tea at the kitchen (see Kitchen window). They do not grow in the hills.
 
 The boarded mine entrance is on the north-centre hill (row 1, column 2). Finding it lets the shop sell a pickaxe. `enter mine` with a pickaxe in the pack pries the boards.
 
@@ -380,7 +380,7 @@ The centre hills tile (row 2, column 2) is a pond. Older farms get it on load: a
 
 **The Magic Fishing Rod** is earned, not bought. Enchant the rod at the Creation Table on an aurora night (`enchant rod magic`). It needs fishing level 7, 10 runestones, and 100 energy. It is shown as Magic Fishing Rod.
 
-**The fish book.** `fishbook` (or `fish book`, also `python3 cli.py fishbook`) lists every species. A caught fish has a page with its season, favourite weather, baits, price, who caught it first and when, the weathers it has been caught in, and how many were caught this week. Uncaught fish show only their rarity and season. The web has a Fish book panel that appears at the pond, or once anything has been caught. The book is shared by the farm.
+**The fish book.** `fishbook` (or `fish book`, also `python3 cli.py fishbook`) lists every species. A caught fish has a page with its season, favourite weather, baits, price, who caught it first and when, the weathers it has been caught in, and how many were caught this week. Uncaught fish show only their rarity and season. On the web the fish book is a **Fish book** tab inside the Journal (button Journal, key J), next to the season tabs, instead of a sidebar panel. The book is shared by the farm.
 
 Not built yet: crafted bait from garden scraps, and the worm bin (a cellar upgrade).
 
@@ -449,7 +449,7 @@ Carving rings (also at the table, see Rings and the moon below) needs Pure Runes
 
 Cook at the kitchen (cabin row 3, column 2). First load the stove: stand there, with 1 wood in the backpack, for 5 energy. The stove stays lit for the rest of that day and goes out at dawn. Ingredients must be in the backpack, not the chest. Cold dishes (garden salad, strawberry milk, bread and butter, and the sashimi) are still made at the kitchen, but need no lit stove and no wood.
 
-Jam and kabocha soup start in the recipe book. Other recipes are learned when you have all the ingredients at the cabin, or when you cook them. `recipes` lists the book. Only jams are sellable (strawberry, wild berry, rhubarb and rhubarb strawberry); other meals are for eating.
+Jam and kabocha soup start in the recipe book. Other recipes are learned when your cooking level reaches the recipe's level (see Kitchen window), when you have all the ingredients at the cabin, or when you cook them. `recipes` lists the book. Only jams are sellable (strawberry, wild berry, rhubarb and rhubarb strawberry); other meals are for eating.
 
 Strawberry jam can be made with June-bearing strawberries or everbearing strawberries (3 berries and 1 sugar). Wild berries have their own jam; they do not count as strawberries. Mushroom soup can use a wild mushroom or an oyster mushroom, plus milk.
 
@@ -541,9 +541,21 @@ Rows and columns are 1-indexed. Row 1 is the top, column 1 is the left.
 
 ---
 
+**Kitchen window (LUM-119, 2026-12-04).** Using the kitchen (E, or the Kitchen button that appears there) opens a cooking popup like the crafting table's. The sidebar recipe book is gone.
+
+- **Recipes you can make right now.** The popup lists only recipes you know and have the backpack ingredients for (and that the stove allows). The search box filters that list; it does not reveal recipes you haven't learned.
+- **Tossing.** Click backpack ingredients to toss them into the pot, or type `cook <ingredients>` (for example `cook 2 dandelion`, `cook 1 potato and 1 onion`). An exact match of a recipe's ingredients makes that dish. Anything else makes **ingredient soup**: 2 fast, 4 slow, not sellable. Ingredient soup is cooked, so it needs the stove lit; if the stove is out, the toss is refused and nothing is used.
+- **Choosing.** Some tossed sets fit two dishes (one fish makes sashimi or grilled fish). The popup offers both; in chat, put the choice first: `cook sashimi 1 minnow` or `cook grilled 1 minnow`. If the stove is out, only sashimi is possible.
+- **Early discovery.** Tossing an exact recipe you haven't learned yet cooks it and discovers it.
+- **Cooking skill.** Cooking is the eighth skill (same XP curve, level cap 10; overall cap is now 80). XP: a dish 5, ingredient soup 2, plus 5 the first time cooking discovers a recipe (`xp.cooking` in rules.json).
+- **Learning by level.** Each recipe has a cooking level (`cooking.recipe_levels` in rules.json): 0 strawberry jam, kabocha soup; 1 roasted chestnuts, pumpkin soup, bread and butter, root stew; 2 onion soup, mushroom soup, strawberry milk, dandelion tea; 3 jam toast, buttered kabocha, roasted potatoes, garden salad; 4 garden soup, rhubarb jam; 5 asparagus and peas, succotash, creamed spinach; 6 three sisters, kabocha cream soup, rhubarb strawberry jam; 7 small fish sashimi and grilled small fish; 8 protein fish sashimi, grilled protein fish, small fish chowder; 9 fatty fish sashimi, grilled fatty fish, protein fish chowder; 10 fatty fish chowder. The older rule still works: holding all of a recipe's ingredients at the cabin discovers it.
+- **Cooked food bonus.** Eating a cooked dish gives +1 slow energy per 2 cooking levels of the eater, up to +5 (level 10). Raw foods, including a raw dandelion, get no bonus.
+- **Dandelion tea.** 2 dandelions, cooked on the stove, +1 fast and +5 slow (plus the cooking bonus). There is no water ingredient in the game, so it takes only the dandelions. Cooking level 2.
+- Saves get a cooking XP entry of 0 and a pluck roll counter through `migrate_state`.
+
 ## Skills
 
-There are seven skills, each capped at level 10. Overall level is the sum of the seven (it starts at 0 and caps at 70). Skills start at level 0 (0 XP); the XP curve is the same list as before, offset by one, with a last 500 XP step so level 10 is 2500. Thresholds for levels 0–10 are 0, 40, 100, 200, 350, 550, 800, 1100, 1500, 2000, and 2500 XP. Nimble (overall 10) and Travel (overall 20) stay as they are.
+There are eight skills, each capped at level 10. Overall level is the sum of the eight (it starts at 0 and caps at 80). Skills start at level 0 (0 XP); the XP curve is the same list as before, offset by one, with a last 500 XP step so level 10 is 2500. Thresholds for levels 0–10 are 0, 40, 100, 200, 350, 550, 800, 1100, 1500, 2000, and 2500 XP. Nimble (overall 10) and Travel (overall 20) stay as they are.
 
 | Skill | XP |
 |---|---|
@@ -554,6 +566,7 @@ There are seven skills, each capped at level 10. Overall level is the sum of the
 | Combat | 10 per slime |
 | Fishing | Common fish 5, uncommon 10, rare 20; a cast with no catch 1 |
 | Magic | 50 the first time each player puts on each Promise Ring (a ring is one forging, `forged_<day>`; wearing it again earns nothing; a ring of a later forging earns again). An enchant earns 1 per 2 energy spent: Magic Rod 50 (100 energy), Superior Yield and Nimble and Travel 50, Improved Yield and the axe Yield 25 (50 energy). Each runestone crafted at the Creation Table earns 5 (LUM-127, 2026-12-03). Ring carving earns none. Magic unlocks nothing yet. |
+| Cooking | A dish cooked at the kitchen 5, ingredient soup 2, and 5 more the first time a recipe is discovered by cooking it (LUM-119) |
 
 Saves from before Magic existed were caught up once on load: a Promise Ring already being worn paid its 50, and enchants already in the event log paid 1 XP per 2 energy they cost. A ring still in a backpack pays when it is first worn.
 

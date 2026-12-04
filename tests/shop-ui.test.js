@@ -13,7 +13,7 @@ vc.on("jsdomError", (err) => {
 const dom = new JSDOM(html, {
   runScripts: "dangerously",
   resources: "usable",
-  url: "http://127.0.0.1:8790/",
+  url: "http://127.0.0.1:8790/?kitchen=1",
   pretendToBeVisual: true,
   virtualConsole: vc,
   beforeParse(window) {
@@ -130,6 +130,9 @@ waitFor(() => {
     shopKitchenPresent: sectionInfo(shop, "Kitchen").present,
     shopBackpackDropPresent: sectionInfo(shop, "Backpack").present,
     recipeCraftButtons: Array.from(doc.querySelectorAll("#recipe-book-body button")).map((b) => (b.textContent || "").trim()),
+    kitchenOpen: !!doc.getElementById("kitchen-modal") && !doc.getElementById("kitchen-modal").hidden,
+    kitchenCookButtons: Array.from(doc.querySelectorAll("#kitchen-ready button")).map((b) => (b.textContent || "").trim()),
+    sidebarRecipeHidden: !!doc.getElementById("recipe-book") && doc.getElementById("recipe-book").hidden,
     invChestPresent: invChest.present,
     invChestText: invChest.text,
     invChestButtons: invChest.buttons,
