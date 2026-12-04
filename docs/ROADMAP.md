@@ -851,12 +851,23 @@ Roadmap only, not built. A wholesome joke: they are literally magic, with no dru
 
 Roadmap only, not built. **Still being talked through.**
 
-- Borrow D&D-style preparation instead of a mana pool: each morning, or when you sleep, you prepare a few spells from the ones you know, and casting uses up that prepared slot.
+- Borrow D&D-style preparation instead of a mana pool: you prepare a few spells from the ones you know, and casting uses up that prepared slot (slots are the cost now, not energy).
 - Optional spell components (foraged items like prairie crocuses or wild mushrooms) could boost a spell or cut its cost.
 - Could tie in with magic level (for example, the magic soup buff counting as an extra prepared slot) and with the reading nook skill books (see [Ideas from Lumen (2026-12-03)](#ideas-from-lumen-2026-12-03)).
-- **Components and magic level gates (2026-12-04).** Some spells need components (enchantments, for example), and spells are gated behind magic levels. Enchantments need magic levels on top of their normal skill floors.
+- **Components and magic level gates (2026-12-04).** Some spells need components, and spells are gated behind magic levels. Enchantments need magic levels on top of their normal skill floors.
 - **Two component runes, for simplicity (2026-12-04).** Light runes cover all generative spells and healing. Dark runes cover unseen forces like teleportation.
 - **When runes can be made (2026-12-04).** Light runes can only be crafted during the day; dark runes only after personal sunset (on your own clock).
 - **Imbuing (2026-12-04).** Imbuing light and dark runes is gated behind magic level 1. It is done at the crafting table, with the same cost and the same XP as making normal magic runes.
 - **Sprites (2026-12-04).** A sun for the light rune and a moon for the dark rune, carved in the same style as the existing runestone's carving.
-- **First spell: Healing Word (2026-12-04).** Cast from a new spell menu on the right side. It shows as a legal action only when you have the components (1 light rune). Casting it does **not** end your turn (updated 2026-12-04). It heals **health**, 10 plus 1 per magic level, and also gives 1 slow energy per 2 magic levels. It costs 10 energy and no time. **Open question:** whether it can target your partner.
+- **Preparation (updated 2026-12-04).** On each wake, before you leave the cabin (or before your first move, if you woke outside), you can spend time memorizing the day's spells from a spellbook menu. The menu has a window where you drag spell icons into slots.
+- **Spell slots (updated 2026-12-04).** Slots are given as level 1 / level 2 / level 3, by magic level:
+  - Magic level 0: 0 / 0 / 0
+  - Magic level 1: 1 / 0 / 0
+  - Magic level 4: 2 / 1 / 0
+  - Magic level 6: 2 / 1 / 1
+  - Magic level 8: 3 / 1 / 1
+  - Magic level 10: 3 / 2 / 1
+- **Healing Word (updated 2026-12-04).** Unlocks at magic level 1; a level 1 spell. Cast from a new spell menu on the right side. It shows as a legal action only when you have the components (1 light rune). Casting it does **not** end your turn. It heals **health**, 10 plus 1 per magic level, and also gives 1 slow energy per 2 magic levels. It costs no energy and no time (the prepared slot is the cost). **Open question:** whether it can target your partner.
+- **Create Water (2026-12-04).** Unlocks at magic level 4; a level 2 spell. Costs 3 light runes. Waters all eligible tiles on the current screen, and melts all slimes on screen for 10 HP damage plus 1 per magic level.
+- **Grow (2026-12-04).** Unlocks at magic level 6; a level 3 spell. Costs 2 dark runes and 2 light runes. Advances growth of every current-screen tile by 1 step, plus 1 per 2 magic levels. Trees grow 1 step plus 1 per 5 magic levels.
+- **Enchantments (updated 2026-12-04).** Enchants become level 3 spells, with the same components they have now.
