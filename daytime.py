@@ -170,6 +170,16 @@ def walk_night_double(rules: dict | None = None) -> bool:
     return bool(raw)
 
 
+def pickup_minutes_per_energy(rules: dict | None = None) -> int:
+    """Minutes per energy when picking items up off the ground. Default 1."""
+    return max(1, _int(time_cfg(rules), "pickup_minutes_per_energy", 1))
+
+
+def pickup_night_double(rules: dict | None = None) -> bool:
+    return bool(time_cfg(rules).get("pickup_night_double", False))
+
+
+
 def _sleep_cfg(rules: dict | None = None) -> dict:
     raw = time_cfg(rules).get("sleep")
     return raw if isinstance(raw, dict) else {}
@@ -412,6 +422,9 @@ def action_minutes(
     Most actions: energy times minutes_per_energy (2), doubled outdoors at night.
     Walking: tiles times step energy times walk_minutes_per_energy (1), so one
     tile is 5 minutes, and not doubled at night unless walk_night_double.
+    Picking up off the ground (`take` / `pick up`): 1 energy and
+    pickup_minutes_per_energy (1) minute, not doubled at night unless
+    pickup_night_double.
     A worn boots enchant may multiply walking minutes by move_minutes_factor
     (Travel is 0, so a move takes 0 minutes and the clock does not advance).
     Walking still costs energy. 0-minute walks are not raised to 1, and a
@@ -420,8 +433,15 @@ def action_minutes(
     spent = max(0, int(energy_spent))
     if spent <= 0:
         return 0
-    walking = str(verb or "").strip().lower() in MOVE_VERBS or str(verb or "").strip().lower() == "carry"
-    rate = walk_minutes_per_energy(rules) if walking else minutes_per_energy(rules)
+    verb_key = str(verb or "").strip().lower()
+    walking = verb_key in MOVE_VERBS or verb_key == "carry"
+    picking_up = verb_key in {"take", "pick", "pickup"}
+    if walking:
+        rate = walk_minutes_per_energy(rules)
+    elif picking_up:
+        rate = pickup_minutes_per_energy(rules)
+    else:
+        rate = minutes_per_energy(rules)
     if walking:
         from engine import step_energy
 
@@ -436,9 +456,16 @@ def action_minutes(
 
         walk_factor = boots_move_minutes_factor(state, player, rules)
         minutes = int(round(base * walk_factor))
+    elif picking_up:
+        minutes = base
     else:
         minutes = max(1, int(round(base * factor)))
-    doubles = walk_night_double(rules) if walking else True
+    if walking:
+        doubles = walk_night_double(rules)
+    elif picking_up:
+        doubles = pickup_night_double(rules)
+    else:
+        doubles = True
     if (
         minutes
         and doubles

@@ -4397,6 +4397,8 @@ class ActionDescriptorsUnearthAndShovel(unittest.TestCase):
         self.assertIn("unearth 1 1", actions)
         line = format_legal_action("unearth 1 1", self.state, self.crops, P1, self.rules)
         self.assertEqual(line, "unearth (removes strawberry, untills, 5 energy, 10 min)")
+        # Hoe and shovel were picked up off the cabin floor (1 energy each).
+        energy = int(self.state["players"][P1]["energy"])
         ok, msg = do_action(
             self.state, self.crops,
             "unearth (removes strawberry, untills, 5 energy)",
@@ -4444,15 +4446,15 @@ class ActionDescriptorsUnearthAndShovel(unittest.TestCase):
         inside(self.state, P1, "chest")
         self.assertEqual(
             format_legal_action("take strawberry_seed 1", self.state, self.crops, P1, self.rules),
-            "take June-bearing strawberry seed 1 (leaves 1 on the ground)",
+            "take June-bearing strawberry seed 1 (leaves 1 on the ground, 1 energy, 1 min)",
         )
         self.assertEqual(
             format_legal_action("take strawberry_seed all", self.state, self.crops, P1, self.rules),
-            "take June-bearing strawberry seeds all (takes 2)",
+            "take June-bearing strawberry seeds all (takes 2, 1 energy, 1 min)",
         )
         self.assertEqual(
             format_legal_action("take hoe 1", self.state, self.crops, P1, self.rules),
-            "take hoe 1 (leaves 0)",
+            "take hoe 1 (leaves 0, 1 energy, 1 min)",
         )
         self.assertEqual(
             format_legal_action("end turn", self.state, self.crops, P1, self.rules),
@@ -4485,7 +4487,7 @@ class ActionDescriptorsUnearthAndShovel(unittest.TestCase):
         self.assertIn("take hoe 1", actions)
         self.assertIn("end turn", actions)
         look = describe_state(self.state, self.crops, viewer=P1)
-        self.assertIn("take June-bearing strawberry seed 1 (leaves 1 on the ground)", look)
+        self.assertIn("take June-bearing strawberry seed 1 (leaves 1 on the ground, 1 energy, 1 min)", look)
         at_town(self.state, P1, "store")
         actions = legal_actions(self.state, self.crops, player=P1, rules=self.rules)
         self.assertIn("buy strawberry 1", actions)
@@ -4496,7 +4498,7 @@ class ActionDescriptorsUnearthAndShovel(unittest.TestCase):
         self.assertIn("move down (to r2 c3, 5 energy, 5 min)", look)
         self.assertIn("enter cabin (steps inside, free)", look)
         self.assertIn("end turn (ready for bed, 100 energy tomorrow; day turns when both are ready)", look)
-        self.assertNotIn("take June-bearing strawberry seed 1 (leaves 1 on the ground)", look)
+        self.assertNotIn("take June-bearing strawberry seed 1 (leaves 1 on the ground, 1 energy, 1 min)", look)
         self.assertNotIn("take strawberry_seed", look)
         self.assertNotIn(" 2 seeds", look)
         # Pasting a look line still works.
@@ -11704,11 +11706,20 @@ class GroundDropsChestMergeAndTakeAll(unittest.TestCase):
         look = describe_state(self.state, self.crops, viewer=P1)
         self.assertIn("On the ground: 5 stone", look)
         self.assertIn("take stone all", legal_actions(self.state, self.crops, P1, self.rules))
+        from engine import format_legal_action
+        import daytime
+        line = format_legal_action("take stone all", self.state, self.crops, P1, self.rules)
+        self.assertIn("1 energy", line)
+        self.assertIn("1 min", line)
+        energy = int(self.state["players"][P1]["energy"])
+        start = daytime.player_minute(self.state, P1, self.rules)
         ok, msg = do_action(self.state, self.crops, "pick up stone all", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
         self.assertIn("picks up", msg.lower())
         self.assertEqual(stack_count(pack_of(self.state, P1, self.rules), "stone"), 5)
         self.assertEqual(ground_counts(self.state, AREA_FARM, 1, 1, rules=self.rules).get("stone"), None)
+        self.assertEqual(self.state["players"][P1]["energy"], energy - 1)
+        self.assertEqual(daytime.player_minute(self.state, P1, self.rules), start + 1)
 
     def test_chest_and_stall_drop_are_unchanged(self):
         from inventory import add_to_pack, stack_count, chest_of, pack_of, sync_inventory_view
@@ -12814,12 +12825,12 @@ class ChestBuildingAndWindow(unittest.TestCase):
         self.assertTrue(ok, msg)
         self.assertEqual(chest_tier(self.state), "copper")
         self.assertEqual(chest_slot_count(self.state, self.rules), 24)
-        add_to_pack(self.state, P1, "iron_ore", 10)
+        add_to_pack(self.state, P1, "iron_ore", 8)
         ok, msg = do_action(self.state, self.crops, "upgrade chest", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
         self.assertEqual(chest_tier(self.state), "iron")
         self.assertEqual(chest_slot_count(self.state, self.rules), 36)
-        add_to_pack(self.state, P1, "gold_ore", 12)
+        add_to_pack(self.state, P1, "gold_ore", 8)
         ok, msg = do_action(self.state, self.crops, "upgrade chest", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
         self.assertEqual(chest_tier(self.state), "gold")
@@ -19694,3 +19705,122 @@ class CabinCellar20261203(unittest.TestCase):
             pos += 12 + length
         self.assertEqual((width, height), (512, 512), dish)
         self.assertEqual(color, 6, dish)  # RGBA icon
+
+
+
+class ChestQoLAndGroundPickup20261203(unittest.TestCase):
+    """LUM-130: chest upgrades are 8/8/8, and ground pickup costs 1 energy and 1 minute."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        self.state["current_player"] = P1
+        ensure_test_chest(self.state, self.rules)
+        self.state["players"][P1]["energy"] = 100
+
+    def test_chest_upgrades_cost_eight_ore_each(self):
+        from chest import upgrade_cost, next_tier, install_built_chest, chest_tier
+        from inventory import add_to_pack, pack_of, stack_count
+        install_built_chest(self.state, self.rules)
+        inside(self.state, P1, "chest")
+        self.assertEqual(next_tier(self.state, self.rules), "copper")
+        self.assertEqual(upgrade_cost(self.state, self.rules), {"copper_ore": 8})
+        add_to_pack(self.state, P1, "copper_ore", 8, self.rules)
+        self.assertTrue(do_action(self.state, self.crops, "upgrade chest", player=P1, rules=self.rules)[0])
+        self.assertEqual(chest_tier(self.state), "copper")
+        self.assertEqual(upgrade_cost(self.state, self.rules), {"iron_ore": 8})
+        add_to_pack(self.state, P1, "iron_ore", 8, self.rules)
+        self.assertTrue(do_action(self.state, self.crops, "upgrade chest", player=P1, rules=self.rules)[0])
+        self.assertEqual(chest_tier(self.state), "iron")
+        self.assertEqual(upgrade_cost(self.state, self.rules), {"gold_ore": 8})
+        add_to_pack(self.state, P1, "gold_ore", 8, self.rules)
+        self.assertTrue(do_action(self.state, self.crops, "upgrade chest", player=P1, rules=self.rules)[0])
+        self.assertEqual(chest_tier(self.state), "gold")
+        self.assertEqual(stack_count(pack_of(self.state, P1, self.rules), "gold_ore"), 0)
+
+    def test_picking_up_off_the_ground_costs_one_energy_and_one_minute(self):
+        from inventory import add_to_ground, pack_of, stack_count
+        from hills import AREA_FARM
+        from engine import format_legal_action
+        from describe import describe_state
+        import daytime
+
+        stand(self.state, P1, 2, 1)
+        add_to_ground(self.state, AREA_FARM, 2, 1, "stone", 3, rules=self.rules)
+        line = format_legal_action("take stone 1", self.state, self.crops, P1, self.rules)
+        self.assertIn("1 energy", line)
+        self.assertIn("1 min", line)
+        self.assertIn("take stone 1", legal_actions(self.state, self.crops, P1, self.rules))
+        energy = int(self.state["players"][P1]["energy"])
+        start = daytime.player_minute(self.state, P1, self.rules)
+        ok, msg = do_action(self.state, self.crops, "take stone 1", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(stack_count(pack_of(self.state, P1, self.rules), "stone"), 1)
+        self.assertEqual(self.state["players"][P1]["energy"], energy - 1)
+        self.assertEqual(daytime.player_minute(self.state, P1, self.rules), start + 1)
+        # Taking the rest is still one action: 1 energy and 1 minute, not per item.
+        ok, msg = do_action(self.state, self.crops, "take stone all", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(stack_count(pack_of(self.state, P1, self.rules), "stone"), 3)
+        self.assertEqual(self.state["players"][P1]["energy"], energy - 2)
+        self.assertEqual(daytime.player_minute(self.state, P1, self.rules), start + 2)
+        notes = describe_state(self.state, self.crops, viewer=P1)
+        self.assertIn("1 energy and 1 minute", notes.lower())
+
+    def test_chest_and_stall_takes_stay_free(self):
+        from inventory import add_to_chest, add_to_pack, pack_of, stack_count
+        from town import stall_of, add_to_stall
+        import daytime
+
+        inside(self.state, P1, "chest")
+        add_to_chest(self.state, "wood", 2, self.rules)
+        energy = int(self.state["players"][P1]["energy"])
+        start = daytime.player_minute(self.state, P1, self.rules)
+        ok, msg = do_action(self.state, self.crops, "take wood 1", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(stack_count(pack_of(self.state, P1, self.rules), "wood"), 1)
+        self.assertEqual(self.state["players"][P1]["energy"], energy)
+        self.assertEqual(daytime.player_minute(self.state, P1, self.rules), start)
+        line = format_legal_action("take wood 1", self.state, self.crops, P1, self.rules)
+        self.assertNotIn("1 energy", line)
+
+        at_town(self.state, P1, "stall")
+        from town import add_to_stall
+        add_to_stall(self.state, "stone", 2, self.rules)
+        energy = int(self.state["players"][P1]["energy"])
+        start = daytime.player_minute(self.state, P1, self.rules)
+        ok, msg = do_action(self.state, self.crops, "take stone 1", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.state["players"][P1]["energy"], energy)
+        self.assertEqual(daytime.player_minute(self.state, P1, self.rules), start)
+
+    def test_zero_energy_cannot_pick_up_from_the_ground(self):
+        from inventory import add_to_ground
+        from hills import AREA_FARM
+        stand(self.state, P1, 2, 2)
+        add_to_ground(self.state, AREA_FARM, 2, 2, "stone", 1, rules=self.rules)
+        self.state["players"][P1]["energy"] = 0
+        self.assertNotIn("take stone 1", legal_actions(self.state, self.crops, P1, self.rules))
+        ok, msg = do_action(self.state, self.crops, "take stone 1", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("energy", msg.lower())
+        self.assertIn("picking that up", msg.lower())
+
+    def test_ground_pickup_minutes_are_not_doubled_at_night(self):
+        from inventory import add_to_ground
+        from hills import AREA_FARM
+        import daytime
+        stand(self.state, P1, 3, 2)
+        add_to_ground(self.state, AREA_FARM, 3, 2, "stone", 1, rules=self.rules)
+        _rise, sunset = daytime.today_daylight(self.state, self.rules)
+        self.state["players"][P1]["minute"] = int(sunset)
+        self.assertTrue(daytime.is_night(self.state, P1, self.rules))
+        energy = int(self.state["players"][P1]["energy"])
+        start = daytime.player_minute(self.state, P1, self.rules)
+        line = format_legal_action("take stone 1", self.state, self.crops, P1, self.rules)
+        self.assertIn("1 energy, 1 min", line)
+        ok, msg = do_action(self.state, self.crops, "take stone 1", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.state["players"][P1]["energy"], energy - 1)
+        self.assertEqual(daytime.player_minute(self.state, P1, self.rules), start + 1)

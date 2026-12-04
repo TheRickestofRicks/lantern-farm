@@ -225,6 +225,7 @@ def energy_action_label(cost_verb: str, verb: str | None = None) -> str:
         "climb_down": "climbing down",
         "forge": "forging",
         "take": "taking",
+        "take_ground": "picking that up",
         "drop": "dropping",
         "rest": "resting",
         "fuel": "fueling the fireplace",
@@ -253,6 +254,19 @@ def energy_cost(action_verb: str, rules: dict | None = None) -> int:
     if verb in costs:
         return int(costs[verb])
     return 0
+
+
+def take_from_ground(state: dict, player: str | None) -> bool:
+    """True when `take` / `pick up` would collect from the tile, not the chest or stall."""
+    from inventory import can_use_ground
+
+    return bool(player and can_use_ground(state, player))
+
+
+def take_ground_energy(rules: dict | None = None) -> int:
+    """Energy to pick items up off the ground. Chest and stall takes stay free."""
+    cost = energy_cost("take_ground", rules)
+    return cost if cost > 0 else 1
 
 
 def step_energy(rules: dict | None = None) -> int:
@@ -6427,8 +6441,7 @@ def take_item(state: dict, item, n, player: str, rules: dict | None = None, crop
 def _take_from_stall(state, item, n, player, rules, crops) -> tuple[bool, str]:
     from inventory import (
         normalize_item, parse_item_and_count, pack_space_for, add_to_pack,
-        item_name, prefer_available_stock, stall_of as _unused,
-        sync_inventory_view,
+        item_name, prefer_available_stock, sync_inventory_view,
     )
     from town import stall_of, remove_from_stall
     from inventory import stack_count
@@ -7481,16 +7494,17 @@ def legal_actions(
             area_g, row_g, col_g, floor_g = place
             ground_stacks = ground_of(state, area_g, row_g, col_g, floor_g, rules)
             mixed_take = _mixed_tool_items(ground_stacks)
-            for item, have in ground_counts(state, area_g, row_g, col_g, floor_g, rules).items():
-                if item in mixed_take:
-                    continue
-                actions.extend(take_drop_actions(
-                    "take",
-                    item,
-                    have,
-                    room_for=lambda n, item=item: pack_space_for(state, actor, item, n, rules),
-                ))
-            actions.extend(_tier_take_actions(ground_stacks, actor, state, rules))
+            if energy >= take_ground_energy(rules):
+                for item, have in ground_counts(state, area_g, row_g, col_g, floor_g, rules).items():
+                    if item in mixed_take:
+                        continue
+                    actions.extend(take_drop_actions(
+                        "take",
+                        item,
+                        have,
+                        room_for=lambda n, item=item: pack_space_for(state, actor, item, n, rules),
+                    ))
+                actions.extend(_tier_take_actions(ground_stacks, actor, state, rules))
             pack_stacks = pack_of(state, actor, rules)
             mixed_drop = _mixed_tool_items(pack_stacks)
             for item, have in _counts_by_item(pack_stacks).items():
@@ -8107,6 +8121,13 @@ def action_descriptor(
             if place:
                 area_g, row_g, col_g, floor_g = place
                 ground_have = inv_stack(ground_of(state, area_g, row_g, col_g, floor_g, rules), item, tier)
+        def _take_cost_phrase(desc: str) -> str:
+            if verb != "take" or not on_ground or at_chest or at_stall:
+                return desc
+            cost = take_ground_energy(rules)
+            billed = cost_word(cost, "take")
+            return f"{desc}, {billed}" if desc else billed
+
         if verb == "take":
             if at_stall:
                 have = stall_have
@@ -8121,12 +8142,14 @@ def action_descriptor(
                 n = have
                 if actor:
                     n = min(have, pack_space_count(state, actor, item, rules))
-                return f"takes {n}"
+                return _take_cost_phrase(f"takes {n}")
             n = int(count_tok) if str(count_tok).isdigit() else 1
             left = max(0, have - n)
             if left == 0:
-                return "leaves 0"
-            return f"leaves {left} in {where}" if where != "ground" else f"leaves {left} on the ground"
+                return _take_cost_phrase("leaves 0")
+            if where != "ground":
+                return _take_cost_phrase(f"leaves {left} in {where}")
+            return _take_cost_phrase(f"leaves {left} on the ground")
         # drop
         if str(count_tok).lower() == "all":
             n = pack_have
@@ -8697,10 +8720,15 @@ def _do_action_core(
     if verb in {"take", "drop", "put", "stow", "craft"}:
         if verb in {"put", "stow"}:
             verb = "drop"
-        cost = energy_cost(verb, rules)
+        if verb == "take" and take_from_ground(state, actor):
+            cost = take_ground_energy(rules)
+            cost_label = "take_ground"
+        else:
+            cost = energy_cost(verb, rules)
+            cost_label = verb
         energy = int(player_slot(state, actor)["energy"])
         if cost > energy:
-            return False, energy_short_message(verb, cost, energy)
+            return False, energy_short_message(cost_label, cost, energy, verb=verb)
         if verb == "craft":
             if not args:
                 return False, "Usage: craft <recipe>   example: craft strawberry jam"

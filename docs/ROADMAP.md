@@ -143,14 +143,14 @@ This table is the single source of truth for open and finished work. High means 
 | Medium | Naps, and paying sleep debt back with an early night or a nap | Sleep debt and the pass-out are In (LUM-76). Naps are still open. See [Time mechanics (WIP)](#time-mechanics-wip) and [Idea: day length, sleep debt and naps](#idea-day-length-sleep-debt-and-naps-rick-2026-11-27). |
 | Done | Recipe gaps (garden soup, rhubarb jam, asparagus and peas, succotash, creamed spinach, three sisters, onion pooling, cold dishes) | Shipped 2026-12-03: no crop is an orphan, strawberry milk and the rhubarb strawberry jam take everbearing, and wild onion soup became onion soup. Details: [Recipe gaps](#recipe-gaps-audit-2026-11-27-shipped-2026-12-03). |
 | Medium | Cooking revamp and pantry | Nice quality of life once there are more recipes. Follows the recipe gaps. A kitchen upgrade (10 wood) that cooking can pull from automatically. Design: [Idea: cooking revamp](#idea-cooking-revamp-rick-2026-11-27). |
-| Medium | Chest upgrades also cost 8 ore per tier (iron 10 and gold 12 today) | Tool upgrades are In (2026-12-03): 8 ore, one backpack stack. Chest upgrades are still 8 copper, then 10 iron, then 12 gold. Design: [Idea: 8 ore per upgrade tier](#idea-8-ore-per-upgrade-tier-rick-2026-11-28). |
+| In (2026-12-03) | Chest upgrades also cost 8 ore per tier | Decided 2026-12-03 (Rick): chests are quality of life, so upgrades are 8 copper, 8 iron and 8 gold, flat — one backpack stack, like the tools. Design: [Idea: 8 ore per upgrade tier](#idea-8-ore-per-upgrade-tier-rick-2026-11-28). |
 | Medium | Inventory look (counts on icons) | Small visual polish that makes the bag readable at a glance. Design: [Inventory look](#inventory-look-rick-2026-11-27). |
 | Medium | Cabin cats and the hearth rug | First friendly NPCs and very us, but needs the decoration phase and a mouse system first. Design: [Cabin cats and the fire tile](#cabin-cats-and-the-fire-tile-idea-from-rick-2026-11-28). |
 | Medium | Cabin decoration (rugs, lanterns, dining table) | The display case is its own row. A small dining table is a kitchen upgrade (+5 energy when you eat there). The chair is still under review. Cellar stairs go at r1c3. See also [Idea: constructable table and chair](#idea-constructable-table-and-chair-rick-2026-11-27) and [Idea: cabin floor plan](#idea-cabin-floor-plan-rick-2026-11-27). |
 | Medium | Stone at the honour store (expensive, maybe a daily limit) | Wood at 25G each shipped 2026-12-03. Stone is still open; the mine already gives plenty. Design: [Idea: wood and stone at the honour store](#idea-wood-and-stone-at-the-honour-store-rick-2026-11-28). |
 | Medium | Keepsake display case | Sentimental and small (5 wood at r3c3), and our firsts are happening now, so logging them soon matters. Design: [Idea: keepsake display case](#idea-keepsake-display-case-rick-2026-11-27). |
 | Medium | Music and sound effects | Being made track by track in Suno; wiring them in is small once there are enough tracks. Aurora-night music is noted under jewellery follow-ups. |
-| Medium | Loose-item pickup costs 1 energy | We already play it on the honour system (`take` is free today). Makes the chest matter. New games could start with a piece of bread to share, to offset part of the early cost. |
+| In (2026-12-03) | Loose-item pickup costs 1 energy and 1 minute | Decided 2026-12-03 (Rick): picking items up off the floor or ground (`take` / `pick up`) costs 1 energy and 1 minute; taking from the chest or stall stays free. The earlier honour-system note is done. A starting loaf of bread to share is still an open idea if the early game feels tight. |
 | Medium | Weapons and armor slots | Deeper floors and grey slimes are here now; HP is meant to be a gate. |
 | Medium | Mine faint drops your pack | Fixes the slime-faint shortcut in the bug list: fainting still sends you to the entrance, but everything not worn or held drops where you fell. Design: [Idea: mine faint drops your pack](#idea-mine-faint-drops-your-pack-rick-2026-11-29). A later lost-and-found chest on floor 25 is Low. |
 | Medium | More slime types deeper in the mine | Grey slimes from floor 6 are In. Other colours can wait until weapons or magic have something to play against. |
@@ -561,7 +561,7 @@ Priority: In — see the Priorities table.
 - The chest is its own window, like the store, with a draggable grid of rows and columns. You can drag to rearrange slots and drag between the backpack and the chest.
 - Build one in the cabin at the north-wall nook (row 1 col 2) for 5 wood. That is the first decoration/building mechanic. There is no starting chest.
 - Starting size: 12 slots in 1 row, stacks of 16 (double the pack's 8). Numbers live in `rules.json` (`chest.build`, `chest.tiers`).
-- Upgrades go copper (8 copper ore, 24 slots), then iron (10 iron ore, 36 slots), then gold (12 gold ore, 48 slots). Each change also rebands the chest.
+- Upgrades go copper (8 copper ore, 24 slots), then iron (8 iron ore, 36 slots), then gold (8 gold ore, 48 slots). Each change also rebands the chest. Decided 2026-12-03 (Rick): 8 of each ore, flat, because chests are quality of life.
 - New games start with the hoe, shovel, axe, two watering cans, and the starting strawberry seeds as ground drops on that same cabin tile.
 - Existing farms that already had a chest are grandfathered as a built wooden chest. If they held more than 12 stacks, the extras stay as overflow (nothing is deleted; the chest is not auto-upgraded).
 
@@ -733,8 +733,7 @@ Priority: tracked in the Priorities table.
 
 For neatness, every chest upgrade and tool upgrade costs 8 of that tier's metal (8 copper, then 8 iron, then 8 gold), which is exactly one backpack stack (`pack_stack` is 8).
 
-- Today: tool upgrades cost 8 ore (`upgrade_ore`, In 2026-12-03). Chest upgrades are still 8 copper, 10 iron and 12 gold (`rules.json`).
-- Still open: set the iron and gold chest upgrades to 8 as well, so every upgrade is one backpack stack. Gold chests would get cheaper, which is fine because ore drops scale with depth anyway.
+- Today: tool upgrades cost 8 ore (`upgrade_ore`, In 2026-12-03). Chest upgrades also cost 8 copper, 8 iron and 8 gold (`rules.json`, In 2026-12-03). Chests stay 8 flat because they are quality of life (Rick, 2026-12-03).
 - Nice side effect: "one full stack" becomes something you can read at a glance, so the bag tells you when you can afford the next tier.
 - Lumen's thought: agreed. Update the describe.py and MCP help text that quote the old numbers in the same pass.
 

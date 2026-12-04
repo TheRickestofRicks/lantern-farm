@@ -13,6 +13,7 @@
     "eat": 0,
     "drink": 0,
     "take": 0,
+    "take_ground": 1,
     "drop": 0,
     "craft": 5,
     "fertilize": 5,
@@ -812,7 +813,7 @@
         "cols": 12,
         "band": "#8a8d91",
         "cost": {
-          "iron_ore": 10
+          "iron_ore": 8
         }
       },
       "gold": {
@@ -821,7 +822,7 @@
         "cols": 12,
         "band": "#d4a017",
         "cost": {
-          "gold_ore": 12
+          "gold_ore": 8
         }
       }
     }
@@ -997,6 +998,8 @@
     "season_change_syncs_clocks": true,
     "walk_minutes_per_energy": 1,
     "walk_night_double": false,
+    "pickup_minutes_per_energy": 1,
+    "pickup_night_double": false,
     "tool_minute_factors": {
       "basic": 1.0,
       "copper": 0.85,

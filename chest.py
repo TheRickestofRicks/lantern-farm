@@ -34,14 +34,14 @@ DEFAULT_TIERS = {
         "rows": 3,
         "cols": 12,
         "band": "#8a8d91",
-        "cost": {"iron_ore": 10},
+        "cost": {"iron_ore": 8},
     },
     TIER_GOLD: {
         "slots": 48,
         "rows": 4,
         "cols": 12,
         "band": "#d4a017",
-        "cost": {"gold_ore": 12},
+        "cost": {"gold_ore": 8},
     },
 }
 
