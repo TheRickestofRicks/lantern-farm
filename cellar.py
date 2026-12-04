@@ -155,7 +155,8 @@ def describe_cellar_tile(state: dict, row: int, col: int) -> str:
     if cellar_tile_kind(row, col) == "stairs":
         body = (
             f"{place} — stone stairs back up to the cabin. "
-            "The cellar is a bare cobblestone room; furniture comes later."
+            "The cellar is a bare cobblestone room; furniture comes later. "
+            "Press E to go up (`leave cellar`)."
         )
     else:
         body = (

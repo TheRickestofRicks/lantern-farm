@@ -1954,8 +1954,9 @@ def _cabin_interior_overlay(tile: str, fire: bool = False, tier: str | None = No
   <rect x="84" y="28" width="20" height="10" fill="#4a3a30"/>
   <ellipse cx="118" cy="96" rx="14" ry="10" fill="#c45a3a" stroke="#6b2a18" stroke-width="1.5"/>
 """
+    if tile == "stairs":
+        return _cabin_stairs_overlay()
     return ""
-
 
 
 def _town_ground(snow: bool = False) -> str:

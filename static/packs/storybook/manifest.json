@@ -250,7 +250,9 @@
     "vine_out_southwest": "overlays/vine_out_southwest.png",
     "vine_out_southeast": "overlays/vine_out_southeast.png",
     "cabin_table": "overlays/cabin_table.png",
-    "cabin_table_basic": "overlays/cabin_table_basic.png"
+    "cabin_table_basic": "overlays/cabin_table_basic.png",
+    "cabin_stairs": "overlays/cabin_stairs.png",
+    "cellar_stairs": "overlays/cellar_stairs.png"
   },
   "aliases": {
     "everbearing_withered": "strawberry_withered",

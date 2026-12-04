@@ -592,7 +592,7 @@ Priority: the room is In (2026-12-03); furniture stays in the Priorities table.
 
 - Floor plan change: stairs down to the cellar at r1c3 (replacing the display case there). The display case moves to r3c3. The table becomes a small dining table, an upgrade on the kitchen tile (r3c2), instead of its own tile.
 - **Cost, decided 2026-12-03:** 8 wood and 16 stone (one backpack stack of wood, plus two stacks of stone), 25 energy. This overrides the earlier 10-wood note, and any 24-stone note.
-- **In (2026-12-03):** the room and stairs only. The floor is cobblestone. The room starts bare, with no furniture (Rick, 2026-12-03). Buildable casks, drying racks, a worm bin, root bins, mushroom logs and a preserves shelf come in a later pass.
+- **In (2026-12-03):** the room and stairs only. The floor is cobblestone. The room starts bare, with no furniture (Rick, 2026-12-03). Storybook stair overlays sit on the cabin floor and the cellar cobblestone (the floor stays visible underneath); Classic keeps its SVG stair placeholders as overlays too. Buildable casks, drying racks, a worm bin, root bins, mushroom logs and a preserves shelf come in a later pass.
 - The later room can be a small, dark, lantern-lit space under the cabin, with a lantern hook by the stairs (not a furniture tile in this pass).
 - Casks for making non-alcoholic cider (and later other cask goods like apple vinegar or fruit cordial).
 - Drying racks for fish, mushrooms and fruit.

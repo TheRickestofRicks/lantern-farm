@@ -292,3 +292,29 @@ Generated on a flat magenta background with the existing food sprites as style r
 - **succotash** — A small cast-iron skillet of golden corn kernels, green bean pieces and softened onion.
 - **creamed_spinach** — A cream-coloured bowl of dark green creamed spinach with a swirl of cream and a wooden spoon.
 - **three_sisters** — A round wooden plate with a corn cob in its husk, a bundle of green beans and a wedge of pumpkin.
+
+## Cellar stairs overlays (2026-12-03)
+
+The cellar cobblestone ground (`grounds/cellar_floor.png`) from the LUM-114 pass
+was already a finished Storybook tile, so it was kept. What was missing was the
+stair art: without Storybook overlays, the cabin's north-east tile fell back to
+the Classic SVG floor, which replaced the painted boards. Stairs are now
+transparent overlays composited on the existing floor, the same way the door
+and chest sit on `cabin_floor`.
+
+Paintings were generated at 1024×1024 in the usual parchment ink-and-watercolour
+style on a flat rose-magenta field, chroma-keyed with `stairs_key.py`, and
+resized to 512×512. Raw paintings: `originals/cabin_stairs.jpg` and
+`originals/cellar_stairs.jpg`. Style references: the cabin door (wood and
+magenta), the cabin floor, the cellar cobblestone, and the mine ladder overlays
+(for a top-down opening, not to copy the ladder itself).
+
+- **cabin_stairs** — Stairs down, used on cabin row 1 col 3 once the cellar is
+  built. A carpentered rectangular wooden frame with corner posts, wooden steps
+  descending into a dark opening, and a short handrail, centered and inset so
+  the cabin floor stays visible around it. Subject on magenta; no floor painted
+  in the overlay.
+- **cellar_stairs** — Stairs up, used on cellar row 1 col 3. A compact wooden
+  flight rising toward a ceiling opening, warm light spilling down from the
+  cabin, a simple handrail, centered and inset so the cobblestone stays visible
+  around it. Subject on magenta; no cobblestone painted in the overlay.

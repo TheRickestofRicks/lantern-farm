@@ -19648,6 +19648,14 @@ class CabinCellar20261203(unittest.TestCase):
         self.assertEqual(stair_key, "cellar_interior_stairs")
         self.assertIn("<svg", svg_for_key(stair_key))
         self.assertIn("<svg", svg_for_key("cabin_interior_stairs"))
+        self.assertIn("DOWN", svg_for_key("cabin_interior_stairs"))
+        self.assertIn("UP", svg_for_key("cellar_interior_stairs"))
+        from cabin import describe_cabin_tile, CABIN_STAIRS
+        from cellar import describe_cellar_tile, CELLAR_STAIRS
+        self.assertIn("Press E to go down", describe_cabin_tile(self.state, *CABIN_STAIRS))
+        self.assertIn("Press E to go up", describe_cellar_tile(self.state, *CELLAR_STAIRS))
+        notes = describe_state(self.state, self.crops, viewer=P1)
+        self.assertIn("E on the stairs", notes)
 
     def test_storybook_cellar_floor_and_roasted_chestnuts_sprites(self):
         import hashlib
@@ -19681,6 +19689,33 @@ class CabinCellar20261203(unittest.TestCase):
         self.assertEqual(layers[0]["file"], "grounds/cellar_floor.png")
         stair_layers = layers_for_key(sprite_key({"type": "cellar_stairs"}), man)
         self.assertEqual(stair_layers[0]["file"], "grounds/cellar_floor.png")
+        self.assertEqual(len(stair_layers), 2)
+        self.assertEqual(stair_layers[1]["file"], "overlays/cellar_stairs.png")
+
+        cabin_stair_layers = layers_for_key(sprite_key({"type": "cabin_stairs"}), man)
+        self.assertEqual(cabin_stair_layers[0]["file"], "grounds/cabin_floor.png")
+        self.assertEqual(cabin_stair_layers[1]["file"], "overlays/cabin_stairs.png")
+
+        for rel, color_mode in (
+            ("overlays/cabin_stairs.png", 6),
+            ("overlays/cellar_stairs.png", 6),
+        ):
+            path = PACKS_ROOT / "storybook" / rel
+            self.assertTrue(path.is_file(), rel)
+            data = path.read_bytes()
+            self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n", rel)
+            pos = 8
+            width = height = color = None
+            while pos + 8 <= len(data):
+                length, typ = struct.unpack(">I4s", data[pos:pos + 8])
+                chunk = data[pos + 8:pos + 8 + length]
+                if typ == b"IHDR":
+                    width, height, _bit, color = struct.unpack(">IIBB", chunk[:10])
+                elif typ == b"IEND":
+                    break
+                pos += 12 + length
+            self.assertEqual((width, height), (512, 512), rel)
+            self.assertEqual(color, color_mode, rel)
 
         dish = "roasted_chestnuts"
         self.assertEqual(man["items"][dish], f"items/{dish}.png")

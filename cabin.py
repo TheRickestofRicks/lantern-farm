@@ -275,7 +275,7 @@ def describe_cabin_tile(state: dict, row: int, col: int) -> str:
     elif kind == "stairs":
         body = (
             f"{place} — stairs down to the cellar, a bare cobblestone room under the cabin. "
-            "`enter cellar` to go down."
+            "Press E to go down (`enter cellar`)."
         )
     else:
         from creation import table_tile, table_is_built
