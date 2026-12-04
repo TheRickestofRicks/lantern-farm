@@ -1163,31 +1163,32 @@ def svg_unknown(key: str) -> str:
 
 
 def _weed_clump(x: int, y: int, fuller: bool = False, flip: bool = False) -> str:
-    """One small corner weed. Coordinates are the base of the stem."""
-    # A little darker/more saturated than the old mid-green, so clumps read on snow.
-    leaf, dark, tip, flower = "#3f6e32", "#2a4f24", "#5a8a30", "#c9d47a"
-    s = -1 if flip else 1
-    stem_h = 20 if fuller else 16
+    """One small corner dandelion. Coordinates are the base of the rosette."""
+    leaf, dark, tip, flower, gold = "#3f6e32", "#2a4f24", "#5a8a30", "#e8c02a", "#d49a1c"
+    sdir = -1 if flip else 1
     parts = [
-        f'<path d="M{x},{y} C{x-s},{y-8} {x},{y-stem_h} {x},{y-stem_h}" '
-        f'stroke="{dark}" stroke-width="2" fill="none" stroke-linecap="round"/>',
-        f'<ellipse cx="{x-7*s}" cy="{y-10}" rx="7" ry="4" fill="{leaf}" '
-        f'transform="rotate({-28*s} {x-7*s} {y-10})"/>',
-        f'<ellipse cx="{x+7*s}" cy="{y-12}" rx="6.5" ry="3.6" fill="{tip}" '
-        f'transform="rotate({26*s} {x+7*s} {y-12})"/>',
+        f'<path d="M{x},{y} Q{x-10*sdir},{y-6} {x-16*sdir},{y-4} L{x-11*sdir},{y-8} '
+        f'Q{x-6*sdir},{y-6} {x},{y}" fill="{leaf}"/>',
+        f'<path d="M{x},{y} Q{x-4*sdir},{y-12} {x-8*sdir},{y-18} L{x-3*sdir},{y-14} '
+        f'Q{x-2*sdir},{y-8} {x},{y}" fill="{tip}"/>',
+        f'<path d="M{x},{y} Q{x+6*sdir},{y-8} {x+14*sdir},{y-8} L{x+8*sdir},{y-12} '
+        f'Q{x+4*sdir},{y-6} {x},{y}" fill="{leaf}"/>',
     ]
     if fuller:
         parts.append(
-            f'<path d="M{x+10*s},{y+2} C{x+12*s},{y-10} {x+9*s},{y-20} {x+9*s},{y-20}" '
-            f'stroke="{dark}" stroke-width="1.8" fill="none" stroke-linecap="round"/>'
+            f'<path d="M{x},{y} L{x+2*sdir},{y-22}" stroke="{dark}" stroke-width="1.6" fill="none"/>'
         )
+        parts.append(f'<circle cx="{x+2*sdir}" cy="{y-24}" r="4.2" fill="{flower}"/>')
+        parts.append(f'<circle cx="{x+2*sdir}" cy="{y-24}" r="1.6" fill="{gold}"/>')
         parts.append(
-            f'<ellipse cx="{x+16*s}" cy="{y-14}" rx="6" ry="3.2" fill="{leaf}" '
-            f'transform="rotate({30*s} {x+16*s} {y-14})"/>'
+            f'<path d="M{x},{y} L{x+10*sdir},{y-14}" stroke="{dark}" stroke-width="1.3" fill="none"/>'
         )
-        parts.append(f'<circle cx="{x+9*s}" cy="{y-21}" r="2.2" fill="{flower}"/>')
+        parts.append(f'<circle cx="{x+10*sdir}" cy="{y-16}" r="3.1" fill="{flower}"/>')
     else:
-        parts.append(f'<circle cx="{x}" cy="{y-stem_h-1}" r="1.6" fill="{flower}" opacity="0.85"/>')
+        parts.append(
+            f'<path d="M{x},{y} L{x},{y-12}" stroke="{dark}" stroke-width="1.2" fill="none"/>'
+        )
+        parts.append(f'<ellipse cx="{x}" cy="{y-14}" rx="1.6" ry="2.4" fill="{dark}"/>')
     return "\n".join(parts)
 
 

@@ -3374,6 +3374,8 @@ def migrate_state(state: dict, rules: dict | None = None) -> bool:
         import porch
         if porch.migrate_porch_light(state):
             changed = True
+        if migrate_weeds_to_dandelions(state):
+            changed = True
         return changed
     apply_new_day_turns(state, rules)
     from hills import migrate_hills
@@ -4795,6 +4797,25 @@ def new_weed_count_for_day(day: int, rules: dict | None = None) -> int:
     return lo + (weed_hash(day, 0, 0, salt=17) % span)
 
 
+def migrate_weeds_to_dandelions(state: dict) -> bool:
+    """LUM-116: existing farm weeds become dandelions. Same stages and plots."""
+    changed = False
+    for _r, _c, tile in iter_tiles(state):
+        if tile.get("type") != "soil":
+            continue
+        if not tile_has_weed(tile):
+            continue
+        weed = tile.get("weed")
+        if not isinstance(weed, dict):
+            tile["weed"] = {"kind": "dandelion", "appeared_day": int(state.get("day") or 1)}
+            changed = True
+            continue
+        if weed.get("kind") != "dandelion":
+            weed["kind"] = "dandelion"
+            changed = True
+    return changed
+
+
 def sprout_and_age_weeds(state: dict, rules: dict | None = None) -> list[str]:
     """At day turn: age unplucked weeds, then sprout 1–2 new ones deterministically."""
     rules = rules or load_rules()
@@ -4812,7 +4833,7 @@ def sprout_and_age_weeds(state: dict, rules: dict | None = None) -> list[str]:
                 tile["weedy_ticks"] = int(tile.get("weedy_ticks") or 0)
                 here = position_name(r, c)
                 notes.append(
-                    f"The plot at {here} has grown weedy; the crop will grow more slowly."
+                    f"The dandelion at {here} has grown in; the crop will grow more slowly."
                 )
 
     count = new_weed_count_for_day(day, rules)
@@ -4825,14 +4846,16 @@ def sprout_and_age_weeds(state: dict, rules: dict | None = None) -> list[str]:
     ]
     eligible.sort(key=lambda item: (weed_hash(day, item[0], item[1]), item[0], item[1]))
     for r, c, tile in eligible[:count]:
-        tile["weed"] = {"appeared_day": day}
+        tile["weed"] = {"kind": "dandelion", "appeared_day": day}
         tile.setdefault("weedy", False)
         tile.setdefault("weedy_ticks", 0)
-        notes.append(f"A small weed has crept in at {position_name(r, c)}.")
+        notes.append(f"A dandelion has sprouted at {position_name(r, c)}.")
     return notes
 
 
-def pluck(state: dict, crops: dict, row, col, player: str | None = None) -> tuple[bool, str]:
+def pluck(state: dict, crops: dict, row, col, player: str | None = None, rules: dict | None = None) -> tuple[bool, str]:
+    """Pull the dandelion on this plot. A young plant gives 1, a grown (weedy) one gives 2."""
+    rules = rules or load_rules()
     r, c, err = parse_row_col(row, col)
     if err:
         return False, err
@@ -4842,13 +4865,20 @@ def pluck(state: dict, crops: dict, row, col, player: str | None = None) -> tupl
     tile = get_tile(state, r, c)
     here = position_name(r, c)
     if tile["type"] == "cabin":
-        return False, f"That's the cabin ({here}). There are no weeds on the porch."
+        return False, f"That's the cabin ({here}). There are no dandelions on the porch."
     if not tile_has_weed(tile):
-        return False, f"There's no weed to pluck at {here}."
+        return False, f"There's no dandelion to pluck at {here}."
+    n = 2 if tile.get("weedy") else 1
     tile["weed"] = None
     tile["weedy"] = False
     tile["weedy_ticks"] = 0
-    msg = f"{who(player, 'pluck', 'plucks')} the weed at {here}."
+    from inventory import give_or_drop_at_player, item_name
+    packed, dropped, phrase = give_or_drop_at_player(state, player, "dandelion", n, rules)
+    noun = item_name("dandelion", n, crops, rules, state=state)
+    if phrase.startswith("and "):
+        msg = f"{who(player, 'pluck', 'plucks')} {noun} at {here} {phrase}."
+    else:
+        msg = f"{who(player, 'pluck', 'plucks')} {noun} at {here}. {phrase}"
     log_append(state, msg, player)
     return True, msg
 
@@ -5089,7 +5119,7 @@ def _apply_evening_growth(state: dict, crops: dict, rules: dict | None = None) -
 
 
 
-_WEED_CREPT_RE = re.compile(r"^A small weed has crept in at .+\.$")
+_WEED_CREPT_RE = re.compile(r"^A dandelion has sprouted at .+\.$")
 _READY_PICK_RE = re.compile(r"^The (.+) at (.+) looks ready to pick\.$")
 _HILLS_FORAGE_MANY_RE = re.compile(r"^(\d+) (.+) sprouted in the hills\.$")
 _HILLS_FORAGE_ONE_RE = re.compile(r"^A (.+) sprouted in the hills\.$")
@@ -5225,7 +5255,7 @@ def compact_log_entries_for_look(entries: list[dict]) -> list[dict]:
                 n += 1
                 i += 1
             merged = dict(sample)
-            merged["text"] = "A small weed has crept in." if n == 1 else f"{n} weeds crept in."
+            merged["text"] = "A dandelion has sprouted." if n == 1 else f"{n} dandelions have sprouted."
             out.append(merged)
             continue
         out.append(entry)
@@ -9076,7 +9106,7 @@ def _do_action_core(
             return False, err or "Usage: sell <item> <count>   example: sell strawberry jam 1"
         ok, msg = sell(state, crops, item, count, actor)
     elif verb == "pluck":
-        ok, msg = pluck(state, crops, r, c, actor)
+        ok, msg = pluck(state, crops, r, c, actor, rules)
     elif verb == "unearth":
         ok, msg = unearth(state, crops, r, c, actor, rules)
     elif verb == "fertilize":

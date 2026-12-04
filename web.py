@@ -1374,7 +1374,7 @@ PAGE = r"""<!DOCTYPE html>
         &middot; <kbd>W</kbd> water
         &middot; <kbd>P</kbd> plant
         &middot; <kbd>H</kbd> harvest
-        &middot; <kbd>Q</kbd> pluck a weed
+        &middot; <kbd>Q</kbd> pluck a dandelion
         &middot; <kbd>U</kbd> unearth
         &middot; <kbd>F</kbd> fertilize
         &middot; <kbd>C</kbd> chop
@@ -2757,7 +2757,7 @@ PAGE = r"""<!DOCTYPE html>
       if (growth < 25 && crop.stage !== "mature") bits.push("just getting started");
       if (!tile.watered && (crop.dry_days || 0) >= 2) bits.push("is drying out");
       else if (!tile.watered) bits.push("looks a little thirsty");
-      if (tile.weedy) bits.push("is a little crowded by weeds");
+      if (tile.weedy) bits.push("is a little crowded by dandelions");
       if (growth >= 100 && growth >= minG) bits.push("looks ready to pick");
       else if (growth >= minG) bits.push("could be picked, though it might still put on more");
       if (health <= 35) bits.push("is struggling");
@@ -2916,8 +2916,8 @@ PAGE = r"""<!DOCTYPE html>
       const tilled = tile.tilled ? "tilled" : "untilled";
       const crop = tile.crop;
       let weed = "";
-      if (tile.weedy) weed = " A small weed has crept in. The plot is weedy; the crop grows at half speed.";
-      else if (tile.weed) weed = " A small weed has crept in.";
+      if (tile.weedy) weed = " A dandelion has grown in. The plot is weedy; the crop grows at half speed. Pluck gives 2 dandelions.";
+      else if (tile.weed) weed = " A young dandelion has sprouted. Pluck (Q) gives 1 dandelion.";
       let hold = "";
       if (tile.tilled && (tile.untilled_in != null) && !crop) {
         const n = Number(tile.untilled_in);
@@ -5517,7 +5517,7 @@ PAGE = r"""<!DOCTYPE html>
           + ' &middot; <kbd>W</kbd> water'
           + ' &middot; <kbd>P</kbd> plant'
           + ' &middot; <kbd>H</kbd> harvest'
-          + ' &middot; <kbd>Q</kbd> pluck a weed'
+          + ' &middot; <kbd>Q</kbd> pluck a dandelion'
           + ' &middot; <kbd>U</kbd> unearth'
           + ' &middot; <kbd>F</kbd> fertilize'
           + ' &middot; <kbd>C</kbd> chop'

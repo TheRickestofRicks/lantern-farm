@@ -347,11 +347,10 @@ FORAGE_ITEMS = {
     "dandelion": {
         "name": "dandelion",
         "name_plural": "dandelions",
-        "seasons": ("spring",),
-        "sell_price": 4,
+        "sell_price": 1,
         "flower": True,
         "description": (
-            "A sunny yellow dandelion from the hills. "
+            "A sunny yellow dandelion, plucked from a farm plot. "
             "Sell it at the stall, or give it to your partner as a gift."
         ),
     },

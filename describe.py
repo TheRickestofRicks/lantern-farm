@@ -428,11 +428,11 @@ def describe_tile(state: dict, crops: dict, row: int, col: int) -> str:
     weed_bit = ""
     if tile.get("weedy"):
         weed_bit = (
-            " A small weed has crept in. "
-            "The plot is weedy; the crop grows at half speed."
+            " A dandelion has grown in. "
+            "The plot is weedy; the crop grows at half speed. `pluck` gives 2 dandelions."
         )
     elif tile.get("weed"):
-        weed_bit = " A small weed has crept in."
+        weed_bit = " A young dandelion has sprouted. `pluck` (key Q) gives 1 dandelion."
     crop = tile.get("crop")
     if not crop:
         return f"  {here} — {tilled} soil, {moist}. Empty.{till_hold_phrase(tile)}{fertilizer_phrase(tile, state, crops)}{fertilizer_phrase(tile, state, crops)}{ground_bit}{who_bit}{weed_bit} (sprite: {key})"
@@ -780,9 +780,9 @@ def describe_state(
         "Fishing has its own skill and XP (common 5, uncommon 10, rare 20, a miss 1). The Magic Fishing Rod is earned, not bought: a Magic enchant on the rod (fishing level 7, 10 runestones, 100 energy, at the Creation Table on an aurora night) adds bite chance, better odds of uncommon and rare fish, and 3 less energy a cast. "
         "`fishbook` (or `fish book`) shows the farm's shared fish book with season and weather notes. "
         "Magic is the seventh skill (overall level is out of 70 and starts at 0). It earns 50 XP the first time each player puts on each Promise Ring (one ring per forging, once per player, never daily) about 1 XP per 2 energy spent on an enchant (100 energy is 50 XP, the axe Yield's 50 is 25), and 5 XP for each runestone crafted at the Creation Table. It uses the same XP curve as the other skills, shown in the Skills line here and in the web skill panel; for now it unlocks nothing by itself (spells are still a roadmap idea). "
-        "A planted or tilled plot may sprout a gentle weed at day turn; "
-        "pluck it with `pluck <row> <col>` (5 energy, key Q) before the next "
-        "day, or the plot grows weedy: weeds slow growth and wear the plant down. "
+        "A planted or tilled plot may sprout a young dandelion at day turn; "
+        "`pluck <row> <col>` (5 energy, key Q) pulls it and packs 1 dandelion (sells for 1G), or 2 if it has grown in. "
+        "Leave it until the next day and the plot grows weedy: grown dandelions slow growth and wear the plant down. "
         "Weeds never kill crops on their own. "
         "The shop sells three bags of fertilizer in spring and summer "
         "(general 15G, yield-boost 25G, growth-boost 20G). Feed a plot with "
@@ -798,10 +798,10 @@ def describe_state(
         "market town (entrance row 1 col 1): the stall is row 1 col 2, the honour "
         "store row 2 col 1, and the forge row 2 col 3. In the hills, `chop` a grown tree "
         "(axe, 10 energy) for 2-3 wood of its kind (3-4 with Yield on the axe), or `forage` a wild plant (5 energy). "
-        "Spring wildflowers (LUM-116): prairie crocuses and dandelions bloom on empty hills grass or hillside in spring only, "
-        "apart from the ordinary forage cap of 2. Each spring dawn there is a 35% chance of one more prairie crocus (at most 1 in the hills) "
-        "and a 50% chance of one more dandelion (at most 2). Pick them with `forage` (5 energy). "
-        "The stall pays 15G for a prairie crocus and 4G for a dandelion, and either can be given to your partner as a gift. "
+        "Spring wildflowers (LUM-116): a prairie crocus may bloom on empty hills grass or hillside in spring only, "
+        "apart from the ordinary forage cap of 2. Each spring dawn there is a 35% chance of one more (at most 1 in the hills). "
+        "Pick it with `forage` (5 energy). The stall pays 15G, and it can be given to your partner as a gift. "
+        "Dandelions grow on the farm as weeds, not in the hills. "
         "Tree seeds from the honour store (chestnut, acorn, maple seed; spring to autumn) "
         "`plant` on an empty hills grass tile (10 energy) and grow into a chestnut, oak, or maple. "
         "A grown chestnut tree drops one chestnut a year at the start of autumn: `forage` it, "
@@ -848,7 +848,7 @@ def describe_state(
         "Buy at the honour store in town (`buy`, coins come straight from the purse), "
         "including a sleeping bag, basic replacement tools (hoe 20G, watering can 25G, shovel 20G, axe 25G), a fishing rod (60G), dough bait (3G), and wood at 25G each. A pickaxe (40G) is sold once the mine entrance is found, up to two on the farm. "
         "Sell at the market stall: drop goods there and they sell when the day ends, "
-        "or `sell now` for 50 energy. The stall buys every foraged good: wild onion 8G, wild berry 10G, wild mushroom 8G, oyster mushroom 6G, chestnut 8G, prairie crocus 15G, and dandelion 4G. `craft` is still at the cabin kitchen, and "
+        "or `sell now` for 50 energy. The stall buys every foraged good: wild onion 8G, wild berry 10G, wild mushroom 8G, oyster mushroom 6G, chestnut 8G, prairie crocus 15G, and dandelion 1G. `craft` is still at the cabin kitchen, and "
         "`forge` is at the town forge: carry a hoe, watering can, axe, shovel, or pickaxe there "
         "and that one tool is upgraded (each tool keeps its own tier) for 8 ore of the next tier, paying the ore from your backpack only, never from the chest. "
         "Eat from the backpack with `eat <item>` (free, up to 3 meals a day; the look line shows Meals eaten today: n/3). "

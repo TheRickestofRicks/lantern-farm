@@ -672,15 +672,15 @@
       "wild_mushroom": 8,
       "oyster_mushroom": 6,
       "prairie_crocus": 15,
-      "dandelion": 4
+      "dandelion": 1
     },
     "forage_cap": 2,
     "forage_min": 0,
     "forage_max": 2,
     "wildflowers": {
       "season": "spring",
-      "daily_chance": {"prairie_crocus": 35, "dandelion": 50},
-      "cap": {"prairie_crocus": 1, "dandelion": 2}
+      "daily_chance": {"prairie_crocus": 35},
+      "cap": {"prairie_crocus": 1}
     }
   },
   "mine": {

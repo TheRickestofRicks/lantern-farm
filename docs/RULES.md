@@ -340,7 +340,9 @@ Wild plants can be foraged (5 energy) in season, 0 to 2 new plants a day, with a
 
 The stall buys foraged goods (LUM-123, 2026-12-03): wild onion 8G, wild berry 10G, wild mushroom 8G, oyster mushroom 6G. Prices are in `rules.json` (`hills.forage_sell_prices`). You can also cook them, or eat the ones that are safe raw.
 
-**Spring wildflowers (LUM-116).** Prairie crocuses and dandelions bloom in the hills in spring only, on empty grass or hillside, apart from the ordinary forage cap of 2. Each spring dawn there is a 35% chance of one more prairie crocus (at most 1 in the hills at once) and a 50% chance of one more dandelion (at most 2). `forage` picks one (5 energy). They are not food. The stall pays 15G for a prairie crocus and 4G for a dandelion, and either can be given to your partner (`give crocus 1 to <name>`), who smiles at it. Chances and caps: `rules.json` `hills.wildflowers`.
+**Spring wildflowers (LUM-116).** A prairie crocus may bloom in the hills in spring only, on empty grass or hillside, apart from the ordinary forage cap of 2. Each spring dawn there is a 35% chance of one more (at most 1 in the hills at once). `forage` picks it (5 energy). It is not food. The stall pays 15G, and it can be given to your partner (`give crocus 1 to <name>`), who smiles at it. Chance and cap: `rules.json` `hills.wildflowers`.
+
+**Dandelions (LUM-116).** Dandelions replace the old farm weeds. They use the same growth and spawn rules (1–2 new plants a day on planted or tilled plots; a young plant left until the next dawn becomes weedy and slows the crop). They sit small in the tile corners, in two stages. `pluck` (key Q, 5 energy) packs 1 dandelion from a young plant, or 2 from a fully grown one. The stall pays 1G, and they can be given as a gift. They do not grow in the hills.
 
 The boarded mine entrance is on the north-centre hill (row 1, column 2). Finding it lets the shop sell a pickaxe. `enter mine` with a pickaxe in the pack pries the boards.
 

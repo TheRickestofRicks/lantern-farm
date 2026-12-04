@@ -952,7 +952,7 @@ class GentleWeeds(unittest.TestCase):
             if tile.get("weed")
         ]
         self.assertTrue(1 <= len(spots_a) <= 2)
-        self.assertTrue(any("A small weed has crept in" in n for n in notes_a))
+        self.assertTrue(any("A dandelion has sprouted" in n for n in notes_a))
         self.assertIsNone(self.state["tiles"][0][2].get("weed"))  # cabin
         # Replay on a fresh tilled farm should pick the same plots.
         other = fresh_state(self.crops)
@@ -984,7 +984,7 @@ class GentleWeeds(unittest.TestCase):
         self.state["day"] = 2
         notes = sprout_and_age_weeds(self.state, no_weed_rules())
         self.assertTrue(self.state["tiles"][0][0]["weedy"])
-        self.assertTrue(any("grown weedy" in n for n in notes))
+        self.assertTrue(any("has grown in" in n for n in notes))
         # Same-day weed does not become weedy yet.
         fresh = fresh_state(self.crops)
         till(fresh, self.crops, 1, 1)
@@ -1022,7 +1022,7 @@ class GentleWeeds(unittest.TestCase):
         stand(self.state, P1, 1, 1)
         ok, msg = do_action(self.state, self.crops, "pluck 1 1", player=P1)
         self.assertTrue(ok, msg)
-        self.assertIn("plucks the weed", msg)
+        self.assertIn("dandelion", msg)
         self.assertIsNone(self.state["tiles"][0][0]["weed"])
         self.assertFalse(self.state["tiles"][0][0]["weedy"])
         self.assertEqual(self.state["tiles"][0][0]["weedy_ticks"], 0)
@@ -1039,7 +1039,7 @@ class GentleWeeds(unittest.TestCase):
         stand(self.state, P1, 1, 1)
         ok, msg = do_action(self.state, self.crops, "pluck 1 1", player=P1)
         self.assertFalse(ok)
-        self.assertIn("no weed", msg.lower())
+        self.assertIn("no dandelion", msg.lower())
         self.assertEqual(self.state["players"][P1]["energy"], 100)
 
     def test_weeds_never_kill_crops(self):
@@ -5721,9 +5721,9 @@ class ForageFood(unittest.TestCase):
             "wild_mushroom": 8,
             "oyster_mushroom": 6,
             "chestnut": 8,
-            # LUM-116: spring wildflowers.
+            # LUM-116: prairie crocus (hills) and dandelion (farm weeds).
             "prairie_crocus": 15,
-            "dandelion": 4,
+            "dandelion": 1,
         }
         for item in FORAGE_ITEMS:
             self.assertIn(item, expected, item)
@@ -19867,7 +19867,7 @@ class ChestQoLAndGroundPickup20261203(unittest.TestCase):
 
 
 class SpringWildflowers(unittest.TestCase):
-    """LUM-116: prairie crocuses and dandelions as spring hills forage."""
+    """LUM-116: prairie crocuses as spring hills forage."""
 
     def setUp(self):
         from hills import ensure_hills
@@ -19884,24 +19884,20 @@ class SpringWildflowers(unittest.TestCase):
         from hills import iter_hills_tiles
         return list(iter_hills_tiles(self.state))
 
-    def test_flowers_are_items_with_prices(self):
+    def test_crocus_is_an_item_with_a_price(self):
         from inventory import item_sell_price, normalize_item, is_forage_item
         self.assertEqual(item_sell_price("prairie_crocus", self.crops, self.rules), 15)
-        self.assertEqual(item_sell_price("dandelion", self.crops, self.rules), 4)
         self.assertEqual(normalize_item("crocuses"), "prairie_crocus")
-        self.assertEqual(normalize_item("dandelions"), "dandelion")
         self.assertTrue(is_forage_item("prairie_crocus"))
 
-    def test_wildflowers_bloom_in_spring_only_and_respect_caps(self):
+    def test_crocuses_bloom_in_spring_only_and_respect_the_cap(self):
         from hills import _spawn_wildflowers, wildflower_count, iter_hills_tiles
         for day in range(1, 40):
             self.state["day"] = day
             _spawn_wildflowers(self.state, self.rules)
         self.assertLessEqual(wildflower_count(self.state, "prairie_crocus"), 1)
-        self.assertLessEqual(wildflower_count(self.state, "dandelion"), 2)
-        self.assertGreaterEqual(
-            wildflower_count(self.state, "prairie_crocus") + wildflower_count(self.state, "dandelion"), 1
-        )
+        self.assertEqual(wildflower_count(self.state, "dandelion"), 0)
+        self.assertGreaterEqual(wildflower_count(self.state, "prairie_crocus"), 1)
         for _r, _c, tile in iter_hills_tiles(self.state):
             tile["forage"] = None
         for season in ("summer", "autumn", "winter"):
@@ -19910,15 +19906,26 @@ class SpringWildflowers(unittest.TestCase):
                 self.state["day"] = day
                 self.assertEqual(_spawn_wildflowers(self.state, self.rules), [])
 
-    def test_wildflowers_do_not_use_ordinary_forage_cap(self):
+    def test_crocuses_do_not_use_ordinary_forage_cap(self):
         from hills import forage_count, get_hills_tile, make_forage
         get_hills_tile(self.state, 1, 1)["forage"] = make_forage("prairie_crocus", 1)
-        get_hills_tile(self.state, 1, 3)["forage"] = make_forage("dandelion", 1)
         self.assertEqual(forage_count(self.state), 0)
 
-    def test_pick_sell_and_give_flowers(self):
+    def test_dandelions_do_not_spawn_in_the_hills(self):
+        from hills import WILDFLOWER_KINDS, _spawn_wildflowers, iter_hills_tiles
+        self.assertNotIn("dandelion", WILDFLOWER_KINDS)
+        for day in range(1, 80):
+            self.state["day"] = day
+            _spawn_wildflowers(self.state, self.rules)
+        kinds = {
+            (tile.get("forage") or {}).get("kind")
+            for _r, _c, tile in iter_hills_tiles(self.state)
+        }
+        self.assertNotIn("dandelion", kinds)
+
+    def test_pick_sell_and_give_a_crocus(self):
         from hills import set_player_place, get_hills_tile, make_forage, AREA_HILLS
-        from inventory import pack_has, add_to_pack
+        from inventory import pack_has
         get_hills_tile(self.state, 2, 3)["forage"] = make_forage("prairie_crocus", 1)
         set_player_place(self.state, P1, AREA_HILLS, 2, 3)
         ok, msg = do_action(self.state, self.crops, "forage", player=P1, rules=self.rules)
@@ -19930,23 +19937,85 @@ class SpringWildflowers(unittest.TestCase):
         self.assertTrue(ok, msg)
         self.assertIn("smiles at the soft lavender prairie crocus", msg)
         self.assertTrue(pack_has(self.state, P2, "prairie_crocus", 1, self.rules))
-        add_to_pack(self.state, P1, "dandelion", 1, self.rules)
         from town import TOWN_STALL, AREA_TOWN
+        set_player_place(self.state, P2, AREA_TOWN, *TOWN_STALL)
+        # selling is tested on the current player below via a packed crocus
+        from inventory import add_to_pack
+        add_to_pack(self.state, P1, "prairie_crocus", 1, self.rules)
         set_player_place(self.state, P1, AREA_TOWN, *TOWN_STALL)
-        ok, msg = do_action(self.state, self.crops, "sell dandelion", player=P1, rules=self.rules)
+        ok, msg = do_action(self.state, self.crops, "sell prairie crocus", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
-        self.assertIn("4G", msg)
+        self.assertIn("15G", msg)
 
-    def test_flower_overlays_in_storybook_pack(self):
+    def test_crocus_overlay_in_storybook_pack(self):
         from packs import load_manifest
         man = load_manifest("storybook")
         overlays = man.get("overlays") or {}
         items = man.get("items") or {}
         self.assertIn("forage_prairie_crocus", overlays)
-        self.assertIn("forage_dandelion", overlays)
+        self.assertNotIn("forage_dandelion", overlays)
         self.assertIn("prairie_crocus", items)
         self.assertIn("dandelion", items)
 
+
+class FarmDandelions(unittest.TestCase):
+    """LUM-116: dandelions replace farm weeds."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        self.state["current_player"] = P1
+
+    def test_dandelion_sells_for_one_gold_and_is_giftable(self):
+        from inventory import item_sell_price, add_to_pack, pack_has
+        from hills import set_player_place, AREA_FARM
+        self.assertEqual(item_sell_price("dandelion", self.crops, self.rules), 1)
+        add_to_pack(self.state, P1, "dandelion", 1, self.rules)
+        set_player_place(self.state, P1, AREA_FARM, 1, 1)
+        set_player_place(self.state, P2, AREA_FARM, 1, 1)
+        ok, msg = do_action(self.state, self.crops, f"give dandelion 1 to {P2}", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("sunny yellow dandelion", msg)
+        self.assertTrue(pack_has(self.state, P2, "dandelion", 1, self.rules))
+
+    def test_pluck_young_gives_one_and_grown_gives_two(self):
+        from inventory import pack_has
+        till(self.state, self.crops, 1, 1)
+        tile = self.state["tiles"][0][0]
+        tile["weed"] = {"kind": "dandelion", "appeared_day": 1}
+        tile["weedy"] = False
+        stand(self.state, P1, 1, 1)
+        ok, msg = do_action(self.state, self.crops, "pluck 1 1", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("1 dandelion", msg)
+        self.assertTrue(pack_has(self.state, P1, "dandelion", 1, self.rules))
+        tile["weed"] = {"kind": "dandelion", "appeared_day": 1}
+        tile["weedy"] = True
+        ok, msg = do_action(self.state, self.crops, "pluck 1 1", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("2 dandelions", msg)
+        self.assertTrue(pack_has(self.state, P1, "dandelion", 3, self.rules))
+        from town import TOWN_STALL
+        from hills import set_player_place, AREA_TOWN
+        set_player_place(self.state, P1, AREA_TOWN, *TOWN_STALL)
+        ok, msg = do_action(self.state, self.crops, "sell dandelion", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("1G", msg)
+
+    def test_migrate_existing_weeds_become_dandelions(self):
+        from engine import migrate_weeds_to_dandelions
+        till(self.state, self.crops, 1, 1)
+        till(self.state, self.crops, 1, 2)
+        self.state["tiles"][0][0]["weed"] = {"appeared_day": 3}
+        self.state["tiles"][0][1]["weedy"] = True
+        self.state["tiles"][0][1]["weed"] = None
+        self.assertTrue(migrate_weeds_to_dandelions(self.state))
+        self.assertEqual(self.state["tiles"][0][0]["weed"].get("kind"), "dandelion")
+        self.assertEqual(self.state["tiles"][0][1]["weed"].get("kind"), "dandelion")
+        self.assertTrue(self.state["tiles"][0][1]["weedy"])
+        # A second pass is a no-op.
+        self.assertFalse(migrate_weeds_to_dandelions(self.state))
 
 class PorchLight(unittest.TestCase):
     """LUM-132: porch lantern, softened homesickness, and the Lantern's Beckon."""

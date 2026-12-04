@@ -44,8 +44,8 @@ DEFAULT_CHESTNUT_DROP = {"season": "autumn", "first_day": 1}
 DEFAULT_AUTUMN_SPROUTS = {"species": "chestnut", "first_day": 1, "daily_chance": 10, "cap": 2}
 CHESTNUT_SPROUT_SALT = 0xC4E5
 STUMP_LOG_SALT = 0x10C
-# LUM-116: spring wildflowers in the hills.
-WILDFLOWER_KINDS = ("prairie_crocus", "dandelion")
+# LUM-116: spring wildflowers in the hills (prairie crocus; dandelions are farm weeds).
+WILDFLOWER_KINDS = ("prairie_crocus",)
 STUMP_LOG_CHANCE = 3  # 1 in 3 stumps become a mushroom log
 CHOP_WOOD = 2
 CHOP_WOOD_MIN = 2
@@ -90,17 +90,11 @@ FORAGE_INFO = {
         "sell_price": 6,
         "seasons": ("spring", "summer", "autumn"),
     },
-    # LUM-116: spring wildflowers (rare; spawned separately from the forage cap).
+    # LUM-116: prairie crocus, a rare spring wildflower (spawned separately from the forage cap).
     "prairie_crocus": {
         "name": "prairie crocus",
         "name_plural": "prairie crocuses",
         "sell_price": 15,
-        "seasons": ("spring",),
-    },
-    "dandelion": {
-        "name": "dandelion",
-        "name_plural": "dandelions",
-        "sell_price": 4,
         "seasons": ("spring",),
     },
     # Dropped once a year by a grown chestnut tree (not wild forage).
@@ -825,16 +819,16 @@ def _autumn_sprouts(state: dict, rules: dict | None = None, *, log: bool = True)
     return []
 
 
-# LUM-116: spring wildflowers. Each kind blooms in spring only, is rare (at most
+# LUM-116: spring wildflowers (prairie crocuses). They bloom in spring only, is rare (at most
 # `cap` of that kind in the hills at once), and each spring dawn rolls a chance
 # for one more. They sit on empty hills grass or hillside as forage, picked with
 # `forage`, and do not count toward the ordinary forage cap.
 DEFAULT_WILDFLOWERS = {
     "season": "spring",
-    "daily_chance": {"prairie_crocus": 35, "dandelion": 50},
-    "cap": {"prairie_crocus": 1, "dandelion": 2},
+    "daily_chance": {"prairie_crocus": 35},
+    "cap": {"prairie_crocus": 1},
 }
-WILDFLOWER_SALT = {"prairie_crocus": 0xC20C, "dandelion": 0xDA4D}
+WILDFLOWER_SALT = {"prairie_crocus": 0xC20C}
 
 
 def wildflower_rules(rules: dict | None = None) -> dict:
