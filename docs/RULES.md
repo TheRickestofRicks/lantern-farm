@@ -269,13 +269,13 @@ You may eat up to three meals a day (the look line shows Meals eaten today: n/3)
 
 Each player has a 4-slot backpack. Ordinary items stack to 8 in the pack. Tools, clothes, boots, and a sleeping bag each take their own pack slot (stack of 1). Harvest goes into the backpack.
 
-There is no starting chest. The hoe, shovel, axe, one watering can, and the starting strawberry seeds begin on the cabin floor at row 1, column 2. Stand there and `build chest` for 5 wood (25 energy). A wooden chest has 12 slots, in one row of 12, with stacks of 16.
+There is no starting chest. The hoe, shovel, axe, one watering can, and the starting strawberry seeds begin on the cabin floor at row 1, column 2. Stand there and `build chest` for 8 wood (25 energy). A wooden chest has 12 slots, in one row of 12, with stacks of 16.
 
 Upgrade the chest at the chest tile (5 energy), paying ore from the backpack or chest:
 
 | Tier | Ore cost | Slots |
 |---|---|---|
-| Wood (built) | 5 wood to build | 12 (1×12) |
+| Wood (built) | 8 wood to build | 12 (1×12) |
 | Copper | 8 copper ore | 24 (2×12) |
 | Iron | 10 iron ore | 36 (3×12) |
 | Gold | 12 gold ore | 48 (4×12) |
@@ -401,7 +401,7 @@ Grey slimes appear from floor 6 on, never on safe floors. A slime has 20 HP and 
 
 ## Runestones and enchanting
 
-A Crafting Table can be built in the middle of the cabin (row 2, column 2) by standing on that tile and using `build table` (5 wood, 25 energy). Upgrade it with `upgrade table` (2 runestone ore, 5 energy) to make the Creation Table. The tile description and table window follow those stages: before anything is built they explain the 5-wood build; after the Crafting Table is built they mention only the 2-runestone-ore upgrade; once it is the Creation Table, build and upgrade text is omitted. Until it is upgraded, the table has no runestone, enchant or ring-carving work. Craft runestones at the Creation Table any day: 1 runestone ore becomes 1 runestone, for 5 energy. Farms that already have the Creation Table keep it.
+A Crafting Table can be built in the middle of the cabin (row 2, column 2) by standing on that tile and using `build table` (8 wood, 25 energy). Upgrade it with `upgrade table` (2 runestone ore, 5 energy) to make the Creation Table. The tile description and table window follow those stages: before anything is built they explain the 5-wood build; after the Crafting Table is built they mention only the 2-runestone-ore upgrade; once it is the Creation Table, build and upgrade text is omitted. Until it is upgraded, the table has no runestone, enchant or ring-carving work. Craft runestones at the Creation Table any day: 1 runestone ore becomes 1 runestone, for 5 energy. Farms that already have the Creation Table keep it.
 
 Enchanting happens only on an aurora night, at the table:
 
@@ -509,7 +509,7 @@ row 2 floor          Crafting Table / Creation Table     fireplace
 row 3 door           kitchen            floor
 ```
 
-**Beds.** A new farm starts with two single beds side by side on the bed tile (row 1 col 1). Stand there and `build double bed` or `upgrade bed` (15 wood from the backpack, 25 energy) to replace them with a double bed. There is no ring gate on the upgrade. Existing farms that already had the original double bed keep it (`bed_kind` is filled in as `double` on load). If the cabin somehow has no bed, `build bed` (5 wood, 25 energy) places the singles. Generic wood costs — beds, the chest, the Crafting Table, and fireplace or stove fuel — accept any mix of plain, oak, chestnut, or maple wood. Floors still need a matching kind.
+**Beds.** A new farm starts with two single beds side by side on the bed tile (row 1 col 1). Stand there and `build double bed` or `upgrade bed` (8 wood from the backpack, 25 energy) to replace them with a double bed. There is no ring gate on the upgrade. One stack of 8 wood is the standard build price (Rick, 2026-12-03): the chest, the Crafting Table and the double bed upgrade each cost 8 wood. Existing farms that already had the original double bed keep it (`bed_kind` is filled in as `double` on load). If the cabin somehow has no bed, `build bed` (5 wood, 25 energy) places the singles. Generic wood costs — beds, the chest, the Crafting Table, and fireplace or stove fuel — accept any mix of plain, oak, chestnut, or maple wood. Floors still need a matching kind.
 
 **Cabin floors.** The room starts with the original honey-coloured planks. Inside the cabin, `lay chestnut floor`, `lay oak floor` or `lay maple floor` (also `lay floor oak`) costs 1 piece of that wood from your backpack (the plain `wood` and the other kinds do not count) and 10 energy (`action_energy.lay_floor`). The floor is a cabin setting (`cabin_floor` in the save: chestnut, oak or maple; absent means the original), the same for both players, and only changes the look. You cannot lay the floor you already have; laying a different one replaces it, and the wood is not refunded. The action appears in Legal Actions anywhere in the cabin, only for woods you carry.
 

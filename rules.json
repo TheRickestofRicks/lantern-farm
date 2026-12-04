@@ -784,7 +784,7 @@
   },
   "chest": {
     "build": {
-      "wood": 5
+      "wood": 8
     },
     "build_row": 1,
     "build_col": 2,
@@ -880,7 +880,7 @@
       "row": 2,
       "col": 2,
       "build": {
-        "wood": 5
+        "wood": 8
       },
       "upgrade": {
         "runestone_ore": 2
@@ -982,7 +982,7 @@
       "wood": 5
     },
     "upgrade": {
-      "wood": 15
+      "wood": 8
     }
   },
   "time": {

@@ -228,7 +228,7 @@ def describe_cabin_tile(state: dict, row: int, col: int) -> str:
         if bed_is_single(state):
             body = (
                 f"{place} — two single beds side by side. Ending your turn anywhere "
-                "inside is still cabin sleep. Upgrade to a double bed (15 wood) to sleep close."
+                "inside is still cabin sleep. Upgrade to a double bed (8 wood) to sleep close."
             )
         elif bed_is_double(state):
             body = (
@@ -273,7 +273,7 @@ def describe_cabin_tile(state: dict, row: int, col: int) -> str:
         if (int(row), int(col)) == (tr, tc) and not table_is_built(state):
             body = (
                 f"{place} — {floor_word}, a clear space for a Crafting Table "
-                "(build it here for 5 wood)."
+                "(build it here for 8 wood)."
             )
         else:
             body = f"{place} — {floor_word}."

@@ -6946,7 +6946,7 @@ class ShopChestWebUi(unittest.TestCase):
         self.assertIn("chest", (data.get("chestTitle") or data.get("openChestLabel") or "").lower())
         self.assertIn('id="chest-modal"', html)
         self.assertIn('id="open-chest"', html)
-        self.assertIn("Build chest (5 wood,", html)
+        self.assertIn("Build chest (8 wood,", html)
 
     def test_chest_button_is_only_visible_on_the_chest_tile(self):
         import web
@@ -12287,7 +12287,7 @@ class Round2SnowPickaxeHomesickAndCombat(unittest.TestCase):
         self.assertIn("Taking a break from farming", html)
         self.assertIn("syncAutopassOptionsEnabled", html)
         self.assertIn("chest-modal", html)
-        self.assertIn("Build chest (5 wood,", html)
+        self.assertIn("Build chest (8 wood,", html)
         self.assertIn("display: none !important", html)
         self.assertIn("Maximum turns autopassed", html)
         self.assertIn("Time until autopass", html)
@@ -12697,7 +12697,7 @@ class ChestBuildingAndWindow(unittest.TestCase):
         ok, msg = do_action(self.state, self.crops, "build chest", player=P1, rules=self.rules)
         self.assertFalse(ok)
         self.assertIn("wood", msg.lower())
-        add_to_pack(self.state, P1, "wood", 5)
+        add_to_pack(self.state, P1, "wood", 8)
         ok, msg = do_action(self.state, self.crops, "build chest", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
         self.assertTrue(chest_is_built(self.state))
@@ -12724,7 +12724,7 @@ class ChestBuildingAndWindow(unittest.TestCase):
         self.assertEqual(stack_count(floor, TOOL_AXE), 1)
         self.assertEqual(stack_count(floor, TOOL_SHOVEL), 1)
         inside(self.state, P1, "chest")
-        add_to_pack(self.state, P1, "wood", 5)
+        add_to_pack(self.state, P1, "wood", 8)
         ok, msg = do_action(self.state, self.crops, "build chest", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
         self.assertTrue(chest_is_built(self.state))
@@ -13147,7 +13147,7 @@ class MainRoundCreationInventoryAndSkills(unittest.TestCase):
         from chest import chest_is_built
 
         inside(self.state, P1, "chest")
-        add_to_pack(self.state, P1, "wood", 5)
+        add_to_pack(self.state, P1, "wood", 8)
         self.state["players"][P1]["energy"] = 20
         ok, msg = do_action(self.state, self.crops, "build chest", player=P1, rules=self.rules)
         self.assertFalse(ok)
@@ -13417,7 +13417,7 @@ class CraftingTableThenCreationTable(unittest.TestCase):
         self.assertEqual(cabin_tile_kind(2, 2), "table")  # designated site, no state
         text = describe_cabin_tile(self.state, 2, 2).lower()
         self.assertIn("crafting table", text)
-        self.assertIn("5 wood", text)
+        self.assertIn("8 wood", text)
 
     def test_building_needs_five_wood_and_the_tile(self):
         from creation import table_is_built, table_stage, table_is_upgraded
@@ -13430,7 +13430,7 @@ class CraftingTableThenCreationTable(unittest.TestCase):
         self.assertNotIn("upgrade table", legal)
         self.assertNotIn("craft runestone", legal)
         desc = format_legal_action("build table", self.state, self.crops, P1, self.rules)
-        self.assertIn("5", desc)
+        self.assertIn("8", desc)
         self.assertIn("wood", desc.lower())
         self.assertIn("25", desc)
 
@@ -13438,7 +13438,7 @@ class CraftingTableThenCreationTable(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("wood", msg.lower())
 
-        add_to_pack(self.state, P1, "wood", 5, self.rules)
+        add_to_pack(self.state, P1, "wood", 8, self.rules)
         # Must stand on the tile.
         inside(self.state, P1, "door")
         ok, msg = self._act("build table")
@@ -13469,7 +13469,7 @@ class CraftingTableThenCreationTable(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("crafting table", msg.lower())
 
-        add_to_pack(self.state, P1, "wood", 5, self.rules)
+        add_to_pack(self.state, P1, "wood", 8, self.rules)
         ok, msg = self._act("build table")
         self.assertTrue(ok, msg)
         legal = legal_actions(self.state, self.crops, P1, self.rules)
@@ -14248,7 +14248,7 @@ class KindWood20261202(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("wood", msg.lower())
         self.assertFalse(chest_is_built(self.state))
-        add_to_pack(self.state, P1, "chestnut_wood", 3, self.rules)
+        add_to_pack(self.state, P1, "chestnut_wood", 6, self.rules)
         sync_inventory_view(self.state, self.rules)
         ok, msg = do_action(self.state, self.crops, "build chest", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
@@ -15196,20 +15196,20 @@ class CabinBeds20261202(unittest.TestCase):
         self.assertFalse(migrate_bed(self.state))
         self.assertEqual(bed_kind(self.state), "single")
 
-    def test_upgrade_to_a_double_bed_costs_15_wood_and_25_energy(self):
+    def test_upgrade_to_a_double_bed_costs_8_wood_and_25_energy(self):
         from beds import bed_is_double, bed_is_single
         from inventory import pack_of, wood_stack_count
         inside(self.state, P1, "bed")
         self.assertIn("build double bed", legal_actions(self.state, self.crops, P1, self.rules))
         self.assertIn("upgrade bed", legal_actions(self.state, self.crops, P1, self.rules))
-        self._give("oak_wood", 10)
+        self._give("oak_wood", 5)
         ok, msg = do_action(self.state, self.crops, "build double bed", player=P1, rules=self.rules)
         self.assertFalse(ok)
         self.assertIn("wood", msg.lower())
         self.assertTrue(bed_is_single(self.state))
-        self._give("maple_wood", 5)
+        self._give("maple_wood", 3)
         line = format_legal_action("build double bed", self.state, self.crops, P1, self.rules)
-        self.assertIn("15 wood", line)
+        self.assertIn("8 wood", line)
         self.assertIn("25 energy", line)
         ok, msg = do_action(self.state, self.crops, "upgrade bed", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
@@ -15250,7 +15250,7 @@ class CabinBeds20261202(unittest.TestCase):
         from creation import table_is_built, table_stage
         from inventory import pack_of, stack_count
         inside(self.state, P1, "table")
-        self._give("maple_wood", 5)
+        self._give("maple_wood", 8)
         ok, msg = do_action(self.state, self.crops, "build table", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
         self.assertTrue(table_is_built(self.state))
@@ -15287,6 +15287,18 @@ class CabinBeds20261202(unittest.TestCase):
         log_text = " ".join(str(e.get("text") or "") for e in (self.state.get("log") or []))
         self.assertIn("ready for bed at the single beds", log_text)
         self.assertNotIn("double bed", log_text)
+
+
+    def test_one_stack_of_eight_wood_is_the_standard_build_price(self):
+        # Rick (2026-12-03): one stack (8 wood) is the standard price for the chest,
+        # the Crafting Table, and the double bed upgrade. Single beds stay 5 wood.
+        from chest import build_cost as chest_build_cost
+        from creation import table_build_cost
+        from beds import bed_upgrade_cost, bed_build_cost
+        self.assertEqual(chest_build_cost(self.rules), {"wood": 8})
+        self.assertEqual(table_build_cost(self.rules), {"wood": 8})
+        self.assertEqual(bed_upgrade_cost(self.rules), {"wood": 8})
+        self.assertEqual(bed_build_cost(self.rules), {"wood": 5})
 
 
 class TimeMechanics(unittest.TestCase):
@@ -16958,7 +16970,7 @@ class TravelEnchantAndCostLabels20261202(unittest.TestCase):
         empty = describe_cabin_tile(self.state, 2, 2)
         help_empty = table_site_help(self.state, self.rules)
         for text in (empty, help_empty):
-            self.assertIn("5 wood", text.lower())
+            self.assertIn("8 wood", text.lower())
             self.assertNotIn("2 runestone ore", text.lower())
             self.assertNotIn("upgrade", text.lower())
 

@@ -6483,7 +6483,7 @@ def drop_item(state: dict, item, n, player: str, rules: dict | None = None, crop
         return False, f"No {item_name(item, n, crops, rules, state=state, tier=tier)} in the backpack."
     from chest import chest_space_count, chest_is_built
     if not chest_is_built(state):
-        return False, "There isn't a chest yet. Build one at the north-wall nook (row 1 col 2) for 5 wood."
+        return False, "There isn't a chest yet. Build one at the north-wall nook (row 1 col 2) for 8 wood."
     room = chest_space_count(state, item, rules)
     if room < 1:
         return False, "The chest is full. Take something out first."

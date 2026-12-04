@@ -2859,7 +2859,7 @@ PAGE = r"""<!DOCTYPE html>
       if (String(tile.type || "").indexOf("cabin_") === 0) {
         const labels = {
           cabin_bed: (tile.bed_kind === "single"
-            ? "two single beds side by side. Ending your turn anywhere inside is still cabin sleep. Upgrade to a double bed (15 wood) to sleep close."
+            ? "two single beds side by side. Ending your turn anywhere inside is still cabin sleep. Upgrade to a double bed (8 wood) to sleep close."
             : (tile.bed_kind === "double"
               ? "a double bed. Ending your turn anywhere inside is still cabin sleep. Sleeping close needs Promise Rings and both of you in this bed."
               : "a clear space for beds. Build single beds here for 5 wood.")),
@@ -2874,7 +2874,7 @@ PAGE = r"""<!DOCTYPE html>
         };
         const table = (data && data.table) || {};
         if (tile.type === "cabin_floor" && Number(table.row) === Number(r) && Number(table.col) === Number(c) && !table.built) {
-          return tileName(r, c) + " — wooden floor, a clear space for a Crafting Table (build it here for 5 wood).";
+          return tileName(r, c) + " — wooden floor, a clear space for a Crafting Table (build it here for 8 wood).";
         }
         return tileName(r, c) + " — " + (labels[tile.type] || "inside the cabin.");
       }
@@ -4275,7 +4275,7 @@ PAGE = r"""<!DOCTYPE html>
       }
       if (meta) {
         if (!info.built) {
-          meta.textContent = "There is no chest yet. Building one costs 5 wood and is done at this north-wall nook (row 1 col 2). It is the first decoration you can build. A new chest has 12 slots (stacks of 16).";
+          meta.textContent = "There is no chest yet. Building one costs 8 wood and is done at this north-wall nook (row 1 col 2). It is the first decoration you can build. A new chest has 12 slots (stacks of 16).";
         } else {
           let line = info.slots + " slots · stacks of " + (info.stack || 16);
           const filled = (info.items || []).filter(function (s) { return s && s.item; }).length;
@@ -4290,7 +4290,7 @@ PAGE = r"""<!DOCTYPE html>
           const b = document.createElement("button");
           b.type = "button";
           b.className = "btn primary";
-          b.textContent = "Build chest (5 wood, " + energyTimeLabel((info.build_energy != null ? info.build_energy : (data.chest_build_energy || 25)), (info.build_minutes != null ? info.build_minutes : data.chest_build_minutes)) + ")";
+          b.textContent = "Build chest (8 wood, " + energyTimeLabel((info.build_energy != null ? info.build_energy : (data.chest_build_energy || 25)), (info.build_minutes != null ? info.build_minutes : data.chest_build_minutes)) + ")";
           b.addEventListener("click", function () { actCmd("build chest"); });
           tools.appendChild(b);
         } else if (info.built && info.next_tier && data.at_chest && data.your_turn) {
@@ -5996,7 +5996,7 @@ PAGE = r"""<!DOCTYPE html>
       const meta = $("table-meta");
       if (meta) {
         if (!info.built) {
-          meta.textContent = "A clear space in the middle of the cabin. Building a Crafting Table costs 5 wood and is done on this tile (row 2 col 2).";
+          meta.textContent = "A clear space in the middle of the cabin. Building a Crafting Table costs 8 wood and is done on this tile (row 2 col 2).";
         } else if (!info.upgraded) {
           meta.textContent = "The Crafting Table. Upgrade it with 2 runestone ore to make the Creation Table, which can craft runestones, work enchants, and carve rings.";
         } else if (info.aurora) {
@@ -6011,7 +6011,7 @@ PAGE = r"""<!DOCTYPE html>
       if (helpEl) {
         helpEl.textContent = info.help || (
           !info.built
-            ? "A clear space in the middle of the cabin. Build a Crafting Table here for 5 wood."
+            ? "A clear space in the middle of the cabin. Build a Crafting Table here for 8 wood."
             : (!info.upgraded
               ? "The Crafting Table. Upgrade it with 2 runestone ore to make the Creation Table."
               : "Craft runestones any day at the Creation Table. Enchants only work on an aurora night, with the pickaxe in your hands or backpack and boots on your feet.")
@@ -6032,7 +6032,7 @@ PAGE = r"""<!DOCTYPE html>
         box.appendChild(b);
       }
       if (!info.built) {
-        addBtn("build table", "Build Crafting Table (5 wood, " + energyTimeLabel((info.build_energy || 25), info.build_minutes) + ")");
+        addBtn("build table", "Build Crafting Table (8 wood, " + energyTimeLabel((info.build_energy || 25), info.build_minutes) + ")");
         return;
       }
       if (!info.upgraded) {

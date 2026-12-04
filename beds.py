@@ -15,7 +15,7 @@ KIND_NONE = "none"
 DEFAULT_ROW = 1
 DEFAULT_COL = 1
 DEFAULT_BUILD_COST = {"wood": 5}
-DEFAULT_UPGRADE_COST = {"wood": 15}
+DEFAULT_UPGRADE_COST = {"wood": 8}
 
 
 def _rules(rules: dict | None = None) -> dict:
@@ -179,14 +179,14 @@ def build_bed(state: dict, player: str, rules: dict | None = None, crops=None) -
     install_single_beds(state)
     msg = (
         f"{display_name(player)} builds two single beds in the cabin. "
-        "Upgrade them with 15 wood to make a double bed."
+        "Upgrade them with 8 wood to make a double bed."
     )
     log_append(state, msg, player)
     return True, msg
 
 
 def upgrade_bed(state: dict, player: str, rules: dict | None = None, crops=None) -> tuple[bool, str]:
-    """Replace the single beds with a double bed for 15 wood. No ring gate."""
+    """Replace the single beds with a double bed for 8 wood. No ring gate."""
     from engine import log_append, display_name
     from inventory import item_name
 

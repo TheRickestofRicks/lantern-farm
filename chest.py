@@ -16,7 +16,7 @@ TIER_GOLD = "gold"
 TIER_ORDER = (TIER_WOOD, TIER_COPPER, TIER_IRON, TIER_GOLD)
 
 # Defaults also live in rules.json; these are fallbacks only.
-DEFAULT_BUILD_COST = {"wood": 5}
+DEFAULT_BUILD_COST = {"wood": 8}
 DEFAULT_BUILD_ROW = 1
 DEFAULT_BUILD_COL = 2
 DEFAULT_STACK = 16
@@ -546,7 +546,7 @@ def absorb_chest_tile_ground(state: dict, rules: dict | None = None) -> tuple[in
 
 
 def build_chest(state: dict, player: str, rules: dict | None = None, crops=None) -> tuple[bool, str]:
-    """Spend 5 wood at the cabin chest site and place a 12-slot wooden chest."""
+    """Spend 8 wood at the cabin chest site and place a 12-slot wooden chest."""
     from engine import log_append, display_name
     from inventory import sync_inventory_view, item_name
 
@@ -588,7 +588,7 @@ def upgrade_chest(state: dict, player: str, rules: dict | None = None, crops=Non
     rules = _load_rules(rules)
     if not chest_is_built(state):
         row, col = build_tile(rules)
-        return False, f"There isn't a chest yet. Stand at row {row} col {col} in the cabin and build one (5 wood)."
+        return False, f"There isn't a chest yet. Stand at row {row} col {col} in the cabin and build one (8 wood)."
     nxt = next_tier(state, rules)
     if not nxt:
         return False, f"The {chest_display_name(state, rules)} is already fully upgraded."

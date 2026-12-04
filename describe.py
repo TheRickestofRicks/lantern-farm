@@ -148,7 +148,7 @@ def _chest_line(state: dict, crops: dict | None) -> str:
     from inventory import chest_of, item_name, stack_enchant
     from chest import chest_is_built, chest_display_name, chest_slot_count, filled_count
     if not chest_is_built(state):
-        return "  (no chest yet — stand at row 1 col 2 in the cabin and `build chest` for 5 wood)"
+        return "  (no chest yet — stand at row 1 col 2 in the cabin and `build chest` for 8 wood)"
     parts = []
     for slot in chest_of(state):
         if slot and slot.get("item"):
@@ -748,7 +748,7 @@ def describe_state(
         "roots 1–2, always at least one). Plants only wither after a long drought if "
         "they are already struggling, or after several days out of season. A frost-bitten whole-plant crop (lettuce, spinach, and other single-harvest kinds) can still be harvested once, and the plot is left clear, the same as a normal harvest of that crop. A frost-bitten regrowing or perennial plant can be harvested once, then the spent plant must be cleared. "
         f"The cabin is always top-right (row {CABIN_ROW} col {CABIN_COL}). "
-        "The middle cabin tile describes how to build a Crafting Table (5 wood) while the space is empty, only the Creation Table upgrade (2 runestone ore) once the Crafting Table is built, and no build or upgrade text once it is the Creation Table. "
+        "The middle cabin tile describes how to build a Crafting Table (8 wood) while the space is empty, only the Creation Table upgrade (2 runestone ore) once the Crafting Table is built, and no build or upgrade text once it is the Creation Table. "
         "A Travel enchant on boots (overall level 20, 15 runestones, 100 energy, at the Creation Table on an aurora night) replaces Nimble, keeps the 1-energy step discount, makes walking take 0 minutes, and is shown as Travel Boots. "
         "A Yield enchant on the axe (woodcutting level 5, 5 runestones, 50 energy, same table and night) guarantees +1 wood per chop. "
         "Fishing: the centre hills tile (row 2 col 2) is a pond. With a fishing rod (honour store, 60G) in your hands or backpack, `fish` there casts with your leftmost bait (one bait per cast, 10 energy; storms add 5). "
@@ -808,7 +808,7 @@ def describe_state(
         "Till needs a hoe in your hands or backpack; water needs a watering can. There is no starting chest — "
         "the hoe, shovel, axe, one watering can, and the starting strawberry seeds begin as ground "
         "drops on the cabin floor at row 1 col 2 (the north-wall nook). Stand there and `build chest` "
-        "for 5 wood to place a 12-slot wooden chest (stacks of 16). Upgrade it at the chest with copper "
+        "for 8 wood to place a 12-slot wooden chest (stacks of 16). Upgrade it at the chest with copper "
         "ore (8, 24 slots), then iron ore (10, 36 slots), then gold ore (12, 48 slots); each upgrade "
         "changes the banding colour. Settings, the web chest window, and `take`/`drop` at the built "
         "chest move items between the backpack and the chest (`take everbearing 1` or `take everbearing all`, and the same for `drop`). When two of the same tool are different forge tiers, name the tier: `drop watering can (copper) 1` or `take copper watering can`; `take watering can all` and `drop watering can 1` are refused if more than one tier is there, and they name the forms to use. `give <item> <n> to <player>` hands items to the other player when you share a tile, free; it is not listed or allowed if their backpack cannot hold the gift, and you cannot give to yourself. "

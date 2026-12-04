@@ -8,7 +8,7 @@ STAGE_CRAFTING = "crafting"
 STAGE_CREATION = "creation"
 DEFAULT_ROW = 2
 DEFAULT_COL = 2
-DEFAULT_BUILD_COST = {"wood": 5}
+DEFAULT_BUILD_COST = {"wood": 8}
 DEFAULT_UPGRADE_COST = {"runestone_ore": 2}
 RUNESTONE = "runestone"
 RUNESTONE_ORE = "runestone_ore"
@@ -235,7 +235,7 @@ def enchant_energy(kind: str, rules: dict | None = None) -> int:
 
 
 def build_table(state: dict, player: str, rules: dict | None = None, crops=None) -> tuple[bool, str]:
-    """Place the Crafting Table at cabin row 2 col 2 for 5 wood."""
+    """Place the Crafting Table at cabin row 2 col 2 for 8 wood."""
     from engine import log_append, display_name
     from inventory import item_name
 
@@ -273,7 +273,7 @@ def upgrade_table(state: dict, player: str, rules: dict | None = None, crops=Non
         row, col = table_tile(rules)
         return False, (
             f"There isn't a Crafting Table yet. Stand at row {row} col {col} in the cabin "
-            "and build one (5 wood)."
+            "and build one (8 wood)."
         )
     if table_is_upgraded(state):
         return False, "The Creation Table is already fully upgraded."
@@ -365,7 +365,7 @@ def _need_creation_table(
         row, col = table_tile(rules)
         return (
             f"There is no Creation Table yet. Stand at row {row} col {col} in the cabin "
-            "and build a Crafting Table (5 wood), then upgrade it with 2 runestone ore."
+            "and build a Crafting Table (8 wood), then upgrade it with 2 runestone ore."
         )
     if not table_is_upgraded(state):
         return (
@@ -684,7 +684,7 @@ def table_site_help(state: dict | None, rules: dict | None = None) -> str:
     """Context-aware help for the cabin table tile and the table window.
 
     Before anything is built, this explains how to build a Crafting Table
-    (5 wood). After the Crafting Table is built, it only mentions the
+    (8 wood). After the Crafting Table is built, it only mentions the
     upgrade (2 runestone ore). Once it is the Creation Table, build and
     upgrade text is omitted.
     """
@@ -702,7 +702,7 @@ def table_site_help(state: dict | None, rules: dict | None = None) -> str:
         )
     return (
         "A clear space in the middle of the cabin. Build a Crafting Table here "
-        "for 5 wood."
+        "for 8 wood."
     )
 
 
