@@ -620,7 +620,7 @@ def describe_town_tile(state: dict, row: int, col: int, weather: str | None = No
         )
     if typ == TILE_FORGE:
         return (
-            f"  {here} — the town forge. Bring a hoe, watering can, axe, shovel, or pickaxe to upgrade it."
+            f"  {here} — the town forge. Bring a hoe, watering can, axe, shovel, or pickaxe and 8 ore of the next tier to upgrade it."
             f"{snow}{ground_look_phrase(state, AREA_TOWN, row, col)}"
         )
     if (row, col) == TOWN_ENTRANCE:

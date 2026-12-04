@@ -685,7 +685,7 @@
     ],
     "rest_energy": 25,
     "pickaxe_price": 40,
-    "upgrade_ore": 5,
+    "upgrade_ore": 8,
     "tool_energy": {
       "basic": 10,
       "copper": 8,

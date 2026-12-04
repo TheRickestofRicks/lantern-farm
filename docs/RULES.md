@@ -290,7 +290,7 @@ Starting tools: 1 hoe, 1 watering can, 1 shovel, 1 axe. The honour store sells r
 
 Till needs the hoe in your hands or backpack. Water needs a watering can. Unearth needs the shovel. Chop needs the axe. Breaking rock needs the pickaxe. `wear <item>` moves a ring, boots, clothes, or tool from any backpack slot into its equip slot; `remove <item or slot>` puts it back, and is refused if the backpack is full. There is one ring slot, so a Promise Ring and a ring of self-reliance cannot be worn together.
 
-Upgrade a hoe, watering can, axe, shovel, or pickaxe at the town forge (stand there, 5 energy, 5 ore of the next tier). Each tool carries its own tier, so two hoes can be different tiers. You must carry the tool (hands or backpack), and the ore must be in your backpack: the forge never takes ore from the cabin chest (LUM-124, 2026-12-03). With more than one of the same tool, you use and forge the one in your hands, or else your best one in the backpack. The order is copper, then iron, then gold. Use cost becomes 8, then 6, then 4 (unearthing with a shovel: 4, 3, 2; a hills stump 16, 12, 8). Forge tiers do not add extra yield; pickaxe enchants do (see Runestones). Tools bought at the store start basic.
+Upgrade a hoe, watering can, axe, shovel, or pickaxe at the town forge (stand there, 5 energy, 8 ore of the next tier — one backpack stack). Each tool carries its own tier, so two hoes can be different tiers. You must carry the tool (hands or backpack), and the ore must be in your backpack: the forge never takes ore from the cabin chest (LUM-124, 2026-12-03). With more than one of the same tool, you use and forge the one in your hands, or else your best one in the backpack. The order is copper, then iron, then gold. Use cost becomes 8, then 6, then 4 (unearthing with a shovel: 4, 3, 2; a hills stump 16, 12, 8). Forge tiers do not add extra yield; pickaxe enchants do (see Runestones). Tools bought at the store start basic.
 
 ---
 
@@ -548,6 +548,6 @@ Saves from before Magic existed were caught up once on load: a Promise Ring alre
 
 These are not in the game yet. Details live in [ROADMAP.md](ROADMAP.md).
 
-- Chest and tool upgrades may all cost 8 ore per tier, so one full backpack stack pays for one upgrade. Today chests cost 8 copper, then 10 iron, then 12 gold, and tools cost 5 ore.
+- Tool upgrades now cost 8 ore per tier (one backpack stack; Rick, 2026-12-03). Chest upgrades are still 8 copper, then 10 iron, then 12 gold.
 - More cabin flooring (tile, stone, bought from rotating honour-store stock) is planned as part of decorating the cabin. Chestnut, oak and maple floors are already in.
 - See the Bugs section of [ROADMAP.md](ROADMAP.md#bugs) for open bugs that change how a rule feels, including carry blocked by a sleeping bag.

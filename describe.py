@@ -822,7 +822,7 @@ def describe_state(
         "Sell at the market stall: drop goods there and they sell when the day ends, "
         "or `sell now` for 50 energy. The stall buys every foraged good: wild onion 8G, wild berry 10G, wild mushroom 8G, oyster mushroom 6G, and chestnut 8G. `craft` is still at the cabin kitchen, and "
         "`forge` is at the town forge: carry a hoe, watering can, axe, shovel, or pickaxe there "
-        "and that one tool is upgraded (each tool keeps its own tier), paying the ore from your backpack only, never from the chest. "
+        "and that one tool is upgraded (each tool keeps its own tier) for 8 ore of the next tier, paying the ore from your backpack only, never from the chest. "
         "Eat from the backpack with `eat <item>` (free, up to 3 meals a day; the look line shows Meals eaten today: n/3). "
         "Food gives fast energy, slow energy, or both, and a few sugary foods bring a crash. Fast energy refills your energy at once. Slow energy is banked in a second, softer bar (up to 50, shown as slow n/50) and trickles into your energy as you work: 1 point for every 2 energy you spend, walking included (Travel boots too, since walking still costs energy). "
         "Fast and slow energy both stop at your base cap, 100 energy (120 with a Ring of Self-Reliance, less any sleep debt); they never fill up into a morning comfort bonus, and eating cannot raise you past that cap. "

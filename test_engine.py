@@ -6460,7 +6460,7 @@ class MinePhaseTwo(unittest.TestCase):
         self.state["players"][P1]["energy"] = 100
         self.state["current_player"] = P1
         # Hoe starts in the chest on a fresh farm; take it and add ore.
-        give_item(self.state, "copper_ore", 5, player=P1, where="pack")
+        give_item(self.state, "copper_ore", 8, player=P1, where="pack")
         if not any((s or {}).get("item") == TOOL_HOE for s in self.state["players"][P1]["pack"]):
             give_item(self.state, TOOL_HOE, 1, player=P1, where="pack")
         self.assertIn("forge hoe", legal_actions(self.state, self.crops, P1, self.rules))
@@ -9938,7 +9938,7 @@ class PerToolTiers(unittest.TestCase):
         from mine import tool_action_cost
         from engine import format_legal_action
         add_to_pack(self.state, P1, TOOL_PICKAXE, 1, self.rules, tier="copper")
-        give_item(self.state, "iron_ore", 5, player=P1, where="pack")
+        give_item(self.state, "iron_ore", 8, player=P1, where="pack")
         at_town(self.state, P1, "forge")
         actions = legal_actions(self.state, self.crops, P1, self.rules)
         self.assertIn("forge pickaxe", actions)
@@ -9956,7 +9956,7 @@ class PerToolTiers(unittest.TestCase):
         from mine import tool_tier, tool_action_cost
         add_to_pack(self.state, P1, TOOL_HOE, 1, self.rules)
         add_to_pack(self.state, P1, TOOL_HOE, 1, self.rules)
-        give_item(self.state, "copper_ore", 5, player=P1, where="pack")
+        give_item(self.state, "copper_ore", 8, player=P1, where="pack")
         at_town(self.state, P1, "forge")
         ok, msg = do_action(self.state, self.crops, "forge hoe", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
@@ -9975,7 +9975,7 @@ class PerToolTiers(unittest.TestCase):
         from inventory import add_to_chest, remove_from_chest, TOOL_HOE
         remove_from_chest(self.state, TOOL_HOE, 99, self.rules)
         add_to_chest(self.state, TOOL_HOE, 1, self.rules)
-        give_item(self.state, "copper_ore", 5, player=P1, where="pack")
+        give_item(self.state, "copper_ore", 8, player=P1, where="pack")
         at_town(self.state, P1, "forge")
         self.assertNotIn("forge hoe", legal_actions(self.state, self.crops, P1, self.rules))
         ok, msg = do_action(self.state, self.crops, "forge hoe", player=P1, rules=self.rules)
@@ -9996,7 +9996,7 @@ class PerToolTiers(unittest.TestCase):
         self.assertEqual(self._pack_tiers(TOOL_AXE), ["basic"])
         self.assertEqual(stack_count(chest_of(self.state, self.rules), "copper_ore"), 5)
         # Carrying the ore in the backpack, it forges, and the chest ore stays put.
-        give_item(self.state, "copper_ore", 5, player=P1, where="pack")
+        give_item(self.state, "copper_ore", 8, player=P1, where="pack")
         self.assertIn("forge axe", legal_actions(self.state, self.crops, P1, self.rules))
         ok, msg = do_action(self.state, self.crops, "forge axe", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
@@ -10007,7 +10007,7 @@ class PerToolTiers(unittest.TestCase):
         from inventory import TOOL_SHOVEL
         from mine import tool_tier
         self.state["players"][P1]["hands"] = {"item": TOOL_SHOVEL, "count": 1}
-        give_item(self.state, "copper_ore", 5, player=P1, where="pack")
+        give_item(self.state, "copper_ore", 8, player=P1, where="pack")
         at_town(self.state, P1, "forge")
         ok, msg = do_action(self.state, self.crops, "forge shovel", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
@@ -11274,7 +11274,7 @@ class EastMarketTown(unittest.TestCase):
 
     def test_forge_is_in_town_not_the_cabin(self):
         self.state["players"][P1]["pack"] = [None] * 4
-        give_item(self.state, "copper_ore", 5, player=P1)
+        give_item(self.state, "copper_ore", 8, player=P1)
         give_item(self.state, "hoe", 1, player=P1)
         stand(self.state, P1, CABIN_ROW, CABIN_COL)
         ok, msg = do_action(self.state, self.crops, "forge hoe", P1, self.rules)
@@ -11876,7 +11876,7 @@ class Round2SnowPickaxeHomesickAndCombat(unittest.TestCase):
         # Start from a clean pack with a single basic pickaxe for P1.
         self.state["players"][P1]["pack"] = []
         add_to_pack(self.state, P1, TOOL_PICKAXE, 1, self.rules, tier="basic")
-        give_item(self.state, "copper_ore", 5, player=P1, where="pack")
+        give_item(self.state, "copper_ore", 8, player=P1, where="pack")
         at_town(self.state, P1, "forge")
         self.state["current_player"] = P1
         self.state["players"][P1]["energy"] = 100
@@ -15300,6 +15300,12 @@ class CabinBeds20261202(unittest.TestCase):
         self.assertEqual(table_build_cost(self.rules), {"wood": 8})
         self.assertEqual(bed_upgrade_cost(self.rules), {"wood": 8})
         self.assertEqual(bed_build_cost(self.rules), {"wood": 5})
+
+    def test_tool_upgrades_cost_one_stack_of_eight_ore(self):
+        # Rick (2026-12-03): every tool upgrade costs 8 ore, one backpack stack.
+        from mine import upgrade_ore_cost, DEFAULT_UPGRADE_ORE
+        self.assertEqual(upgrade_ore_cost(self.rules), 8)
+        self.assertEqual(DEFAULT_UPGRADE_ORE, 8)
 
 
 class TimeMechanics(unittest.TestCase):

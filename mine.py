@@ -25,7 +25,7 @@ MAX_FLOOR = 25
 SAFE_FLOORS = (5, 10, 15, 20, 25)
 DEFAULT_PICKAXE_PRICE = 40
 DEFAULT_REST_ENERGY = 25
-DEFAULT_UPGRADE_ORE = 5
+DEFAULT_UPGRADE_ORE = 8
 
 # Ordinary-floor rock composition by depth. Remaining weight is plain stone.
 # Safe floors have no rocks.
