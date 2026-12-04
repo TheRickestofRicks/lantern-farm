@@ -3500,7 +3500,7 @@ PAGE = r"""<!DOCTYPE html>
       const tired = (t.awake || 0) >= (t.awake_ok || 160);
       let tip = (t.night ? "Night" : "Daytime") + " - sunrise " + t.sunrise_clock + ", sunset " + t.sunset_clock;
       if (t.night) tip += ". Outdoor actions take double time after dark.";
-      if (exhausted) tip += " Up longer than 24 hours: you will pass out and wake at the cabin bed after 12 hours.";
+      if (exhausted) tip += " Up longer than 24 hours: you will pass out and wake where you fell after 12 hours, at half energy.";
       else if (past) tip += " Past midnight: this morning is already under way.";
       if (t.awake) tip += " Awake " + t.awake + " minutes.";
       if (!exhausted && tired && t.until_passout != null) {
@@ -3523,7 +3523,7 @@ PAGE = r"""<!DOCTYPE html>
       let s = "Tonight: " + t.sleep.text + ".";
       if (t.debt) s += " Sleep debt " + t.debt + ".";
       if (t.exhausted) {
-        s += " You've been awake 24 hours or more and will pass out, waking at the cabin bed after 12 hours.";
+        s += " You've been awake 24 hours or more and will pass out, waking where you fell after 12 hours, at half energy.";
       } else if ((t.awake || 0) >= (t.awake_ok || 160) && t.until_passout != null) {
         s += " You've been awake " + t.awake + " minutes; you'll pass out in " + t.until_passout + " minutes if you keep going.";
       }

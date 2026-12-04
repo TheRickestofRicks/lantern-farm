@@ -15696,7 +15696,8 @@ class TimeMechanics(unittest.TestCase):
         self.assertNotIn("forced_sleep", s1)
         self.assertNotIn("long_passout", s1)
 
-    def test_debt_of_a_hundred_is_a_twelve_hour_pass_out_at_home(self):
+    def test_debt_of_a_hundred_is_a_twelve_hour_pass_out_where_you_fell(self):
+        # LUM-122: debt 100 is a 12-hour collapse at the drop spot, half energy.
         self._till_ready()
         inside(self.state, P2, "bed")
         engine.set_cabin_fire(self.state, True)
@@ -15705,24 +15706,34 @@ class TimeMechanics(unittest.TestCase):
         self.slot2["minute"] = 100
         self._end_both()
         s1 = self.state["players"][P1]
-        self.assertEqual(s1["area"], "cabin")
-        self.assertEqual((s1["row"], s1["col"]), tuple(__import__("cabin").CABIN_BED))
+        # Still on the farm tile they collapsed on, not carried to the cabin bed.
+        self.assertEqual(s1["area"], "farm")
+        self.assertEqual((s1["row"], s1["col"]), (3, 3))
         # 12 hours after the short night, then the next sunrise: a long rest
-        # that covers the 80 and repays the 90, waking at 06:00 with 100 energy.
+        # that covers the 80 and repays the 90, waking at 06:00 with 50 energy.
         self.assertEqual(s1["sleep_debt"], 0)
         self.assertEqual(s1["minute"], 60)
-        self.assertEqual(s1["energy"], 100)
+        self.assertEqual(s1["energy"], 50)
         self.assertEqual(s1["energy_max"], 100)
+        self.assertEqual(s1.get("nights_away") or 0, 1)
+        self.assertEqual(s1.get("homesickness") or 0, 0)
         self.assertNotIn("long_passout", s1)
         self.assertEqual(self.state["players"][P2]["minute"], 60)
         log_text = " ".join(str(e.get("text") or "") for e in (self.state.get("log") or []))
         self.assertIn("passed out for 12 hours", log_text)
+        self.assertNotIn("cabin bed", log_text.lower())
+        self.assertIn("where they fell", log_text)
 
     def test_outlook_warns_of_the_twelve_hour_pass_out(self):
         inside(self.state, P1, "bed")
         self.slot1["sleep_debt"] = 90
         self.slot1["minute"] = 240
-        self.assertIn("you'd pass out for 12 hours", sleep_outlook(self.state, P1, self.rules))
+        outlook = sleep_outlook(self.state, P1, self.rules)
+        self.assertIn("You'll pass out for 12 hours", outlook)
+        self.assertIn("where you fell", outlook)
+        self.assertIn("50 energy tomorrow", outlook)
+        self.assertIn("no comforts", outlook)
+        self.assertNotIn("cabin bed", outlook)
 
     def test_old_saves_migrate_to_sunrise_with_no_debt(self):
         for slot in self.state["players"].values():
@@ -15850,7 +15861,8 @@ class TimeMechanics(unittest.TestCase):
         outlook = sleep_outlook(self.state, P1, self.rules)
         self.assertIn("pass out for 12 hours", outlook)
         self.assertIn("wake at sunrise", outlook)
-        self.assertIn("cabin bed", outlook)
+        self.assertIn("where you fell", outlook)
+        self.assertNotIn("cabin bed", outlook)
         self.assertNotIn("sleep in the cabin", outlook)
         self.assertNotIn("(0 of 80", outlook)
         self.assertNotIn("short sleep", outlook)
@@ -15863,19 +15875,23 @@ class TimeMechanics(unittest.TestCase):
         self.assertEqual(proj["wake"], 60)
         self.assertEqual(proj["penalty"], 0)
         self.assertEqual(proj["debt_after"], 0)
-        self.assertEqual(engine.preview_wake_energy(self.state, P1, self.rules), 100)
+        self.assertEqual(engine.preview_wake_energy(self.state, P1, self.rules), 50)
         self.assertIn("180 of 80", outlook)
-        self.assertIn("100 energy tomorrow", outlook)
-        # Dawn placement and the preview agree: cabin bed, sunrise, no debt.
+        self.assertIn("50 energy tomorrow", outlook)
+        # Dawn placement and the preview agree: stay on the cabin bed tile
+        # they collapsed on, sunrise, no debt, half energy.
         self._end_both()
         s1 = self.state["players"][P1]
         self.assertEqual(s1["area"], "cabin")
         self.assertEqual(s1["minute"], 60)
         self.assertEqual(s1["woke_at"], 60)
         self.assertEqual(s1["sleep_debt"], 0)
-        self.assertEqual(s1["energy"], 100)
+        self.assertEqual(s1["energy"], 50)
+        self.assertEqual(s1["energy_max"], 100)
 
-    def test_twenty_four_hours_awake_is_a_twelve_hour_pass_out_at_home(self):
+    def test_twenty_four_hours_awake_is_a_twelve_hour_pass_out_where_you_fell(self):
+        # LUM-122: collapse on the farm tile, wake there at 50, no comforts.
+        # First night away is free, so no homesickness penalty yet.
         self._till_ready()
         inside(self.state, P2, "bed")
         engine.set_cabin_fire(self.state, True)
@@ -15889,27 +15905,30 @@ class TimeMechanics(unittest.TestCase):
         self.assertEqual(self.slot1.get("passout_at"), 300)
         self.assertTrue(self.slot1["ended_turn"])
         self.assertIn("awake for 24 hours", msg)
+        self.assertIn("where they fell", msg)
         self.assertEqual(self.state["current_player"], P2)
         self._act("end turn", P2)
         s1 = self.state["players"][P1]
-        self.assertEqual(s1["area"], "cabin")
-        self.assertEqual((s1["row"], s1["col"]), tuple(__import__("cabin").CABIN_BED))
+        self.assertEqual(s1["area"], "farm")
+        self.assertEqual((s1["row"], s1["col"]), (3, 3))
         # 12 hours from 06:00, then the next sunrise: wake at 06:00 with a long
-        # rest that covers the 80 and leaves no debt. No fire bonus.
+        # rest that covers the 80 and leaves no debt. Half energy, no fire bonus.
         self.assertEqual(s1["sleep_debt"], 0)
         self.assertEqual(s1["minute"], 60)
         self.assertEqual(s1["woke_at"], 60)
-        self.assertEqual(s1["energy"], 100)
+        self.assertEqual(s1["energy"], 50)
         self.assertEqual(s1["energy_max"], 100)
+        self.assertEqual(s1.get("nights_away") or 0, 1)
+        self.assertEqual(s1.get("homesickness") or 0, 0)
         self.assertNotIn("long_passout", s1)
         self.assertNotIn("passout_at", s1)
         self.assertEqual(self.state["players"][P2]["minute"], 60)
         # No fire bonus: a 24-hour pass-out blocks cabin comforts.
         log_text = " ".join(str(e.get("text") or "") for e in (self.state.get("log") or []))
         self.assertIn("passed out", log_text.lower())
-        self.assertIn("cabin bed", log_text.lower())
-        self.assertNotIn("homesick -", log_text.lower())
-        self.assertNotIn("homesick −", log_text.lower())
+        self.assertIn("where they fell", log_text.lower())
+        self.assertNotIn("cabin bed", log_text.lower())
+        self.assertIn("first night away is free", log_text.lower())
 
     def test_look_and_web_show_past_midnight_and_the_sixteen_hour_warning(self):
         self.slot1["woke_at"] = 60
@@ -15958,8 +15977,13 @@ class TimeMechanics(unittest.TestCase):
         self.assertIn("+10 energy tomorrow if you sleep in the cabin", notes)
         self.assertIn("up longer than 24 hours", notes)
         self.assertIn("wake at the next sunrise after those 12 hours", notes)
-        self.assertIn("even from the mine or a sleeping bag", notes)
-        self.assertIn("no comforts and no homesickness", notes)
+        self.assertIn("where you fell", notes)
+        self.assertIn("half energy", notes)
+        self.assertIn("mine collapse stays on that mine floor tile", notes)
+        self.assertIn("no comforts", notes)
+        self.assertIn("Homesickness applies as a normal night away", notes)
+        self.assertNotIn("no homesickness", notes)
+        self.assertNotIn("at the cabin bed", notes)
         self.assertIn("Less than 10 minutes short does nothing", notes)
         self.assertIn("5 effective minutes per 10 debt", notes)
         self.assertIn("A night of exactly 80 does not wipe leftover debt", notes)
@@ -16050,7 +16074,7 @@ class TimeMechanics(unittest.TestCase):
         time_line = [ln for ln in text.splitlines() if ln.startswith("Time:")][0]
         self.assertIn("up longer than 24 hours", time_line)
         self.assertNotIn("past midnight", time_line)
-        self.assertIn("you'll pass out for 12 hours and wake at sunrise at the cabin bed", text)
+        self.assertIn("you'll pass out for 12 hours and wake at sunrise where you fell", text)
         import web
         payload = web.api_payload(self.state, self.crops, player=P1)
         info = payload["time"]
@@ -16061,15 +16085,19 @@ class TimeMechanics(unittest.TestCase):
         outlook = sleep_outlook(self.state, P1, self.rules)
         self.assertIn("pass out for 12 hours", outlook)
         self.assertIn("wake at sunrise", outlook)
-        self.assertIn("cabin bed", outlook)
+        self.assertIn("where you fell", outlook)
+        self.assertNotIn("cabin bed", outlook)
         self.assertNotIn("sleeping bag", outlook.lower())
-        self.assertIn("no comforts or homesickness", outlook)
+        self.assertIn("no comforts", outlook)
+        self.assertNotIn("no comforts or homesickness", outlook)
 
-    def test_twenty_four_hour_pass_out_overrides_mine_bag_and_season_shift(self):
-        from hills import set_player_place, AREA_MINE, AREA_CABIN
+    def test_twenty_four_hour_pass_out_stays_on_the_mine_floor(self):
+        # LUM-122: a mine collapse stays on that floor tile, even with a bag
+        # and a season change. Half energy, homesickness applies (third night
+        # away: -10), no comforts, no entrance evict, no cabin-bed teleport.
+        from hills import set_player_place, AREA_MINE
         from mine import ensure_mine, mine_of
         from inventory import add_to_pack, SLEEPING_BAG
-        from cabin import CABIN_BED
         ensure_mine(self.state, self.rules)
         # Last day of winter: next dawn is spring and the mine would re-roll.
         self.state["day"] = 60
@@ -16090,34 +16118,72 @@ class TimeMechanics(unittest.TestCase):
         self.slot1["nights_away"] = 2
         self.slot1["homesickness"] = 1
         outlook = sleep_outlook(self.state, P1, self.rules)
-        self.assertIn("cabin bed", outlook)
+        self.assertIn("where you fell", outlook)
+        self.assertNotIn("cabin bed", outlook)
         self.assertNotIn("sleeping bag", outlook.lower())
-        self.assertIn("no comforts or homesickness", outlook)
+        self.assertIn("no comforts", outlook)
+        self.assertIn("homesick -10", outlook)
         preview = engine.preview_wake_energy(self.state, P1, self.rules)
-        self.assertEqual(preview, 100)
+        self.assertEqual(preview, 40)
         self.state["current_player"] = P2
         ok, msg = self._act("end turn", P2)
         self.assertTrue(ok, msg)
         self.assertEqual(self.state["day"], 61)
         self.assertEqual(self.state["season"], "spring")
         s1 = self.state["players"][P1]
-        self.assertEqual(s1["area"], AREA_CABIN)
-        self.assertEqual((s1["row"], s1["col"]), tuple(CABIN_BED))
-        self.assertIsNone(s1.get("floor"))
-        self.assertEqual(s1.get("homesickness") or 0, 0)
-        self.assertEqual(s1.get("nights_away") or 0, 0)
+        self.assertEqual(s1["area"], AREA_MINE)
+        self.assertEqual((s1["row"], s1["col"]), (2, 1))
+        self.assertEqual(s1.get("floor"), 8)
+        self.assertEqual(s1.get("homesickness") or 0, 10)
+        self.assertEqual(s1.get("nights_away") or 0, 3)
         # 12 hours from 07:42, then the next (spring) sunrise: wake at 06:00
-        # with a long rest, no debt, 100 energy. No bag, no entrance evict.
+        # with a long rest, no debt, 50-10 energy. No bag, no entrance evict.
         self.assertEqual(s1["minute"], 60)
         self.assertEqual(s1["woke_at"], 60)
         self.assertEqual(s1["sleep_debt"], 0)
-        self.assertEqual(s1["energy"], 100)
+        self.assertEqual(s1["energy"], 40)
+        self.assertEqual(s1["energy_max"], 100)
         log_text = " ".join(str(e.get("text") or "") for e in (self.state.get("log") or [])).lower()
-        self.assertIn("cabin bed", log_text)
+        self.assertIn("where they fell", log_text)
+        self.assertNotIn("cabin bed", log_text)
         self.assertNotIn("sleeping bag", log_text)
         self.assertNotIn("mine entrance", log_text)
-        self.assertNotIn("homesick -", log_text)
-        self.assertNotIn("homesick −", log_text)
+        self.assertIn("homesick", log_text)
+
+    def test_twelve_hour_pass_out_in_the_hills_is_the_day_58_bug(self):
+        # LUM-122 / Day 58: Rick collapsed in the hills after 24h and woke
+        # at the cabin bed with 100. Stay in the hills at 50; homesickness
+        # applies (second night away: -5).
+        from hills import set_player_place, AREA_HILLS
+        set_player_place(self.state, P1, AREA_HILLS, 3, 3)
+        inside(self.state, P2, "bed")
+        self.slot1["woke_at"] = 60
+        self.slot1["minute"] = 300
+        self.slot1["long_passout"] = True
+        self.slot1["passout_at"] = 300
+        self.slot1["ended_turn"] = True
+        self.slot1["nights_away"] = 1
+        self.slot1["homesickness"] = 0
+        self.assertEqual(engine.preview_wake_energy(self.state, P1, self.rules), 45)
+        outlook = sleep_outlook(self.state, P1, self.rules)
+        self.assertIn("where you fell", outlook)
+        self.assertIn("45 energy tomorrow", outlook)
+        self.assertIn("homesick -5", outlook)
+        self.assertNotIn("cabin bed", outlook)
+        self.state["current_player"] = P2
+        ok, msg = self._act("end turn", P2)
+        self.assertTrue(ok, msg)
+        s1 = self.state["players"][P1]
+        self.assertEqual(s1["area"], AREA_HILLS)
+        self.assertEqual((s1["row"], s1["col"]), (3, 3))
+        self.assertEqual(s1["energy"], 45)
+        self.assertEqual(s1["energy_max"], 100)
+        self.assertEqual(s1.get("nights_away") or 0, 2)
+        self.assertEqual(s1.get("homesickness") or 0, 5)
+        log_text = " ".join(str(e.get("text") or "") for e in (self.state.get("log") or [])).lower()
+        self.assertNotIn("cabin bed", log_text)
+        self.assertIn("hills", log_text)
+        self.assertIn("homesick", log_text)
 
     def test_legal_actions_show_time_cost_from_action_minutes(self):
         from describe import describe_state

@@ -41,19 +41,21 @@ both have ended their turn or passed out.
   minutes of rest you can still get (the same number already comes off the
   sunrise window if you woke at sunrise, so it is not counted twice).
 - At 24 hours awake (240 minutes) you pass out where you stand for 12 hours
-  and then wake at the next sunrise after those 12 hours, at the cabin bed,
-  even from the mine or a sleeping bag. No comforts and no homesickness
-  from that night. The whole window is scored like any other sleep, so
+  and then wake at the next sunrise after those 12 hours, where you fell,
+  at half energy (50). No comforts. Homesickness applies as a normal night
+  away. A sleeping bag does not change this, and a mine collapse stays on
+  that mine floor tile. The whole window is scored like any other sleep, so
   daylight counts half and extra effective minutes past 80 can repay debt.
   `look` labels the clock 'up longer than 24 hours' instead of 'past midnight'.
 - Debt of 100 or more after a night's sleep is the same 12-hour pass-out,
-  then wake at the next sunrise after those 12 hours, at the cabin bed.
+  then wake at the next sunrise after those 12 hours, where you fell, at
+  half energy, with no comforts; homesickness applies.
 - When the season changes, after that night's sleep and sleep debt have
   been scored, both clocks are set to the new morning's sunrise if
   time.season_change_syncs_clocks is set (the default). Debt and
   homesickness carry over; the sync does not grant free sleep. Minutes
   carried past midnight that morning are cleared so both of you start
-  exactly at sunrise. A 24-hour collapse still wakes at the cabin bed;
+  exactly at sunrise. A 24-hour collapse still wakes where you fell;
   the clock is the new season's sunrise, the same as everyone else.
 """
 
@@ -700,7 +702,7 @@ def sleep_preview_text(proj: dict, rules: dict | None = None) -> str:
     if proj.get("exhaustion"):
         hours = pass_out_minutes(rules) // hour_minutes(rules)
         return (
-            f"you'd pass out for {hours} hours and wake at sunrise at the cabin bed"
+            f"you'd pass out for {hours} hours and wake at sunrise where you fell"
             + (
                 f" ({proj['minutes']} of {proj['needed']} minutes of rest"
                 + (
@@ -720,7 +722,7 @@ def sleep_preview_text(proj: dict, rules: dict | None = None) -> str:
         return (
             f"{proj['minutes']} of {proj['needed']} minutes of rest: sleep debt reaches "
             f"{pass_out_debt(rules)}, so you would pass out for {hours} hours "
-            f"and wake at sunrise at the cabin bed (sleep debt {proj['debt_after']})"
+            f"and wake at sunrise where you fell (sleep debt {proj['debt_after']})"
         )
     if proj.get("full"):
         if proj.get("debt_before") and not proj.get("debt_after"):
@@ -762,8 +764,8 @@ def exhaustion_outlook_text(rules: dict | None = None, proj: dict | None = None)
             )
         )
     return (
-        f"You'll pass out for {hours} hours and wake at sunrise at the cabin bed"
-        f"{extra}, no comforts or homesickness"
+        f"You'll pass out for {hours} hours and wake at sunrise where you fell"
+        f"{extra}, no comforts"
     )
 
 
@@ -779,7 +781,10 @@ def remaining_debt_need(proj: dict, rules: dict | None = None) -> int:
 def short_outlook_suffix(proj: dict, rules: dict | None = None) -> str:
     """Extra words for the sleep outlook, only when the night costs something."""
     if proj.get("passout"):
-        return f", but your sleep debt hits {pass_out_debt(rules)}: you'd pass out for 12 hours"
+        return (
+            f", but your sleep debt hits {pass_out_debt(rules)}: you'd pass out "
+            "for 12 hours and wake where you fell at half energy, no comforts"
+        )
     if proj.get("penalty"):
         return f", short sleep ({proj['minutes']} of {proj['needed']} minutes): -{proj['penalty']} max energy"
     if proj.get("full") and proj.get("debt_after"):
@@ -797,7 +802,7 @@ def apply_night_sleep(state: dict, rules: dict | None = None) -> dict:
     Runs before the dawn rebuild, while the slots still hold last night's
     minute (which may be past 240). state["day"] is already the new day.
     A 24-hour pass-out is scored as 12 hours of sleep (daytime minutes half
-    effective) at the cabin bed, with no comforts and no extra short-sleep
+    effective) where you fell, with no comforts and no extra short-sleep
     penalty on top of that window.
     """
     from engine import known_players, display_name, log_append
@@ -827,7 +832,7 @@ def apply_night_sleep(state: dict, rules: dict | None = None) -> dict:
                 state,
                 f"{display_name(name)} passed out for "
                 f"{pass_out_minutes(rules) // hour_minutes(rules)} hours after being awake 24 hours, "
-                f"waking at the cabin bed with {proj['minutes']} of {proj['needed']} minutes of rest"
+                f"waking where they fell with {proj['minutes']} of {proj['needed']} minutes of rest"
                 + (
                     f": -{proj['penalty']} max energy (sleep debt {proj['debt_after']})."
                     if proj["penalty"]
@@ -859,7 +864,7 @@ def apply_night_sleep(state: dict, rules: dict | None = None) -> dict:
             log_append(
                 state,
                 f"{display_name(name)} had gone too long without sleep and passed out for "
-                f"{pass_out_minutes(rules) // hour_minutes(rules)} hours, waking at the cabin bed.",
+                f"{pass_out_minutes(rules) // hour_minutes(rules)} hours, waking where they fell.",
                 name,
             )
         elif proj["penalty"]:
@@ -1050,7 +1055,7 @@ def look_lines(state: dict, player: str | None, rules: dict | None = None) -> li
         debt = f"  ·  sleep debt {view['debt']}" if view["debt"] else ""
         lines.append(f"Tonight: {view['sleep']['text']}.{debt}")
         if view.get("exhausted"):
-            lines.append("You've been awake 24 hours or more: you'll pass out for 12 hours and wake at sunrise at the cabin bed.")
+            lines.append("You've been awake 24 hours or more: you'll pass out for 12 hours and wake at sunrise where you fell.")
         elif view.get("awake") and view["awake"] >= view.get("awake_ok", 160):
             left = view.get("until_passout")
             lines.append(

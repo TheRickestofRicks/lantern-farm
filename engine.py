@@ -739,10 +739,6 @@ def upcoming_homesickness_penalty(state: dict, player: str, rules: dict | None =
     current = player_homesickness(state, player)
     if is_player_in_cabin(state, player):
         return 0, 0, False
-    import daytime
-    if daytime.is_exhaustion_passout(state, player, rules):
-        # Carried home by the 24-hour pass-out: no penalty, stacks clear.
-        return 0, 0, False
     if heart_is_home_tonight(state, rules):
         return 0, 0, True
     nights = player_nights_away(state, player, rules) + 1
@@ -759,8 +755,7 @@ def apply_homesickness_for_wake(state: dict, rules: dict | None = None) -> dict:
         current = player_homesickness(state, name)
         penalty, stacks, heart_tonight = upcoming_homesickness_penalty(state, name, rules)
         slot = player_slot(state, name)
-        import daytime
-        if is_player_in_cabin(state, name) or daytime.is_exhaustion_passout(state, name, rules) or heart_tonight:
+        if is_player_in_cabin(state, name) or heart_tonight:
             slot["nights_away"] = 0
         else:
             slot["nights_away"] = player_nights_away(state, name, rules) + 1
@@ -776,25 +771,24 @@ def preview_wake_energy(state: dict, player: str, rules: dict | None = None) -> 
     rules = rules or load_rules()
     import daytime
 
-    if daytime.is_exhaustion_passout(state, player, rules):
-        proj = daytime.project_sleep(state, player, rules)
-        return max(
-            0,
-            max_energy(rules)
-            + ring_energy_bonus(state, player, rules)
-            - int(proj["debt_after"]),
-        )
     proj = daytime.project_sleep(state, player, rules)
     # Tonight's sleep debt (this night's penalty included) lowers the cap.
     base_cap = max(
         0,
         max_energy(rules) + ring_energy_bonus(state, player, rules) - int(proj["debt_after"]),
     )
-    if proj["passout"] or daytime.comforts_blocked(state, player):
-        # Forced sleep and a long pass-out get no cabin comforts.
-        if is_player_in_cabin(state, player) or proj["passout"] or sleeps_in_sleeping_bag(state, player, rules):
-            return base_cap
-        return min(pass_out_energy(rules), base_cap)
+    # LUM-122: a 12-hour collapse (24h awake or sleep debt 100) is a normal
+    # pass-out at the drop spot: half energy, no comforts, homesickness applies.
+    if (
+        daytime.is_exhaustion_passout(state, player, rules)
+        or proj["passout"]
+        or daytime.comforts_blocked(state, player)
+    ):
+        energy = min(pass_out_energy(rules), base_cap)
+        if is_player_in_cabin(state, player):
+            return energy
+        penalty, _stacks, _heart = upcoming_homesickness_penalty(state, player, rules)
+        return max(0, energy - penalty)
     if is_player_in_cabin(state, player):
         cap = base_cap
         if cabin_fire_will_burn(state, rules):
@@ -853,14 +847,14 @@ def apply_cabin_comfort(state: dict, rules: dict | None = None) -> dict:
     for name in known_players():
         ate = player_ate_today(state, name, rules)
         drank = player_drank_herbal_tea(state, name)
-        passed_out = bool((existing_slot(state, name)).get("long_passout"))
-        blocked = daytime.comforts_blocked(state, name)
-        slept = name in sleepers or passed_out
+        passed_out = daytime.comforts_blocked(state, name)
+        slept = name in sleepers and not passed_out
         debt = daytime.sleep_debt(state, name)
-        fed[name] = bool(ate and slept and not blocked)
-        tea[name] = bool(drank and slept and not blocked)
-        if slept and blocked:
-            wake[name] = max(0, base + ring_energy_bonus(state, name, rules) - debt)
+        fed[name] = bool(ate and slept)
+        tea[name] = bool(drank and slept)
+        if passed_out:
+            # LUM-122: half energy, no comforts, no sleeping-bag cap.
+            wake[name] = min(faint, max(0, base + ring_energy_bonus(state, name, rules) - debt))
         elif slept:
             wake[name] = (
                 max(0, base + ring_energy_bonus(state, name, rules) - debt)
@@ -1115,12 +1109,17 @@ def sleep_outlook(state: dict, player: str, rules: dict | None = None) -> str:
     rules = rules or load_rules()
     import daytime
 
-    if daytime.is_exhaustion_passout(state, player, rules):
+    proj = daytime.project_sleep(state, player, rules)
+    if daytime.is_exhaustion_passout(state, player, rules) or proj.get("passout"):
         energy = preview_wake_energy(state, player, rules)
         hours = daytime.pass_out_minutes(rules) // daytime.hour_minutes(rules)
-        proj = daytime.project_sleep(state, player, rules)
+        homesick = ""
+        if not is_player_in_cabin(state, player):
+            penalty, _stacks, _heart = upcoming_homesickness_penalty(state, player, rules)
+            if penalty > 0:
+                homesick = f" (homesick -{penalty})"
         return (
-            f"You'll pass out for {hours} hours and wake at sunrise at the cabin bed — "
+            f"You'll pass out for {hours} hours and wake at sunrise where you fell — "
             f"{energy} energy tomorrow"
             f" ({proj['minutes']} of {proj['needed']} minutes of rest"
             + (
@@ -1128,7 +1127,7 @@ def sleep_outlook(state: dict, player: str, rules: dict | None = None) -> str:
                 if proj["penalty"]
                 else (", a full rest" if proj["full"] else ", no extra debt")
             )
-            + "), no comforts or homesickness"
+            + f"), no comforts{homesick}"
         )
     if is_player_in_cabin(state, player):
         cap = preview_wake_energy(state, player, rules)
@@ -2918,10 +2917,11 @@ def apply_new_day_turns(state: dict, rules: dict | None = None) -> None:
         slept = is_cabin_place(area, row, col)
         passed_out_long = bool(prev.get("long_passout")) or daytime.is_exhaustion_passout(state, key, rules)
         if passed_out_long:
-            # A 12-hour pass-out (sleep debt or 24 hours awake) always ends at home.
-            slept = True
+            # LUM-122: a 12-hour collapse is a normal pass-out at the drop
+            # spot — not a cabin night, and not a sleeping-bag rest.
+            slept = False
             spawned = False
-        used_bag = (not slept) and player_has_sleeping_bag(state, key, rules)
+        used_bag = (not slept) and (not passed_out_long) and player_has_sleeping_bag(state, key, rules)
         # A brand-new or unplaced player spawns on the farm cabin tile.
         # After a real night in the cabin, they wake at the interior bed.
         if slept and not spawned:
@@ -2946,17 +2946,19 @@ def apply_new_day_turns(state: dict, rules: dict | None = None) -> None:
                 mine.get("season") != new_season
                 or int(mine.get("year") or 0) != new_year
             )
-            if season_changed:
+            if season_changed and not passed_out_long:
                 # Evict everyone, including sleeping-bag users, before the mine re-rolls.
+                # A 12-hour collapse stays on that mine floor tile (LUM-122).
                 area, row, col, floor = wake_place_after_mine_passout(
                     state, rules, season_changed=True
                 )
                 season_shifted = True
-            elif (not slept) and (not used_bag):
+            elif (not slept) and (not used_bag) and not passed_out_long:
                 area, row, col, floor = wake_place_after_mine_passout(
                     state, rules, season_changed=False
                 )
-            elif used_bag:
+            else:
+                # Sleeping bag, or a 12-hour collapse on this floor.
                 ensure_mine(state, rules)
         from inventory import empty_pack, normalize_pack
         cap_hp = hills_max_hp(rules)
@@ -2979,7 +2981,7 @@ def apply_new_day_turns(state: dict, rules: dict | None = None) -> None:
             wake = cap if slept else faint
         wake = max(
             0,
-            int(wake) - (0 if passed_out_long else int(homesick["penalty"].get(key) or 0)),
+            int(wake) - int(homesick["penalty"].get(key) or 0),
         )
         # Start from last night's slot so XP, worn gear, and any later
         # fields survive the dawn rebuild. Only the daily fields are reset.
@@ -5338,17 +5340,33 @@ def _collect_rest_outcomes(state: dict, rules: dict, crops: dict) -> list[dict]:
         in_mine = area == AREA_MINE
         in_bag = sleeps_in_sleeping_bag(state, name, rules)
         import daytime
-        if daytime.is_exhaustion_passout(state, name, rules):
+        proj = daytime.project_sleep(state, name, rules)
+        long_passout = daytime.is_exhaustion_passout(state, name, rules) or proj.get("passout")
+        if long_passout:
             energy = preview_wake_energy(state, name, rules)
             hours = daytime.pass_out_minutes(rules) // daytime.hour_minutes(rules)
-            note = (
-                f"{display_name(name)} passed out from 24 hours awake and wakes "
-                f"at the cabin bed after {hours} hours, with {energy} energy."
+            reason = (
+                "from 24 hours awake"
+                if daytime.is_exhaustion_passout(state, name, rules)
+                else "from sleep debt"
             )
+            note = (
+                f"{display_name(name)} passed out {reason} and wakes "
+                f"{where} after {hours} hours, with {energy} energy."
+            )
+            penalty, stacks, heart = upcoming_homesickness_penalty(state, name, rules)
+            if heart and not in_cabin:
+                note += " Home is where the heart is — sleeping together clears homesickness tonight."
+            elif penalty:
+                note += f" Homesick −{penalty} energy."
+            elif not in_cabin and player_nights_away(state, name, rules) == 0:
+                note += " First night away is free: no homesickness yet."
+            elif in_cabin and player_homesickness(state, name):
+                note += " A night at home clears the homesickness."
             out.append({
                 "player": name,
-                "in_cabin": True,
-                "in_mine": False,
+                "in_cabin": False,
+                "in_mine": in_mine,
                 "in_bag": False,
                 "energy": energy,
                 "note": note,
@@ -8380,7 +8398,7 @@ def do_action(
         rest = daytime.pass_out_minutes(rules) // daytime.hour_minutes(rules)
         note = (
             f"{display_name(actor)} has been awake for {hours} hours and passes out "
-            f"where they stand, and will sleep for {rest} hours at the cabin bed."
+            f"where they stand, and will sleep for {rest} hours where they fell."
         )
         log_append(state, note, actor)
         eventlog.add(
