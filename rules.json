@@ -865,7 +865,8 @@
     },
     "magic": {
       "ring": 50,
-      "energy_per_xp": 2
+      "energy_per_xp": 2,
+      "runestone": 5
     }
   },
   "creation": {

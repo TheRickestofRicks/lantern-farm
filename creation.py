@@ -344,6 +344,11 @@ def craft_runestone(
     msg = " ".join(msg.split())
     if msg.endswith(".."):
         msg = msg[:-1]
+    # LUM-127: each runestone crafted gives 5 Magic XP.
+    from xp import grant_xp, magic_runestone_xp
+    gained = grant_xp(state, player, "magic", magic_runestone_xp(rules) * made, rules)
+    if gained:
+        msg = f"{msg} +{gained} Magic XP."
     log_append(state, msg, player)
     return True, msg
 

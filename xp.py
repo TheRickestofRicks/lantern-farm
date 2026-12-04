@@ -144,6 +144,11 @@ def magic_ring_xp(rules: dict | None = None) -> int:
     return _amount(_section("magic", rules), "ring", 50)
 
 
+def magic_runestone_xp(rules: dict | None = None) -> int:
+    """Magic XP for each runestone crafted at the Creation Table (LUM-127)."""
+    return _amount(_section("magic", rules), "runestone", 5)
+
+
 def magic_enchant_xp(energy: int, rules: dict | None = None) -> int:
     """XP for an enchant: about 1 XP per `energy_per_xp` energy spent (100 energy is 50 XP)."""
     per = max(1, _amount(_section("magic", rules), "energy_per_xp", 2))

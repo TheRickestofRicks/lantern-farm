@@ -538,7 +538,7 @@ There are seven skills, each capped at level 10. Overall level is the sum of the
 | Foraging | 3 per pick |
 | Combat | 10 per slime |
 | Fishing | Common fish 5, uncommon 10, rare 20; a cast with no catch 1 |
-| Magic | 50 the first time each player puts on each Promise Ring (a ring is one forging, `forged_<day>`; wearing it again earns nothing; a ring of a later forging earns again). An enchant earns 1 per 2 energy spent: Magic Rod 50 (100 energy), Superior Yield and Nimble and Travel 50, Improved Yield and the axe Yield 25 (50 energy). Ring carving earns none. Magic unlocks nothing yet. |
+| Magic | 50 the first time each player puts on each Promise Ring (a ring is one forging, `forged_<day>`; wearing it again earns nothing; a ring of a later forging earns again). An enchant earns 1 per 2 energy spent: Magic Rod 50 (100 energy), Superior Yield and Nimble and Travel 50, Improved Yield and the axe Yield 25 (50 energy). Each runestone crafted at the Creation Table earns 5 (LUM-127, 2026-12-03). Ring carving earns none. Magic unlocks nothing yet. |
 
 Saves from before Magic existed were caught up once on load: a Promise Ring already being worn paid its 50, and enchants already in the event log paid 1 XP per 2 energy they cost. A ring still in a backpack pays when it is first worn.
 
