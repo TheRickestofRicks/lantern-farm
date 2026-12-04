@@ -409,6 +409,14 @@ def describe_tile(state: dict, crops: dict, row: int, col: int) -> str:
         cabin = flavor(f"cabin_{weather}") or flavor("cabin") or "the cabin. A warm lantern glows in the window."
         if state.get("fireplace_fueled") or tile.get("fire"):
             cabin = cabin.rstrip(".") + ". A fire is laid in the fireplace for tonight."
+        import porch
+        if porch.porch_light_is_lit(state):
+            cabin = cabin.rstrip(".") + (
+                ". The porch lantern by the door is lit: homesickness is softened for anyone "
+                "sleeping away, and the Lantern's Beckon makes homeward steps cheaper."
+            )
+        else:
+            cabin = cabin.rstrip(".") + ". The porch lantern by the door is dark; `light porch light` at dusk."
         return (
             f"  {here} — {cabin} "
             "Walk east for the market town, or north for the hills. "
@@ -790,6 +798,10 @@ def describe_state(
         "market town (entrance row 1 col 1): the stall is row 1 col 2, the honour "
         "store row 2 col 1, and the forge row 2 col 3. In the hills, `chop` a grown tree "
         "(axe, 10 energy) for 2-3 wood of its kind (3-4 with Yield on the axe), or `forage` a wild plant (5 energy). "
+        "Spring wildflowers (LUM-116): prairie crocuses and dandelions bloom on empty hills grass or hillside in spring only, "
+        "apart from the ordinary forage cap of 2. Each spring dawn there is a 35% chance of one more prairie crocus (at most 1 in the hills) "
+        "and a 50% chance of one more dandelion (at most 2). Pick them with `forage` (5 energy). "
+        "The stall pays 15G for a prairie crocus and 4G for a dandelion, and either can be given to your partner as a gift. "
         "Tree seeds from the honour store (chestnut, acorn, maple seed; spring to autumn) "
         "`plant` on an empty hills grass tile (10 energy) and grow into a chestnut, oak, or maple. "
         "A grown chestnut tree drops one chestnut a year at the start of autumn: `forage` it, "
@@ -815,6 +827,11 @@ def describe_state(
         "then −5 energy each morning from the second night in a row, −10 from the third, and so on, capped at −50. "
         "A night in the cabin clears it. If both of you sleep on the same mine floor (or the same tile elsewhere), "
         "home is where the heart is — neither of you takes the penalty that night, and homesickness clears. "
+        "Porch light (LUM-132): at dusk (from sunset on your clock) stand on the cabin tile outside or at the door inside the cabin and `light porch light` (free). "
+        "It goes out at dawn, or earlier with `put out porch light` at the door. While it is lit, a partner sleeping away loses 5 less energy to homesickness that morning (never below 0; the homesickness stacks stay), "
+        "and the Lantern's Beckon helps on the way home: a step that ends closer to the cabin (walking, climbing up a mine floor, leaving the mine) costs 1 less energy, "
+        "but only once you have already taken 2 homeward steps in a row. Any step that is not homeward, or any other action, starts the count again, "
+        "so stepping away and back never earns anything. The cabin interior, the cellar and the cabin tile outside all count as home. "
         "A mid-day faint at 0 HP still wakes at the mine entrance with 25 energy, and HP is restored only up to 50. "
         "Till needs a hoe in your hands or backpack; water needs a watering can. There is no starting chest — "
         "the hoe, shovel, axe, one watering can, and the starting strawberry seeds begin as ground "
@@ -831,7 +848,7 @@ def describe_state(
         "Buy at the honour store in town (`buy`, coins come straight from the purse), "
         "including a sleeping bag, basic replacement tools (hoe 20G, watering can 25G, shovel 20G, axe 25G), a fishing rod (60G), dough bait (3G), and wood at 25G each. A pickaxe (40G) is sold once the mine entrance is found, up to two on the farm. "
         "Sell at the market stall: drop goods there and they sell when the day ends, "
-        "or `sell now` for 50 energy. The stall buys every foraged good: wild onion 8G, wild berry 10G, wild mushroom 8G, oyster mushroom 6G, and chestnut 8G. `craft` is still at the cabin kitchen, and "
+        "or `sell now` for 50 energy. The stall buys every foraged good: wild onion 8G, wild berry 10G, wild mushroom 8G, oyster mushroom 6G, chestnut 8G, prairie crocus 15G, and dandelion 4G. `craft` is still at the cabin kitchen, and "
         "`forge` is at the town forge: carry a hoe, watering can, axe, shovel, or pickaxe there "
         "and that one tool is upgraded (each tool keeps its own tier) for 8 ore of the next tier, paying the ore from your backpack only, never from the chest. "
         "Eat from the backpack with `eat <item>` (free, up to 3 meals a day; the look line shows Meals eaten today: n/3). "

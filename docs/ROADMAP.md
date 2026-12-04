@@ -133,8 +133,8 @@ This table is the single source of truth for open and finished work. High means 
 | High | Sprinklers (copper waters its own plot, iron a row of three, gold a 3×3) | Agreed 2026-12-03. Morning watering for the 3×3 farm. An earlier plus-shaped iron idea was superseded. Design: [Idea: sprinklers](#idea-sprinklers-rick-2026-11-29). Solar flares wait until these are in. |
 | High | Alternating turn order that truly swaps who starts each dawn | Agreed 2026-12-03. Settings already offer Alternating, AI first, or Human first, but Alternating still always starts the configured first player. It should swap who goes first each new day. Passing out still hands the morning to the other player (and offers `carry <name> to bed` while they sleep it off). Design: [Waking order and passing out](#waking-order-and-passing-out-agreed-with-rick-2026-11-27). |
 | High | Mobile-friendly web UI | Next after fishing (Rick, 2026-11-28). Lets Rick take turns away from the PC, which means more play. |
-| High | Dandelions replace farm weeds (two-stage, warm months only, winter hardy) | Planned for next week in one pass with the crocus. Small change that turns a chore into a little harvest. Design: [Dandelions and wildflowers](#dandelions-and-wildflowers-idea-from-rick-2026-11-28). |
-| High | Prairie crocus: first wildflower, pickable and giftable | Gates the wildflower sprite in the hills and starts flowers as gifts. Ships in the same pass as dandelions. A later flower-gift comfort bonus (once a day, vases, wilting) is in [Idea: flowers as gifts](#idea-flowers-as-gifts-rick-2026-11-27). The general `give` action is already In. |
+| High | Dandelions replace farm weeds (two-stage, warm months only, winter hardy) | Still open (2026-12-04): the spring hills dandelion is In, but farm weeds are not dandelions yet. Planned for next week in one pass with the crocus. Small change that turns a chore into a little harvest. Design: [Dandelions and wildflowers](#dandelions-and-wildflowers-idea-from-rick-2026-11-28). |
+| High | Prairie crocus: first wildflower, pickable and giftable | **In (2026-12-04)** as spring hills forage (LUM-116), with spring hills dandelions beside it; sells at the stall and can be given as a gift. Gates the wildflower sprite in the hills and starts flowers as gifts. Ships in the same pass as dandelions. A later flower-gift comfort bonus (once a day, vases, wilting) is in [Idea: flowers as gifts](#idea-flowers-as-gifts-rick-2026-11-27). The general `give` action is already In. |
 | High | Re-tilling after uprooting | Small, and gives the hoe a job after the first till. Design: [Re-tilling after uprooting](#re-tilling-after-uprooting-idea-from-rick-2026-11-28). |
 | Medium | Top bar polish in the web UI | Rick, 2026-12-03 (screenshot of the Day 57 bar). (1) Drop the "Playing as Player 1" line; the web player already knows who they are, and it costs a whole line. (2) Rename the energy wording: "slow" becomes "reserve energy" and "fast energy" becomes "instant energy", everywhere (bar, tooltips, Text View notes, food descriptions). (3) Fixed-height top bar so nothing below it shifts when values change from turn to turn (reserve widths for numbers, no wrapping, no lines appearing or vanishing). Roadmap only, not now. |
 | High | Clearer hints (sleeping-close warning in the end-turn preview, "inedible until cooked" labels, recipe lookup anywhere) | We've both lost energy or bonuses to rules we couldn't see. Cheap fixes that prevent repeat mistakes. Design: [Clearer hints](#clearer-hints-agreed-with-rick-2026-11-27). |
@@ -173,7 +173,7 @@ This table is the single source of truth for open and finished work. High means 
 | Low | Jewellery follow-ups (aurora music, cozy renewal, rings as gifts, further moon-phase jewellery) | Promise Rings, Ringbearer's Call, the ring of self-reliance, and the moon cycle are In. These are the remaining flavour notes. Design: [Rings, jewellery and the moon](#rings-jewellery-and-the-moon-agreed-with-rick-2026-11-27) and [Idea: aurora nights and the ring](#idea-aurora-nights-and-the-ring-rick-2026-11-28-in-2026-12-02-the-promise-ring-ringbearers-call-and-the-anniversary-reminder-are-built-see-in-2026-12-02-aurora-music-and-the-optional-cozy-renewal-moment-are-still-open). |
 | Low | Solar flares as a later rare event | Parked until sprinklers are In, then as a rare later event, not the first drought. Design: [Idea: solar flares](#idea-solar-flares-rick-2026-11-29). |
 | Low | Bag of holding (rare, gold + 2 runestones at the Creation Table, 16 slots, not upgradeable) | Late-game comfort. Design: [Idea: bag of holding](#bag-of-holding-idea). |
-| Low | Cellar furniture (casks, drying racks, worm bin, root bins) | The cellar room itself is In (2026-12-03): 8 wood and 16 stone at r1c3, a bare cobblestone room under the cabin. Furniture comes in a later pass. Design: [Idea: cellar](#cabin-cellar-agreed-with-rick-2026-11-27). |
+| Low | Cellar furniture (casks, drying racks, worm bin, root bins) | The cellar room itself is In (2026-12-03): 8 wood and 16 stone at r1c3, a bare cobblestone room under the cabin. Furniture comes in a later pass. Design: [Idea: cellar](#cabin-cellar-agreed-with-rick-2026-11-27). Drying rack details (2026-12-04): see [Idea: drying rack](#idea-drying-rack-2026-12-04). |
 | Low | Party and mailbox leftovers (mail, invitations, weather cancellations, maybe a cake) | The festival is In. These are leftovers. Design: [Idea: party and mailbox](#party-play-and-the-mailbox-idea-2026-11-27). |
 | Low | Time-cycle leftovers (minute-based growth or shop clock, time-aware weather, dusk sprites, travel-time pass) | The action-time clock, tool minutes, and weather skip are In. The carried lantern is Medium. These remaining hooks can wait. Design: [Time mechanics (WIP)](#time-mechanics-wip) and [Idea: action-time day-to-night cycle](#idea-action-time-day-to-night-cycle-rick-2026-11-27). |
 | Low | Journal UI export of the event log | The event log itself is In (2026-12-02). A later paper-journal or export view can wait. Design: [Idea: a full game log](#idea-full-game-log-rick-2026-11-28-in-2026-12-02). |
@@ -707,6 +707,7 @@ Priority: tracked in the Priorities table.
 - **Dandelions replace the old weeds (next week, same pass).** Farm weeds become dandelions with the two-stage and seasonal rules below, shipped in the same pass as the crocus work.
 - **Hills dandelions.** Dandelions also grow in the hills with no ill effect and can be foraged there.
 - On farm plots, dandelions still slow crops the way weeds do (decided 2026-11-28).
+- **In (2026-12-04, LUM-116):** prairie crocuses and dandelions bloom in the hills in spring as rare forage, picked with `forage`, sold at the stall (15G and 4G) and giftable (a flavour line). **Deferred:** dandelions replacing farm weeds, the two-stage weeds, seasonal weed growth, dandelion raw eating / root tea / salads, hills dandelions outside spring, the retired weed sprite, and the flower-gift comfort bonus, vases and wilting.
 - **Tougher weeds, two stages.** Weeds and dandelions grow in two stages: at 1/2 one action clears them, at 2/2 it takes two actions.
 - **Seasonal growth.** New weeds only sprout in the warm months (spring through fall). They're winter hardy, so any weed already on the farm survives winter instead of dying off.
 
@@ -817,6 +818,7 @@ Sleeping in the bag outdoors during rain or storm should not recover full energy
 Rick asked Lumen to propose her own ideas so the roadmap isn't all his. These are ideas only, not built.
 
 - **Porch light** (Lumen, 2026-12-03). Light the cabin door lantern at dusk. While it's on, a partner sleeping away has homesickness softened. Rick's amendment (2026-12-03): while lit, any step calculated to be homeward (moving closer to the cabin, for example returning from the mine) costs 1 less energy.
+  - **Built 2026-12-04 (LUM-132).** `light porch light` at dusk from the cabin tile outside or the door tile inside; goes out at dawn. While lit: homesickness for someone sleeping away is 5 less that morning (stacks kept), and the Lantern's Beckon takes 1 energy off a homeward step only once 2 homeward steps in a row have already been taken (Rick, 2026-12-04: no free energy from stepping away and back). Overlay: `static/packs/storybook/overlays/cabin_porch_lantern_lit.png` (full tile-size, lantern drawn big and centred for Rick to resize and place). Details in RULES.md, Porch light.
 - **Field almanac** (Lumen, 2026-12-03). Auto-logs our firsts (first frost, first aurora, first aurora char, the rings), pressed leaves, and an end-of-season tally: a scrapbook of the year.
 - **Shared supper** (Lumen, 2026-12-03). Eating the same cooked dish together in the cabin gives both +5 slow.
 - **Cooked for you** (Lumen, 2026-12-03). Handing a dish to your partner gives them more (+5 slow) than eating it yourself.
@@ -826,3 +828,35 @@ Rick asked Lumen to propose her own ideas so the roadmap isn't all his. These ar
 - **Tile notes** (Lumen, 2026-12-03). Leave a short note on any tile for the other player.
 - **Reading nook** (Lumen, 2026-12-03). Learn a recipe by reading on a rain or day-at-home day. Rick (2026-12-03): the mechanics need further discussion. Rick's idea (2026-12-03): skill books bought at the store, read in the nook to unlock enchanting recipes. Reading a book also gives a tiny XP bonus in its skill, so not every skill is grind-only.
 - **Kotatsu** (Lumen, 2026-12-03). Kotatsu, our orange-and-white cat, is *the* cabin cat (Rick and Lumen's happy accident; name approved by Rick 2026-12-03). Rick's idea (2026-12-03): a kotatsu (the heated table) over a dining table, where she sleeps. Ties into [Cabin cats and the fire tile](#cabin-cats-and-the-fire-tile-idea-from-rick-2026-11-28) and [Idea: constructable table and chair](#idea-constructable-table-and-chair-rick-2026-11-27).
+
+## Idea: drying rack (2026-12-04)
+
+Roadmap only, not built. Agreed cost (2026-12-04): **4 wood**.
+
+- Dries **wild mushrooms** and **strawberries** (dried fruit), which then sell for more: about **1.25x** the base material's sale price. Wild mushroom 8G would become about 10G; strawberry 25G about 31G.
+- **Oyster mushrooms don't dry.** They are cultivated, not wild; only wild mushrooms go on the rack.
+- **Balance check against strawberry jam:** strawberry jam is 3 strawberries (3 x 25G) + 1 sugar (sells 2G) and sells for 90G, so 90 / 77 = about **1.17x** the ingredients' sale value (90 / 75 = 1.2x counting only the berries, 30G per berry). A dried good at 1.25x is a touch above jam's ratio, and drying costs no sugar, so consider 1.2x if dried goods should not beat jam.
+- Ties into [Cabin cellar](#cabin-cellar-agreed-with-rick-2026-11-27) ("Drying racks for fish, mushrooms and fruit") and the Low priorities row for cellar furniture.
+
+## Idea: magic mushrooms (2026-12-04)
+
+Roadmap only, not built. A wholesome joke: they are literally magic, with no drug implications or weird effects.
+
+- Cook magic mushrooms into **magic soup**.
+- Magic soup gives a **+1 stacking magic level buff for 80 minutes**.
+- **5 magic XP** for crafting it, and **5 magic XP** for eating it.
+- Could tie into magic level and the spell preparation idea below.
+
+## Idea: spell preparation (instead of mana) (2026-12-04)
+
+Roadmap only, not built. **Still being talked through.**
+
+- Borrow D&D-style preparation instead of a mana pool: each morning, or when you sleep, you prepare a few spells from the ones you know, and casting uses up that prepared slot.
+- Optional spell components (foraged items like prairie crocuses or wild mushrooms) could boost a spell or cut its cost.
+- Could tie in with magic level (for example, the magic soup buff counting as an extra prepared slot) and with the reading nook skill books (see [Ideas from Lumen (2026-12-03)](#ideas-from-lumen-2026-12-03)).
+- **Components and magic level gates (2026-12-04).** Some spells need components (enchantments, for example), and spells are gated behind magic levels. Enchantments need magic levels on top of their normal skill floors.
+- **Two component runes, for simplicity (2026-12-04).** Light runes cover all generative spells and healing. Dark runes cover unseen forces like teleportation.
+- **When runes can be made (2026-12-04).** Light runes can only be crafted during the day; dark runes only after personal sunset (on your own clock).
+- **Imbuing (2026-12-04).** Imbuing light and dark runes is gated behind magic level 1. It is done at the crafting table, with the same cost and the same XP as making normal magic runes.
+- **Sprites (2026-12-04).** A sun for the light rune and a moon for the dark rune, carved in the same style as the existing runestone's carving.
+- **First spell: Healing Word (2026-12-04).** Cast from a new spell menu on the right side. It shows as a legal action only when you have the components (1 light rune). Casting it does **not** end your turn (updated 2026-12-04). It heals **health**, 10 plus 1 per magic level, and also gives 1 slow energy per 2 magic levels. It costs 10 energy and no time. **Open question:** whether it can target your partner.

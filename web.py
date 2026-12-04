@@ -1882,7 +1882,7 @@ PAGE = r"""<!DOCTYPE html>
         forage = "chestnut";
         key = key.slice(0, -5);
       }
-      const forageKinds = ["oyster_mushroom", "wild_onion", "wild_berry", "wild_mushroom", "chestnut"];
+      const forageKinds = ["oyster_mushroom", "wild_onion", "wild_berry", "wild_mushroom", "chestnut", "prairie_crocus", "dandelion"];
       for (let i = 0; i < forageKinds.length; i++) {
         const suffix = "_forage_" + forageKinds[i];
         if (key.length >= suffix.length && key.slice(-suffix.length) === suffix) {
@@ -1995,8 +1995,13 @@ PAGE = r"""<!DOCTYPE html>
       if (key === "cabin" || key.indexOf("cabin_") === 0) {
         let weather = "sun";
         let fire = false;
+        let porch = false;
         let tail = (key.indexOf("cabin_") === 0 && key.length > 6) ? key.slice(6) : "";
         const parts = tail.split("_").filter(Boolean);
+        if (parts.length && parts[parts.length - 1] === "porch") {
+          porch = true;
+          parts.pop();
+        }
         if (parts.length && parts[parts.length - 1] === "fire") {
           fire = true;
           parts.pop();
@@ -2004,7 +2009,7 @@ PAGE = r"""<!DOCTYPE html>
         if (parts.length && (parts[0] === "rain" || parts[0] === "snow" || parts[0] === "storm" || parts[0] === "cloud" || parts[0] === "sun")) {
           weather = parts[0];
         }
-        return {kind: "cabin", weather: weather, fire: fire};
+        return {kind: "cabin", weather: weather, fire: fire, porch: porch};
       }
       let weedy = false, weed = false, snow = false, fertilizer = null, vine = null;
       const vineOut = [];
@@ -2130,6 +2135,10 @@ PAGE = r"""<!DOCTYPE html>
         if (parsed.fire) {
           const smoke = pack.overlays && pack.overlays.cabin_smoke;
           if (smoke) layers.push("/static/packs/" + pack.id + "/" + smoke);
+        }
+        if (parsed.porch) {
+          const porchArt = pack.overlays && pack.overlays.cabin_porch_lantern_lit;
+          if (porchArt) layers.push("/static/packs/" + pack.id + "/" + porchArt);
         }
         return layers;
       }

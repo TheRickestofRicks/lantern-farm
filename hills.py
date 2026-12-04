@@ -44,6 +44,8 @@ DEFAULT_CHESTNUT_DROP = {"season": "autumn", "first_day": 1}
 DEFAULT_AUTUMN_SPROUTS = {"species": "chestnut", "first_day": 1, "daily_chance": 10, "cap": 2}
 CHESTNUT_SPROUT_SALT = 0xC4E5
 STUMP_LOG_SALT = 0x10C
+# LUM-116: spring wildflowers in the hills.
+WILDFLOWER_KINDS = ("prairie_crocus", "dandelion")
 STUMP_LOG_CHANCE = 3  # 1 in 3 stumps become a mushroom log
 CHOP_WOOD = 2
 CHOP_WOOD_MIN = 2
@@ -87,6 +89,19 @@ FORAGE_INFO = {
         "name_plural": "oyster mushrooms",
         "sell_price": 6,
         "seasons": ("spring", "summer", "autumn"),
+    },
+    # LUM-116: spring wildflowers (rare; spawned separately from the forage cap).
+    "prairie_crocus": {
+        "name": "prairie crocus",
+        "name_plural": "prairie crocuses",
+        "sell_price": 15,
+        "seasons": ("spring",),
+    },
+    "dandelion": {
+        "name": "dandelion",
+        "name_plural": "dandelions",
+        "sell_price": 4,
+        "seasons": ("spring",),
     },
     # Dropped once a year by a grown chestnut tree (not wild forage).
     "chestnut": {
@@ -369,7 +384,15 @@ def has_forage(tile: dict | None) -> bool:
 
 
 def forage_count(state: dict) -> int:
-    return sum(1 for _r, _c, tile in iter_hills_tiles(state) if has_forage(tile))
+    """Ordinary wild forage on the hills (spring wildflowers have their own caps)."""
+    n = 0
+    for _r, _c, tile in iter_hills_tiles(state):
+        if not has_forage(tile):
+            continue
+        if (tile.get("forage") or {}).get("kind") in WILDFLOWER_KINDS:
+            continue
+        n += 1
+    return n
 
 
 def make_tree(
@@ -802,6 +825,82 @@ def _autumn_sprouts(state: dict, rules: dict | None = None, *, log: bool = True)
     return []
 
 
+# LUM-116: spring wildflowers. Each kind blooms in spring only, is rare (at most
+# `cap` of that kind in the hills at once), and each spring dawn rolls a chance
+# for one more. They sit on empty hills grass or hillside as forage, picked with
+# `forage`, and do not count toward the ordinary forage cap.
+DEFAULT_WILDFLOWERS = {
+    "season": "spring",
+    "daily_chance": {"prairie_crocus": 35, "dandelion": 50},
+    "cap": {"prairie_crocus": 1, "dandelion": 2},
+}
+WILDFLOWER_SALT = {"prairie_crocus": 0xC20C, "dandelion": 0xDA4D}
+
+
+def wildflower_rules(rules: dict | None = None) -> dict:
+    cfg = hills_rules(rules).get("wildflowers")
+    cfg = cfg if isinstance(cfg, dict) else {}
+    out = {"season": str(cfg.get("season") or DEFAULT_WILDFLOWERS["season"])}
+    for key in ("daily_chance", "cap"):
+        merged = dict(DEFAULT_WILDFLOWERS[key])
+        extra = cfg.get(key)
+        if isinstance(extra, dict):
+            for kind, value in extra.items():
+                try:
+                    merged[kind] = int(value)
+                except (TypeError, ValueError):
+                    pass
+        out[key] = merged
+    return out
+
+
+def wildflower_count(state: dict, kind: str) -> int:
+    n = 0
+    for _r, _c, tile in iter_hills_tiles(state):
+        forage = tile.get("forage")
+        if isinstance(forage, dict) and forage.get("kind") == kind:
+            n += 1
+    return n
+
+
+def wildflower_candidates(state: dict) -> list[tuple[int, int]]:
+    """Empty hills grass or hillside: no tree, stump, log, forage, not the mine mouth."""
+    out = []
+    for r, c, tile in iter_hills_tiles(state):
+        if not tile_is_hills_workable(tile) or is_mine_entrance_tile(r, c):
+            continue
+        if tile.get("tree") or has_forage(tile):
+            continue
+        out.append((r, c))
+    return out
+
+
+def _spawn_wildflowers(state: dict, rules: dict | None = None, *, log: bool = True) -> list[str]:
+    season, day, _in_season, _year = _season_and_day(state)
+    cfg = wildflower_rules(rules)
+    if season != cfg["season"]:
+        return []
+    notes = []
+    seed = farm_seed(state)
+    for kind in WILDFLOWER_KINDS:
+        cap = max(0, int(cfg["cap"].get(kind, 0)))
+        if wildflower_count(state, kind) >= cap:
+            continue
+        chance = max(0, min(100, int(cfg["daily_chance"].get(kind, 0))))
+        salt = WILDFLOWER_SALT[kind]
+        if _mix(seed, day, salt=salt) % 100 >= chance:
+            continue
+        spots = wildflower_candidates(state)
+        if not spots:
+            break
+        r, c = sorted(spots, key=lambda rc: _mix(seed, day, salt=salt + 0x100 + rc[0] * 10 + rc[1]))[0]
+        get_hills_tile(state, r, c)["forage"] = make_forage(kind, day)
+        if log:
+            name = forage_label(kind)
+            notes.append(f"A {name} bloomed at hills row {r} col {c}.")
+    return notes
+
+
 def tick_hills(state: dict, rules: dict | None = None) -> list[str]:
     """Day-turn growth and forage in the hills. Call after the new day is set."""
     if not hills_tiles(state):
@@ -811,6 +910,7 @@ def tick_hills(state: dict, rules: dict | None = None) -> list[str]:
     notes.extend(_drop_chestnuts(state, rules, log=True))
     notes.extend(_autumn_sprouts(state, rules, log=True))
     notes.extend(_spawn_forage(state, rules, log=True))
+    notes.extend(_spawn_wildflowers(state, rules, log=True))
     return notes
 
 

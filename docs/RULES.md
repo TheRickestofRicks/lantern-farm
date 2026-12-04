@@ -147,6 +147,15 @@ The penalty is subtracted after your wake energy is set, so a sleeping-bag night
 
 **Home is where the heart is.** If both of you sleep away from the cabin on the same mine floor (even on different tiles), or on the exact same tile elsewhere, neither of you takes the penalty that night, and homesickness clears (the same as a night in the cabin).
 
+## Porch light (LUM-132)
+
+- **Lighting it.** At dusk (from sunset on your own clock) stand at the cabin door, either on the cabin tile outside or on the door tile inside the cabin, and `light porch light` (free; also `light lantern`). It goes out at dawn. `put out porch light` puts it out earlier.
+- **Homesickness.** While the porch lantern is lit, someone sleeping away loses 5 less energy to homesickness the next morning (never below 0). The homesickness stacks themselves are kept.
+- **The Lantern's Beckon.** While it is lit, a step that ends closer to the cabin costs 1 less energy, but only once you have already taken 2 homeward steps in a row. So the discount starts on the 3rd consecutive homeward step. A step that is not homeward, or any other action (foraging, mining, resting...), starts the count again. Stepping one tile away and back, or two away and two back, earns nothing.
+- **What counts as homeward.** "Closer to the cabin" is measured in fewest steps across areas: tiles in 8 directions, the cabin-tile crossings to the hills and town, the mine entrance, and climbing up one mine floor. The cabin interior, the cellar, and the cabin tile outside are home (distance 0). Steps inside home are not homeward.
+- **Minutes.** Walking is 5 minutes a tile either way; a 1-energy discount on a single step does not change the minutes, but several discounted steps in one walk can.
+- Settings: `rules.json` `porch_light` (`homesickness_relief` 5, `beckon_discount` 1, `beckon_after_steps` 2). Art: `static/packs/storybook/overlays/cabin_porch_lantern_lit.png`, a full tile-size transparent overlay drawn on the cabin tile while lit.
+
 ---
 
 ## Weather and forecast
@@ -330,6 +339,8 @@ Wild plants can be foraged (5 energy) in season, 0 to 2 new plants a day, with a
 | Winter | — | — | No wild forage |
 
 The stall buys foraged goods (LUM-123, 2026-12-03): wild onion 8G, wild berry 10G, wild mushroom 8G, oyster mushroom 6G. Prices are in `rules.json` (`hills.forage_sell_prices`). You can also cook them, or eat the ones that are safe raw.
+
+**Spring wildflowers (LUM-116).** Prairie crocuses and dandelions bloom in the hills in spring only, on empty grass or hillside, apart from the ordinary forage cap of 2. Each spring dawn there is a 35% chance of one more prairie crocus (at most 1 in the hills at once) and a 50% chance of one more dandelion (at most 2). `forage` picks one (5 energy). They are not food. The stall pays 15G for a prairie crocus and 4G for a dandelion, and either can be given to your partner (`give crocus 1 to <name>`), who smiles at it. Chances and caps: `rules.json` `hills.wildflowers`.
 
 The boarded mine entrance is on the north-centre hill (row 1, column 2). Finding it lets the shop sell a pickaxe. `enter mine` with a pickaxe in the pack pries the boards.
 

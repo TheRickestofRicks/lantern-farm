@@ -252,7 +252,10 @@
     "cabin_table": "overlays/cabin_table.png",
     "cabin_table_basic": "overlays/cabin_table_basic.png",
     "cabin_stairs": "overlays/cabin_stairs.png",
-    "cellar_stairs": "overlays/cellar_stairs.png"
+    "cellar_stairs": "overlays/cellar_stairs.png",
+    "forage_prairie_crocus": "overlays/forage_prairie_crocus.png",
+    "forage_dandelion": "overlays/forage_dandelion.png",
+    "cabin_porch_lantern_lit": "overlays/cabin_porch_lantern_lit.png"
   },
   "aliases": {
     "everbearing_withered": "strawberry_withered",
@@ -413,7 +416,9 @@
     "asparagus_and_peas": "items/asparagus_and_peas.png",
     "succotash": "items/succotash.png",
     "creamed_spinach": "items/creamed_spinach.png",
-    "three_sisters": "items/three_sisters.png"
+    "three_sisters": "items/three_sisters.png",
+    "prairie_crocus": "items/prairie_crocus.png",
+    "dandelion": "items/dandelion.png"
   },
   "sprites": {
     "vine_leaf": "sprites/vine_leaf.png",

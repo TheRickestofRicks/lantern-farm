@@ -757,7 +757,10 @@ def upcoming_homesickness_penalty(state: dict, player: str, rules: dict | None =
         return 0, 0, True
     nights = player_nights_away(state, player, rules) + 1
     nxt = min(cap, step * max(0, nights - 1))
-    return nxt, nxt, False
+    # LUM-132: a lit porch lantern softens tonight's homesickness (stacks are kept).
+    import porch
+    relief = porch.porch_homesickness_relief(state, nxt, rules)
+    return nxt - relief, nxt, False
 
 
 def apply_homesickness_for_wake(state: dict, rules: dict | None = None) -> dict:
@@ -3368,6 +3371,9 @@ def migrate_state(state: dict, rules: dict | None = None) -> bool:
         from xp import migrate_magic
         if migrate_magic(state, rules):
             changed = True
+        import porch
+        if porch.migrate_porch_light(state):
+            changed = True
         return changed
     apply_new_day_turns(state, rules)
     from hills import migrate_hills
@@ -3610,6 +3616,10 @@ def end_turn(
         prior_year = year_for_day(int(state.get("day") or 1), crops)
         _ok, _day_msg = advance_day(state, crops, rules)
         apply_new_day_turns(state, rules)
+        # LUM-132: homesickness above already counted the lit porch lantern.
+        import porch
+        for porch_note in porch.dawn_porch_light(state):
+            log_append(state, porch_note, None)
         eventlog.dawn(state, prior_season, prior_year, rules=rules)
         # Re-read notes already logged by advance_day: use the compact status instead
         # of repeating the verbose dawn paragraph in the action message.
@@ -5589,6 +5599,47 @@ def _must_stand_here(state: dict, player: str, row: int, col: int) -> str | None
     return None
 
 
+def _porch_node(area: str, floor, row: int, col: int) -> tuple:
+    from hills import AREA_MINE
+
+    return (area, int(floor) if (floor and area == AREA_MINE) else None, int(row), int(col))
+
+
+def _mine_floor_of(state: dict, player: str, area: str):
+    from hills import AREA_MINE
+
+    if area != AREA_MINE:
+        return None
+    from mine import player_floor
+    return player_floor(state, player) or 1
+
+
+def _beckon_for_path(
+    state: dict, player: str, path: list, total_cost: int, rules: dict | None = None
+) -> tuple[int, int | None]:
+    """Lantern's Beckon discount for these steps, and the streak to commit once the move happens.
+
+    A refused move (off the map, not enough energy) must not change the streak.
+    """
+    import porch
+
+    discount, streak = porch.beckon_path_discount(state, player, path, rules, commit=False)
+    return max(0, min(int(discount), int(total_cost))), streak
+
+
+def _commit_beckon_streak(state: dict, player: str, streak: int | None) -> None:
+    import porch
+
+    if streak is not None:
+        porch.set_player_streak(state, player, streak)
+
+
+def _beckon_phrase(discount: int) -> str:
+    if discount <= 0:
+        return ""
+    return f" The Lantern's Beckon lights the way home: {discount} less energy."
+
+
 def move_one(state: dict, player: str, direction: str, rules: dict | None = None) -> tuple[bool, str]:
     rules = rules or load_rules()
     from hills import (
@@ -5614,25 +5665,33 @@ def move_one(state: dict, player: str, direction: str, rules: dict | None = None
     cost = step_energy_for(state, player, area, rules)
     slot = player_slot(state, player)
     energy = int(slot["energy"])
-    if cost > energy:
-        return False, energy_short_message("move", cost, energy, verb="walking")
     from hills import AREA_MINE as _MINE
     from mine import player_floor, slime_parting_hit
+    crossing = area_crossing(area, row, col, canonical)
+    if crossing:
+        dest_node = _porch_node(crossing[0], _mine_floor_of(state, player, crossing[0]), crossing[1], crossing[2])
+    else:
+        dest_node = _porch_node(area, _mine_floor_of(state, player, area), row + delta[0], col + delta[1])
+    beckon, beckon_streak = _beckon_for_path(state, player, [dest_node], cost, rules)
+    cost -= beckon
+    if cost > energy:
+        return False, energy_short_message("move", cost, energy, verb="walking")
     hit = ""
     if area == _MINE:
         hit = slime_parting_hit(
             state, player, rules,
             floor=player_floor(state, player) or 1, row=row, col=col, as_you="leave",
         )
-    crossing = area_crossing(area, row, col, canonical)
     if crossing:
         dest_area, dest_r, dest_c = crossing
         set_player_place(state, player, dest_area, dest_r, dest_c)
+        _commit_beckon_streak(state, player, beckon_streak)
         slot["energy"] = energy - cost
         paid = f" ({cost} energy)" if cost else ""
         msg = (
             f"{display_name(player)} walks {word} to {describe_area_place(dest_area, dest_r, dest_c, state=state)}{paid}."
         )
+        msg += _beckon_phrase(beckon)
         if hit:
             msg = f"{msg} {hit}"
         return True, msg
@@ -5654,11 +5713,13 @@ def move_one(state: dict, player: str, direction: str, rules: dict | None = None
             return False, "There's no path that way."
         return False, "There's no farm that way."
     set_player_place(state, player, area, dest[0], dest[1])
+    _commit_beckon_streak(state, player, beckon_streak)
     slot["energy"] = energy - cost
     paid = f" ({cost} energy)" if cost else ""
     msg = (
         f"{display_name(player)} walks {word} to {describe_area_place(area, dest[0], dest[1], state=state)}{paid}."
     )
+    msg += _beckon_phrase(beckon)
     if hit:
         msg = f"{msg} {hit}"
     return True, msg
@@ -5678,6 +5739,11 @@ def move_to(state: dict, player: str, row, col, rules: dict | None = None) -> tu
     steps = path_steps(src, dest)
     from hills import AREA_CABIN
     cost = travel_cost(state, player, [(area, r, c) for r, c in steps], rules, start_area=area)
+    fl = _mine_floor_of(state, player, area)
+    beckon, beckon_streak = _beckon_for_path(
+        state, player, [_porch_node(area, fl, r, c) for r, c in steps], cost, rules
+    )
+    cost -= beckon
     slot = player_slot(state, player)
     energy = int(slot["energy"])
     if cost > energy:
@@ -5691,6 +5757,7 @@ def move_to(state: dict, player: str, row, col, rules: dict | None = None) -> tu
             floor=player_floor(state, player) or 1, row=src[0], col=src[1], as_you="leave",
         )
     set_player_place(state, player, area, dest_r, dest_c)
+    _commit_beckon_streak(state, player, beckon_streak)
     slot["energy"] = energy - cost
     if cost == 0:
         msg = f"{display_name(player)} walks to {describe_area_place(area, *dest, state=state)}."
@@ -5699,6 +5766,7 @@ def move_to(state: dict, player: str, row, col, rules: dict | None = None) -> tu
             f"{display_name(player)} walks to {describe_area_place(area, *dest, state=state)} "
             f"({steps_phrase(len(steps))}, {cost} energy)."
         )
+    msg += _beckon_phrase(beckon)
     if hit:
         msg = f"{msg} {hit}"
     return True, msg
@@ -5727,6 +5795,10 @@ def go_cabin(state: dict, player: str, rules: dict | None = None) -> tuple[bool,
     if not places:
         return False, "There's no path to the cabin from here."
     cost = travel_cost(state, player, places, rules, start_area=area)
+    beckon, beckon_streak = _beckon_for_path(
+        state, player, [_porch_node(a, None, r, c) for a, r, c in places], cost, rules
+    )
+    cost -= beckon
     slot = player_slot(state, player)
     energy = int(slot["energy"])
     if cost > energy:
@@ -5737,11 +5809,12 @@ def go_cabin(state: dict, player: str, rules: dict | None = None) -> tuple[bool,
             f"{display_name(player)} has {energy} left.",
         )
     set_player_place(state, player, AREA_FARM, CABIN_ROW, CABIN_COL)
+    _commit_beckon_streak(state, player, beckon_streak)
     slot["energy"] = energy - cost
     return (
         True,
         f"{display_name(player)} walks to {describe_place(CABIN_ROW, CABIN_COL)} "
-        f"({steps_phrase(len(places))}, {cost} energy).",
+        f"({steps_phrase(len(places))}, {cost} energy)." + _beckon_phrase(beckon),
     )
 
 
@@ -5775,6 +5848,10 @@ def go_town(state: dict, player: str, rules: dict | None = None) -> tuple[bool, 
     if not places:
         return False, "There's no path to town from here."
     cost = travel_cost(state, player, places, rules, start_area=area)
+    beckon, beckon_streak = _beckon_for_path(
+        state, player, [_porch_node(a, None, r, c) for a, r, c in places], cost, rules
+    )
+    cost -= beckon
     slot = player_slot(state, player)
     energy = int(slot["energy"])
     if cost > energy:
@@ -5785,11 +5862,12 @@ def go_town(state: dict, player: str, rules: dict | None = None) -> tuple[bool, 
             f"{display_name(player)} has {energy} left.",
         )
     set_player_place(state, player, AREA_TOWN, TOWN_ENTRANCE[0], TOWN_ENTRANCE[1])
+    _commit_beckon_streak(state, player, beckon_streak)
     slot["energy"] = energy - cost
     return (
         True,
         f"{display_name(player)} walks to the market town "
-        f"({steps_phrase(len(places))}, {cost} energy).",
+        f"({steps_phrase(len(places))}, {cost} energy)." + _beckon_phrase(beckon),
     )
 
 
@@ -5821,6 +5899,10 @@ def go_town_feature(state: dict, player: str, feature: str, rules: dict | None =
     # but if we just arrived at the entrance this turn we already paid to get there.
     steps = path_steps(here, dest)
     cost = travel_cost(state, player, [(area, r, c) for r, c in steps], rules, start_area=area)
+    beckon, beckon_streak = _beckon_for_path(
+        state, player, [_porch_node(area, None, r, c) for r, c in steps], cost, rules
+    )
+    cost -= beckon
     slot = player_slot(state, player)
     energy = int(slot["energy"])
     if cost > energy:
@@ -5831,9 +5913,10 @@ def go_town_feature(state: dict, player: str, feature: str, rules: dict | None =
             f"{display_name(player)} has {energy} left.",
         )
     set_player_place(state, player, AREA_TOWN, dest[0], dest[1])
+    _commit_beckon_streak(state, player, beckon_streak)
     slot["energy"] = energy - cost
     paid = f" ({steps_phrase(len(steps))}, {cost} energy)" if cost else ""
-    return True, f"{display_name(player)} walks to {describe_area_place(AREA_TOWN, *dest, state=state)}{paid}."
+    return True, f"{display_name(player)} walks to {describe_area_place(AREA_TOWN, *dest, state=state)}{paid}." + _beckon_phrase(beckon)
 
 
 def do_move_command(
@@ -6143,6 +6226,20 @@ def parse_give_command(args: list[str]) -> tuple[str | None, object, str | None,
     return item, n, who, None
 
 
+FLOWER_GIFT_NOTES = {
+    "prairie_crocus": "{name} smiles at the soft lavender prairie crocus, a little piece of spring.",
+    "dandelion": "{name} smiles at the sunny yellow dandelion.",
+}
+
+
+def flower_gift_note(item: str | None, receiver: str | None) -> str:
+    """LUM-116: a warm line when a wildflower is given. Flavour only; no comfort bonus yet."""
+    template = FLOWER_GIFT_NOTES.get(item or "")
+    if not template:
+        return ""
+    return template.format(name=display_name(receiver))
+
+
 def give_item_to_player(
     state: dict,
     args,
@@ -6201,6 +6298,9 @@ def give_item_to_player(
     given = sum(int(s.get("count") or 0) for s in moved)
     label = item_name(item, given, crops, rules, state=state, tier=_moved_tier(moved))
     msg = f"{display_name(giver)} gives {label} to {display_name(other)}."
+    flower_note = flower_gift_note(item, other)
+    if flower_note:
+        msg = f"{msg} {flower_note}"
     log_append(state, msg, giver)
     import eventlog
     eventlog.add(
@@ -7408,6 +7508,13 @@ def legal_actions(
         and available_wood(state, actor, rules, pack_only=True) >= comfort_fire_wood(rules)
     ):
         actions.append("fuel fireplace")
+    if actor:
+        import porch
+        if porch.player_at_porch(state, actor):
+            if porch.porch_light_is_lit(state):
+                actions.append("put out porch light")
+            elif porch.dusk_has_come(state, actor, rules):
+                actions.append("light porch light")
     if (
         player_at_cabin_tile(state, actor, "kitchen")
         and actor
@@ -8406,6 +8513,40 @@ def described_legal_actions(
     ]
 
 
+def _porch_after_action(
+    state: dict,
+    actor: str,
+    verb: str,
+    before: tuple | None,
+    rules: dict | None = None,
+    msg: str = "",
+) -> str:
+    """LUM-132: Lantern's Beckon for climbs, the elevator, and mine/cabin doors.
+
+    Walking is handled inside the move functions. Any other successful action
+    breaks the run of consecutive homeward steps.
+    """
+    import porch
+
+    verb = (verb or "").strip().lower()
+    if verb in {"move", "go", "walk"}:
+        return msg
+    if verb in porch.TRANSITION_VERBS and before is not None:
+        after = porch.player_node(state, actor)
+        if after != before:
+            discount, streak = porch.beckon_path_discount(
+                state, actor, [after], rules, start=before, commit=False
+            )
+            if discount > 0:
+                slot = player_slot(state, actor)
+                slot["energy"] = int(slot.get("energy") or 0) + discount
+                msg = (msg or "") + porch.beckon_note(discount)
+            porch.set_player_streak(state, actor, streak)
+            return msg
+    porch.set_player_streak(state, actor, 0)
+    return msg
+
+
 def do_action(
     state: dict,
     crops: dict,
@@ -8437,6 +8578,8 @@ def do_action(
         or slot_before.get("ended_turn")
     ):
         ok, msg = _do_action_core(state, crops, command, player, rules)
+        if ok and actor:
+            _porch_after_action(state, actor, verb, None, rules)
         record.finish(state, ok, msg)
         return ok, msg
     day_before = state.get("day")
@@ -8446,7 +8589,11 @@ def do_action(
         energy_before = int(slot_before.get("energy") or 0)
     except (TypeError, ValueError):
         energy_before = 0
+    import porch
+    porch_before = porch.player_node(state, actor)
     ok, msg = _do_action_core(state, crops, command, player, rules)
+    if ok and state.get("day") == day_before:
+        msg = _porch_after_action(state, actor, verb, porch_before, rules, msg)
     slot = (state.get("players") or {}).get(actor)
     if not ok or state.get("day") != day_before or not isinstance(slot, dict) or slot.get("ended_turn"):
         record.finish(state, ok, msg)
@@ -8717,6 +8864,11 @@ def _do_action_core(
         ok, msg = give_item_to_player(state, args, actor, rules, crops)
         return ok, msg
 
+    if verb == "put" and len(args) >= 2 and args[0].lower() == "out":
+        import porch
+        target = " ".join(a.lower() for a in args[1:] if a.lower() not in {"the", "cabin", "door"})
+        if target in {"porch light", "porch lantern", "lantern", "porch"}:
+            return porch.put_out_porch_light(state, actor, rules)
     if verb in {"take", "drop", "put", "stow", "craft"}:
         if verb in {"put", "stow"}:
             verb = "drop"
@@ -9121,6 +9273,17 @@ def _do_action_core(
             ok, msg = swap_chest_slots(state, rest[1], rest[2], rules)
         else:
             ok, msg = reorder_chest(state, rest, actor, rules)
+    elif verb in {"light", "extinguish"} or (verb == "put" and args and args[0].lower() == "out"):
+        import porch
+        words = [a.lower() for a in args]
+        if verb == "put":
+            words = words[1:]
+        target = " ".join(w for w in words if w not in {"the", "cabin", "door"})
+        if target not in {"porch light", "porch lantern", "lantern", "porch"}:
+            return False, "Usage: light porch light   or: put out porch light"
+        if verb == "light":
+            return porch.light_porch_light(state, actor, rules)
+        return porch.put_out_porch_light(state, actor, rules)
     else:
         return (
             False,

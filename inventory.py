@@ -332,6 +332,29 @@ FORAGE_ITEMS = {
         "sell_price": 8,
         "description": "A wild autumn mushroom from the hills. Not safe to eat raw — cook it into a soup.",
     },
+    # LUM-116: spring wildflowers in the hills. Not food; sold at the stall or given as a gift.
+    "prairie_crocus": {
+        "name": "prairie crocus",
+        "name_plural": "prairie crocuses",
+        "seasons": ("spring",),
+        "sell_price": 15,
+        "flower": True,
+        "description": (
+            "A soft lavender prairie crocus, the first wildflower of spring. "
+            "Sell it at the stall, or give it to your partner as a gift."
+        ),
+    },
+    "dandelion": {
+        "name": "dandelion",
+        "name_plural": "dandelions",
+        "seasons": ("spring",),
+        "sell_price": 4,
+        "flower": True,
+        "description": (
+            "A sunny yellow dandelion from the hills. "
+            "Sell it at the stall, or give it to your partner as a gift."
+        ),
+    },
     "oyster_mushroom": {
         "name": "oyster mushroom",
         "name_plural": "oyster mushrooms",
@@ -570,6 +593,13 @@ ITEM_ALIASES = {
     "oyster mushrooms": "oyster_mushroom",
     "oyster": "oyster_mushroom",
     "oysters": "oyster_mushroom",
+    "prairie_crocus": "prairie_crocus",
+    "prairie crocus": "prairie_crocus",
+    "prairie crocuses": "prairie_crocus",
+    "crocus": "prairie_crocus",
+    "crocuses": "prairie_crocus",
+    "dandelion": "dandelion",
+    "dandelions": "dandelion",
     "chestnut": "chestnut",
     "chestnuts": "chestnut",
     "acorn": "acorn",

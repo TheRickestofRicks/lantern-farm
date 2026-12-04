@@ -222,6 +222,9 @@ def sprite_key(tile: dict, weather: str | None = None, row: int | None = None, c
             key = "cabin"
         if tile and tile.get("fire"):
             key += "_fire"
+        import porch
+        if porch.porch_light_is_lit(state or {}):
+            key += "_porch"
         return key
     watered = bool(tile.get("watered"))
     tilled = bool(tile.get("tilled"))
@@ -275,7 +278,7 @@ def _parse_hills_sprite_key(key: str) -> dict | None:
         forage = "chestnut"
         raw = raw[: -len("_nuts")]
     # forage and tree suffixes, longest first
-    for kind in ("oyster_mushroom", "wild_mushroom", "wild_onion", "wild_berry", "chestnut"):
+    for kind in ("oyster_mushroom", "wild_mushroom", "wild_onion", "wild_berry", "chestnut", "prairie_crocus", "dandelion"):
         suffix = "_forage_" + kind
         if raw.endswith(suffix):
             forage = kind
@@ -366,12 +369,16 @@ def parse_sprite_key(key: str) -> dict:
         fire = False
         tail = key[6:] if key.startswith("cabin_") else ""
         parts = [p for p in tail.split("_") if p]
+        porch_lit = False
+        if parts and parts[-1] == "porch":
+            porch_lit = True
+            parts = parts[:-1]
         if parts and parts[-1] == "fire":
             fire = True
             parts = parts[:-1]
         if parts and parts[0] in {"rain", "snow", "storm", "cloud", "sun"}:
             weather = parts[0]
-        return {"kind": "cabin", "weather": weather, "fire": fire}
+        return {"kind": "cabin", "weather": weather, "fire": fire, "porch": porch_lit}
     weedy = False
     weed = False
     snow = False
@@ -1689,6 +1696,28 @@ def _forage_overlay(kind: str) -> str:
             '<ellipse cx="80" cy="98" rx="12" ry="7" fill="#e8d8b8"/>'
             '<ellipse cx="90" cy="104" rx="9" ry="5" fill="#ddd0b8"/>'
             '<path d="M70 102 Q 70 112 80 114 Q 90 112 90 104" fill="#d9cbb0"/>'
+        )
+    if kind == "prairie_crocus":
+        # LUM-116: a soft lavender crocus cup with a golden centre.
+        return (
+            '<g transform="translate(28,0)">'
+            '<path d="M58 132 L 52 104 M62 132 L 66 104 M60 132 L 60 100" stroke="#4f6f36" stroke-width="2"/>'
+            '<path d="M60 104 C 44 100 36 86 40 74 C 48 80 56 90 60 100 Z" fill="#c3a8e0" stroke="#5b417f" stroke-width="1.5"/>'
+            '<path d="M60 104 C 76 100 84 86 80 74 C 72 80 64 90 60 100 Z" fill="#c3a8e0" stroke="#5b417f" stroke-width="1.5"/>'
+            '<path d="M60 106 C 50 100 48 82 60 70 C 72 82 70 100 60 106 Z" fill="#d8c6ee" stroke="#5b417f" stroke-width="1.5"/>'
+            '<circle cx="60" cy="88" r="3" fill="#f2c14e"/>'
+            '</g>'
+        )
+    if kind == "dandelion":
+        # LUM-116: a yellow dandelion head on a hollow stem over jagged leaves.
+        return (
+            '<g transform="translate(28,0)">'
+            '<path d="M60 132 C 48 130 38 126 32 120 L 40 118 L 36 114 L 46 114 L 60 126 Z" fill="#6f9440"/>'
+            '<path d="M60 132 C 72 130 82 126 88 120 L 80 118 L 84 114 L 74 114 L 60 126 Z" fill="#6f9440"/>'
+            '<path d="M60 130 L 60 96" stroke="#6f9440" stroke-width="2.5"/>'
+            '<circle cx="60" cy="88" r="13" fill="#f6c52a" stroke="#b8820e" stroke-width="1.5"/>'
+            '<circle cx="60" cy="88" r="5" fill="#e0a41a"/>'
+            '</g>'
         )
     # wild onion
     return (

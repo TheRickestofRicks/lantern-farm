@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs>
+  <linearGradient id="petal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#efe3f8"/>
+    <stop offset="0.5" stop-color="#c9aee4"/>
+    <stop offset="1" stop-color="#9a78c2"/>
+  </linearGradient>
+  <linearGradient id="petalBack" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#dccbf0"/>
+    <stop offset="1" stop-color="#8666ae"/>
+  </linearGradient>
+  <linearGradient id="leaf" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#8fae62"/>
+    <stop offset="1" stop-color="#4f6f36"/>
+  </linearGradient>
+  <radialGradient id="throat" cx="0.5" cy="0.45" r="0.7">
+    <stop offset="0" stop-color="#ffe28a"/>
+    <stop offset="1" stop-color="#e0a93a"/>
+  </radialGradient>
+</defs>
+
+<!-- slender grass-like leaves with pale midrib -->
+<g stroke="#3f5a2a" stroke-width="2" stroke-linejoin="round">
+  <path d="M238 476 C 216 424 200 366 196 306 C 212 356 230 414 248 472 Z" fill="url(#leaf)"/>
+  <path d="M262 476 C 276 416 292 356 304 300 C 296 358 284 418 276 476 Z" fill="url(#leaf)"/>
+  <path d="M246 476 C 242 406 240 336 246 268 C 254 336 258 406 258 476 Z" fill="url(#leaf)"/>
+</g>
+<g stroke="#d9e6b0" stroke-width="2.2" fill="none" opacity="0.8" stroke-linecap="round">
+  <path d="M240 468 C 224 420 210 372 202 324"/>
+  <path d="M268 468 C 280 416 292 366 300 318"/>
+  <path d="M252 470 C 247 410 246 346 248 288"/>
+</g>
+
+<!-- stem -->
+<path d="M251 420 C 251 380 252 340 255 300" stroke="#6f8a45" stroke-width="9" fill="none" stroke-linecap="round"/>
+
+<!-- back petals, spread open -->
+<path d="M250 300 C 222 270 200 226 196 180 C 194 156 206 142 220 148 C 240 168 252 226 256 290 Z"
+      fill="url(#petalBack)" stroke="#5b417f" stroke-width="3" stroke-linejoin="round"/>
+<path d="M262 300 C 290 270 312 226 316 180 C 318 156 306 142 292 148 C 272 168 260 226 256 290 Z"
+      fill="url(#petalBack)" stroke="#5b417f" stroke-width="3" stroke-linejoin="round"/>
+
+<!-- side petals, spread wide -->
+<path d="M248 304 C 196 296 146 270 122 232 C 110 212 118 194 136 196 C 176 206 222 240 252 292 Z"
+      fill="url(#petal)" stroke="#5b417f" stroke-width="3" stroke-linejoin="round"/>
+<path d="M264 304 C 316 296 366 270 390 232 C 402 212 394 194 376 196 C 336 206 290 240 260 292 Z"
+      fill="url(#petal)" stroke="#5b417f" stroke-width="3" stroke-linejoin="round"/>
+
+<!-- front petal, leaning forward -->
+<path d="M256 322 C 222 318 204 286 206 250 C 208 222 228 206 256 206 C 284 206 304 222 306 250 C 308 286 290 318 256 322 Z"
+      fill="url(#petal)" stroke="#5b417f" stroke-width="3.2" stroke-linejoin="round"/>
+
+<!-- golden centre with stamens -->
+<ellipse cx="256" cy="236" rx="20" ry="16" fill="url(#throat)" stroke="#b07c1e" stroke-width="2"/>
+<g stroke="#c98f26" stroke-width="2.4" stroke-linecap="round">
+  <path d="M256 232 L 256 206"/>
+  <path d="M248 234 L 240 212"/>
+  <path d="M264 234 L 272 212"/>
+</g>
+<g fill="#f2c14e" stroke="#a8741a" stroke-width="1.2">
+  <ellipse cx="256" cy="204" rx="4" ry="6"/>
+  <ellipse cx="239" cy="210" rx="4" ry="6" transform="rotate(-20 239 210)"/>
+  <ellipse cx="273" cy="210" rx="4" ry="6" transform="rotate(20 273 210)"/>
+</g>
+
+<!-- petal veins -->
+<g stroke="#7d5fae" stroke-width="2" fill="none" opacity="0.5" stroke-linecap="round">
+  <path d="M246 292 C 226 262 214 222 212 172"/>
+  <path d="M266 292 C 286 262 298 222 300 172"/>
+  <path d="M236 292 C 196 282 156 260 132 228"/>
+  <path d="M276 292 C 316 282 356 260 380 228"/>
+  <path d="M256 314 C 254 286 254 250 256 222"/>
+</g>
+<!-- soft highlight -->
+<path d="M226 226 C 212 240 204 258 206 276" stroke="#f6effc" stroke-width="6" fill="none" opacity="0.5" stroke-linecap="round"/>
+</svg>

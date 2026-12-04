@@ -670,11 +670,18 @@
       "wild_onion": 8,
       "wild_berry": 10,
       "wild_mushroom": 8,
-      "oyster_mushroom": 6
+      "oyster_mushroom": 6,
+      "prairie_crocus": 15,
+      "dandelion": 4
     },
     "forage_cap": 2,
     "forage_min": 0,
-    "forage_max": 2
+    "forage_max": 2,
+    "wildflowers": {
+      "season": "spring",
+      "daily_chance": {"prairie_crocus": 35, "dandelion": 50},
+      "cap": {"prairie_crocus": 1, "dandelion": 2}
+    }
   },
   "mine": {
     "max_floor": 25,
@@ -1085,5 +1092,10 @@
     },
     "build_row": 1,
     "build_col": 3
+  },
+  "porch_light": {
+    "homesickness_relief": 5,
+    "beckon_discount": 1,
+    "beckon_after_steps": 2
   }
 }

@@ -3087,6 +3087,7 @@ class ArtPackAndPage(unittest.TestCase):
             "minnow", "sunfish", "rainbow_trout", "golden_carp", "bluegill", "catfish",
             "largemouth_bass", "sturgeon", "perch", "carp", "pike", "salmon",
             "smelt", "burbot", "lake_trout", "aurora_char",
+            "prairie_crocus", "dandelion",
         }
         self.assertEqual(set(items), expected)
         for key, rel in items.items():
@@ -5439,7 +5440,8 @@ class HillsPhaseOne(unittest.TestCase):
         notes = tick_hills(self.state, self.rules)
         tile = get_hills_tile(self.state, 3, 2)
         self.assertIsNone(tile.get("tree"))
-        self.assertIsNone(tile.get("forage"))
+        # The log's own oyster mushroom is gone; a new wild plant may sprout there the same dawn.
+        self.assertNotEqual((tile.get("forage") or {}).get("kind"), "oyster_mushroom")
         self.assertEqual(tile.get("type"), typ)
         self.assertTrue(any("finished its year" in n for n in notes))
 
@@ -5719,6 +5721,9 @@ class ForageFood(unittest.TestCase):
             "wild_mushroom": 8,
             "oyster_mushroom": 6,
             "chestnut": 8,
+            # LUM-116: spring wildflowers.
+            "prairie_crocus": 15,
+            "dandelion": 4,
         }
         for item in FORAGE_ITEMS:
             self.assertIn(item, expected, item)
@@ -19859,3 +19864,234 @@ class ChestQoLAndGroundPickup20261203(unittest.TestCase):
         self.assertTrue(ok, msg)
         self.assertEqual(self.state["players"][P1]["energy"], energy - 1)
         self.assertEqual(daytime.player_minute(self.state, P1, self.rules), start + 1)
+
+
+class SpringWildflowers(unittest.TestCase):
+    """LUM-116: prairie crocuses and dandelions as spring hills forage."""
+
+    def setUp(self):
+        from hills import ensure_hills
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        ensure_hills(self.state, self.rules)
+        self.state["season"] = "spring"
+        self.state["current_player"] = P1
+        for _r, _c, tile in self._tiles():
+            tile["forage"] = None
+
+    def _tiles(self):
+        from hills import iter_hills_tiles
+        return list(iter_hills_tiles(self.state))
+
+    def test_flowers_are_items_with_prices(self):
+        from inventory import item_sell_price, normalize_item, is_forage_item
+        self.assertEqual(item_sell_price("prairie_crocus", self.crops, self.rules), 15)
+        self.assertEqual(item_sell_price("dandelion", self.crops, self.rules), 4)
+        self.assertEqual(normalize_item("crocuses"), "prairie_crocus")
+        self.assertEqual(normalize_item("dandelions"), "dandelion")
+        self.assertTrue(is_forage_item("prairie_crocus"))
+
+    def test_wildflowers_bloom_in_spring_only_and_respect_caps(self):
+        from hills import _spawn_wildflowers, wildflower_count, iter_hills_tiles
+        for day in range(1, 40):
+            self.state["day"] = day
+            _spawn_wildflowers(self.state, self.rules)
+        self.assertLessEqual(wildflower_count(self.state, "prairie_crocus"), 1)
+        self.assertLessEqual(wildflower_count(self.state, "dandelion"), 2)
+        self.assertGreaterEqual(
+            wildflower_count(self.state, "prairie_crocus") + wildflower_count(self.state, "dandelion"), 1
+        )
+        for _r, _c, tile in iter_hills_tiles(self.state):
+            tile["forage"] = None
+        for season in ("summer", "autumn", "winter"):
+            self.state["season"] = season
+            for day in range(40, 60):
+                self.state["day"] = day
+                self.assertEqual(_spawn_wildflowers(self.state, self.rules), [])
+
+    def test_wildflowers_do_not_use_ordinary_forage_cap(self):
+        from hills import forage_count, get_hills_tile, make_forage
+        get_hills_tile(self.state, 1, 1)["forage"] = make_forage("prairie_crocus", 1)
+        get_hills_tile(self.state, 1, 3)["forage"] = make_forage("dandelion", 1)
+        self.assertEqual(forage_count(self.state), 0)
+
+    def test_pick_sell_and_give_flowers(self):
+        from hills import set_player_place, get_hills_tile, make_forage, AREA_HILLS
+        from inventory import pack_has, add_to_pack
+        get_hills_tile(self.state, 2, 3)["forage"] = make_forage("prairie_crocus", 1)
+        set_player_place(self.state, P1, AREA_HILLS, 2, 3)
+        ok, msg = do_action(self.state, self.crops, "forage", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("prairie crocus", msg)
+        self.assertTrue(pack_has(self.state, P1, "prairie_crocus", 1, self.rules))
+        set_player_place(self.state, P2, AREA_HILLS, 2, 3)
+        ok, msg = do_action(self.state, self.crops, f"give crocus 1 to {P2}", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("smiles at the soft lavender prairie crocus", msg)
+        self.assertTrue(pack_has(self.state, P2, "prairie_crocus", 1, self.rules))
+        add_to_pack(self.state, P1, "dandelion", 1, self.rules)
+        from town import TOWN_STALL, AREA_TOWN
+        set_player_place(self.state, P1, AREA_TOWN, *TOWN_STALL)
+        ok, msg = do_action(self.state, self.crops, "sell dandelion", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("4G", msg)
+
+    def test_flower_overlays_in_storybook_pack(self):
+        from packs import load_manifest
+        man = load_manifest("storybook")
+        overlays = man.get("overlays") or {}
+        items = man.get("items") or {}
+        self.assertIn("forage_prairie_crocus", overlays)
+        self.assertIn("forage_dandelion", overlays)
+        self.assertIn("prairie_crocus", items)
+        self.assertIn("dandelion", items)
+
+
+class PorchLight(unittest.TestCase):
+    """LUM-132: porch lantern, softened homesickness, and the Lantern's Beckon."""
+
+    def setUp(self):
+        from hills import ensure_hills
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        ensure_hills(self.state, self.rules)
+        self.state["current_player"] = P1
+
+    def _dusk(self, player=P1):
+        import daytime
+        _rise, sunset = daytime.today_daylight(self.state, self.rules)
+        self.state["players"][player]["minute"] = sunset
+
+    def _door(self, player=P1):
+        from hills import set_player_place, AREA_CABIN
+        set_player_place(self.state, player, AREA_CABIN, 3, 1)
+
+    def _lit(self):
+        self.state["porch_light"] = {"lit": True}
+
+    def _place(self, player, area, r, c, floor=None):
+        from hills import set_player_place
+        set_player_place(self.state, player, area, r, c)
+        if floor is not None:
+            self.state["players"][player]["floor"] = floor
+
+    def _energy(self, player=P1):
+        return int(self.state["players"][player]["energy"])
+
+    def test_light_only_at_dusk_at_the_door(self):
+        import porch
+        self._door()
+        ok, msg = do_action(self.state, self.crops, "light porch light", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("dusk", msg)
+        self._dusk()
+        self._place(P1, "cabin", 1, 3)
+        ok, msg = do_action(self.state, self.crops, "light porch light", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("cabin door", msg)
+        self._door()
+        before = self._energy()
+        ok, msg = do_action(self.state, self.crops, "light porch light", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertTrue(porch.porch_light_is_lit(self.state))
+        self.assertEqual(self._energy(), before)
+        ok, msg = do_action(self.state, self.crops, "put out porch light", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertFalse(porch.porch_light_is_lit(self.state))
+
+    def test_cabin_sprite_gets_porch_overlay_when_lit(self):
+        from sprites import sprite_key, parse_sprite_key
+        from packs import layers_for_key, load_manifest
+        cabin = self.state["tiles"][CABIN_ROW - 1][CABIN_COL - 1]
+        key = sprite_key(cabin, "sun", CABIN_ROW, CABIN_COL, state=self.state)
+        self.assertNotIn("porch", key)
+        self._lit()
+        key = sprite_key(cabin, "sun", CABIN_ROW, CABIN_COL, state=self.state)
+        self.assertTrue(key.endswith("_porch"), key)
+        self.assertTrue(parse_sprite_key("cabin_snow_fire_porch")["porch"])
+        self.assertTrue(parse_sprite_key("cabin_snow_fire_porch")["fire"])
+        layers = layers_for_key(key, load_manifest("storybook"))
+        self.assertTrue(any("cabin_porch_lantern_lit" in layer["file"] for layer in layers), layers)
+
+    def test_homesickness_softened_but_stacks_kept(self):
+        from engine import upcoming_homesickness_penalty
+        for nights, lit, expect in ((1, False, (5, 5)), (1, True, (0, 5)), (2, True, (5, 10))):
+            self.setUp()
+            self._place(P1, "mine", 1, 2, floor=3)
+            self._place(P2, "cabin", 1, 1)
+            self.state["players"][P1]["nights_away"] = nights
+            if lit:
+                self._lit()
+            penalty, stacks, _heart = upcoming_homesickness_penalty(self.state, P1, self.rules)
+            self.assertEqual((penalty, stacks), expect, (nights, lit))
+
+    def test_beckon_starts_on_third_consecutive_homeward_step(self):
+        self._lit()
+        self._place(P1, "hills", 1, 1)
+        before = self._energy()
+        ok, msg = do_action(self.state, self.crops, "go cabin", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("Lantern's Beckon lights the way home: 1 less energy", msg)
+        self.assertEqual(before - self._energy(), 14)  # 3 steps x 5 - 1
+
+    def test_unlit_lantern_gives_no_beckon(self):
+        self._place(P1, "hills", 1, 1)
+        before = self._energy()
+        ok, msg = do_action(self.state, self.crops, "go cabin", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertNotIn("Beckon", msg)
+        self.assertEqual(before - self._energy(), 15)
+
+    def test_away_and_back_earns_nothing(self):
+        import porch
+        self._lit()
+        self._place(P1, "hills", 3, 3)
+        before = self._energy()
+        for cmd in ("move north", "move south", "move north", "move south"):
+            ok, msg = do_action(self.state, self.crops, cmd, player=P1, rules=self.rules)
+            self.assertTrue(ok, msg)
+            self.assertNotIn("Beckon", msg)
+        self.assertEqual(before - self._energy(), 20)
+
+    def test_other_action_breaks_the_homeward_run(self):
+        import porch
+        self._lit()
+        self._place(P1, "hills", 1, 1)
+        porch.set_player_streak(self.state, P1, 2)
+        ok, msg = do_action(self.state, self.crops, "look", player=P1, rules=self.rules)
+        self.assertEqual(porch.player_streak(self.state, P1), 0)
+
+    def test_mine_climb_counts_as_homeward(self):
+        import porch
+        self._lit()
+        from mine import arrival_tile, iter_mine_tiles
+        from hills import MINE_ENTRANCE
+        # Walk each floor to its shaft, climb up, and check it counts as homeward.
+        for floor in (2, 1):
+            er, ec = arrival_tile(self.state, floor, self.rules)
+            self._place(P1, "mine", er, ec, floor=floor)
+            ok, msg = do_action(self.state, self.crops, "climb up", player=P1, rules=self.rules)
+            self.assertTrue(ok, msg)
+        self.assertEqual(porch.player_streak(self.state, P1), 2)
+        self.assertEqual(porch.player_node(self.state, P1), ("hills", None, *MINE_ENTRANCE))
+        before = self._energy()
+        ok, msg = do_action(self.state, self.crops, "go cabin", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("Lantern's Beckon", msg)
+        self.assertLess(before - self._energy(), 3 * 5)
+
+    def test_dawn_puts_the_lantern_out(self):
+        import porch
+        self._lit()
+        notes = porch.dawn_porch_light(self.state)
+        self.assertFalse(porch.porch_light_is_lit(self.state))
+        self.assertEqual(notes, ["The porch lantern has gone out with the dawn."])
+
+    def test_missing_porch_light_means_unlit_and_load_does_not_rewrite(self):
+        import porch
+        self.state.pop("porch_light", None)
+        migrate_state(self.state, self.rules)
+        self.assertNotIn("porch_light", self.state)
+        self.assertFalse(porch.porch_light_is_lit(self.state))
