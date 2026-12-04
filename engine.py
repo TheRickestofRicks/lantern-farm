@@ -7299,7 +7299,7 @@ def legal_actions(
             actions.append("buy pickaxe 1")
     if at_forge and actor and energy >= energy_cost("forge", rules):
         # Only tools the player carries (hands or backpack) can be forged.
-        # Ore may come from the backpack or the cabin chest.
+        # Ore must be in the backpack too; the forge never pulls from the chest.
         from inventory import pack_has
         from mine import forge_ore_available
         for tool in FORGE_TOOLS:

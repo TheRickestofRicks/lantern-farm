@@ -9948,15 +9948,25 @@ class PerToolTiers(unittest.TestCase):
         self.assertIn("carry", msg.lower())
         self.assertEqual(self._chest_tiers(TOOL_HOE), ["basic"])
 
-    def test_ore_can_stay_in_the_chest(self):
-        from inventory import add_to_pack, TOOL_AXE
+    def test_forge_does_not_pull_ore_from_the_chest(self):
+        # LUM-124: the forge uses only ore in the player's backpack.
+        from inventory import add_to_pack, stack_count, chest_of, TOOL_AXE
         add_to_pack(self.state, P1, TOOL_AXE, 1, self.rules)
         give_item(self.state, "copper_ore", 5, where="chest")
         at_town(self.state, P1, "forge")
+        self.assertNotIn("forge axe", legal_actions(self.state, self.crops, P1, self.rules))
+        ok, msg = do_action(self.state, self.crops, "forge axe", player=P1, rules=self.rules)
+        self.assertFalse(ok, msg)
+        self.assertIn("backpack", msg.lower())
+        self.assertEqual(self._pack_tiers(TOOL_AXE), ["basic"])
+        self.assertEqual(stack_count(chest_of(self.state, self.rules), "copper_ore"), 5)
+        # Carrying the ore in the backpack, it forges, and the chest ore stays put.
+        give_item(self.state, "copper_ore", 5, player=P1, where="pack")
         self.assertIn("forge axe", legal_actions(self.state, self.crops, P1, self.rules))
         ok, msg = do_action(self.state, self.crops, "forge axe", player=P1, rules=self.rules)
         self.assertTrue(ok, msg)
         self.assertEqual(self._pack_tiers(TOOL_AXE), ["copper"])
+        self.assertEqual(stack_count(chest_of(self.state, self.rules), "copper_ore"), 5)
 
     def test_forging_the_tool_in_hands(self):
         from inventory import TOOL_SHOVEL

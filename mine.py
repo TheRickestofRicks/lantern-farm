@@ -819,13 +819,12 @@ def migrate_tool_tiers(state: dict, rules: dict | None = None) -> bool:
 
 
 def forge_ore_available(state: dict, player: str | None, ore: str, rules: dict | None = None) -> int:
-    """Ore the forge can use: this player's backpack plus the cabin chest."""
-    from inventory import stack_count, pack_of, chest_of
+    """Ore the forge can use: only this player's backpack (never the cabin chest)."""
+    from inventory import stack_count, pack_of
 
-    have = stack_count(chest_of(state, rules) or [], ore)
-    if player:
-        have += stack_count(pack_of(state, player, rules), ore)
-    return have
+    if not player:
+        return 0
+    return stack_count(pack_of(state, player, rules), ore)
 
 
 def next_tool_tier(current: str) -> str | None:
@@ -1378,9 +1377,9 @@ def forge_tool(state: dict, player: str, tool: str, want_tier: str | None, rules
     if have < need:
         return False, (
             f"Forging {indefinite(tool_display_noun(raw, 1, tier=nxt))} takes {need} {ORE_LABELS[ore]}. "
-            f"You have {have} in your backpack and the chest."
+            f"You have {have} in your backpack. Ore in the chest has to be taken out first."
         )
-    take_available(state, ore, need, player, pack_only=False, rules=rules)
+    take_available(state, ore, need, player, pack_only=True, rules=rules)
     # Paying rewrites the pack list, so look the tool up again. held_tool_slot
     # is deterministic, so this is the same copy tool_tier read above.
     slot, _where, _idx = held_tool_slot(state, player, raw)
