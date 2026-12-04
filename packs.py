@@ -233,6 +233,8 @@ def layers_for_key(key: str, manifest: dict | None) -> list[dict] | None:
                 name = f"cabin_{tile}_lit"
             else:
                 name = f"cabin_{tile}"
+            if tile == "kitchen" and parsed.get("pantry"):
+                name += "_pantry"
             tier = str(parsed.get("tier") or "").strip().lower()
             if tile == "chest" and tier in {"copper", "iron", "gold"}:
                 name = f"cabin_chest_{tier}"

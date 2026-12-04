@@ -168,12 +168,15 @@ def sprite_key(tile: dict, weather: str | None = None, row: int | None = None, c
     if typ in {"cellar_floor", "cellar_stairs"}:
         kind = typ[len("cellar_"):]
         return f"cellar_interior_{kind}"
-    if typ in {"cabin_floor", "cabin_bed", "cabin_chest", "cabin_table", "cabin_fireplace", "cabin_door", "cabin_kitchen", "cabin_stairs"}:
+    if typ in {"cabin_floor", "cabin_bed", "cabin_chest", "cabin_table", "cabin_fireplace", "cabin_door", "cabin_kitchen", "cabin_stairs", "cabin_kotatsu", "cabin_kotatsu_cat"}:
         kind = typ[len("cabin_"):]
         on = str(tile.get("floor_kind") or "").strip().lower()
         on = f"_on_{on}" if on in TREE_KINDS else ""
         if typ in {"cabin_fireplace", "cabin_kitchen"} and tile.get("fire"):
-            return f"cabin_interior_{kind}_lit{on}"
+            pantry_bit = "_pantry" if typ == "cabin_kitchen" and tile.get("pantry") else ""
+            return f"cabin_interior_{kind}_lit{pantry_bit}{on}"
+        if typ == "cabin_kitchen" and tile.get("pantry"):
+            return f"cabin_interior_kitchen_pantry{on}"
         if typ == "cabin_chest":
             tier = str(tile.get("chest_tier") or "").strip().lower()
             if tier in {"copper", "iron", "gold"}:
@@ -1788,6 +1791,10 @@ def _parse_cabin_interior_sprite_key(key: str) -> dict | None:
             floor_kind = name
             rest = rest[: -len(suffix)]
             break
+    pantry = False
+    if rest.endswith("_pantry"):
+        pantry = True
+        rest = rest[: -len("_pantry")]
     fire = False
     if rest.endswith("_lit"):
         fire = True
@@ -1809,9 +1816,11 @@ def _parse_cabin_interior_sprite_key(key: str) -> dict | None:
     if rest.endswith("_single"):
         rest = rest[: -len("_single")]
         stage = "single"
-    if rest not in {"floor", "bed", "chest", "fireplace", "door", "kitchen", "table", "stairs"}:
+    if rest not in {"floor", "bed", "chest", "fireplace", "door", "kitchen", "table", "stairs", "kotatsu", "kotatsu_cat"}:
         return None
     info = {"kind": "cabin_interior", "tile": rest, "fire": fire}
+    if pantry:
+        info["pantry"] = True
     if tier:
         info["tier"] = tier
     if stage:

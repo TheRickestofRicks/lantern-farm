@@ -816,6 +816,8 @@ def preview_wake_energy(state: dict, player: str, rules: dict | None = None) -> 
             cap += comfort_tea_bonus(rules)
         if together_rest_applies(state, rules):
             cap += comfort_together_bonus(rules)
+        import kotatsu
+        cap += kotatsu.comfort_bonus(state, player, rules)
         return cap
     if sleeps_in_sleeping_bag(state, player, rules):
         energy = base_cap
@@ -851,6 +853,7 @@ def apply_cabin_comfort(state: dict, rules: dict | None = None) -> dict:
     Returns {fire, fed, tea, together, wake}.
     """
     rules = rules or load_rules()
+    import kotatsu
     sleepers = [name for name in known_players() if is_player_in_cabin(state, name)]
     fire = fireplace_is_fueled(state)
     together = together_rest_applies(state, rules)
@@ -879,6 +882,7 @@ def apply_cabin_comfort(state: dict, rules: dict | None = None) -> dict:
                 + (comfort_fed_bonus(rules) if ate else 0)
                 + (comfort_tea_bonus(rules) if drank else 0)
                 + (comfort_together_bonus(rules) if together else 0)
+                + kotatsu.comfort_bonus(state, name, rules)
             )
         elif player_has_sleeping_bag(state, name, rules):
             wake[name] = max(0, base + ring_energy_bonus(state, name, rules) - debt)
@@ -2682,6 +2686,16 @@ def fresh_state(crops: dict | None = None, weather_seed: int | None = None, rule
         "migrated_runner_from": True,
         "discovered_recipes": ["strawberry_jam", "kabocha_soup"],
         "pluck_seq": 0,
+        "kotatsu": {
+            "present": False,
+            "ever_arrived": False,
+            "left": False,
+            "hunts": 0,
+            "table_built": False,
+            "treated_season": None,
+            "mice_struck": False,
+        },
+        "pantry": {"built": False, "slots": [None] * 12},
         "chest_built": False,
         "cellar_built": False,
         "starting_goods_placed": False,
@@ -3032,6 +3046,7 @@ def apply_new_day_turns(state: dict, rules: dict | None = None) -> None:
         })
         for daily in (
             "ate_today", "ate_energy_today", "herbal_tea", "carry_home", "carry_reopened",
+            "kotatsu_meal_today",
             "forced_sleep", "long_passout", "passout_at",
         ):
             slot.pop(daily, None)
@@ -3401,6 +3416,12 @@ def migrate_state(state: dict, rules: dict | None = None) -> bool:
         if migrate_weeds_to_dandelions(state):
             changed = True
         if migrate_cooking_skill(state):
+            changed = True
+        import kotatsu
+        if kotatsu.migrate_kotatsu(state):
+            changed = True
+        import pantry
+        if pantry.migrate_pantry(state):
             changed = True
         return changed
     apply_new_day_turns(state, rules)
@@ -4624,6 +4645,26 @@ def buy(state: dict, crops: dict, kind, n, player: str | None = None) -> tuple[b
         EQUIPMENT,
     )
     equip = normalize_item(str(kind)) or ""
+    import kotatsu as _kot
+    if equip == _kot.CAT_TREAT:
+        count, err = _parse_count(n)
+        if err:
+            return False, err
+        unit = _kot.cfg(load_rules(), "cat_treat_price")
+        price = int(unit) * count
+        gold = int(state["gold"])
+        label = inv_item_name(equip, count, crops)
+        if gold < price:
+            return False, f"Not enough gold. {label} cost {price}G; you have {gold}G."
+        if player and not _player_at_honour_store(state, player):
+            return False, _honour_store_too_far()
+        state["gold"] = gold - price
+        prefer = "pack" if player and pack_space_for(state, player, equip, count) else "chest"
+        store_item(state, equip, count, player, prefer=prefer if player else "chest")
+        where = "the backpack" if prefer == "pack" and player else "the cabin chest"
+        msg = _honour_buy_msg(player, label, price, where, state["gold"])
+        log_append(state, msg, player)
+        return True, msg
     if equip and is_equipment(equip):
         count, err = _parse_count(n)
         if err:
@@ -5632,6 +5673,9 @@ def advance_day(state: dict, crops: dict, rules: dict | None = None) -> tuple[bo
     ensure_hills(state, rules)
     notes.extend(tick_hills(state, rules))
 
+    import kotatsu
+    notes.extend(kotatsu.dawn(state, crops, rules, season_changed=(state.get("season") != prior_season)))
+
     header, notes = _dawn_header_and_log(state, crops, notes, log=True)
     return True, " ".join([header] + notes)
 
@@ -6200,6 +6244,9 @@ def eat(
         msg = f"{display_name(player)} eats {label} and {' and '.join(bits)}.{leftover_bit} {snack_bit}"
     else:
         msg = f"{display_name(player)} eats {label}.{leftover_bit} {snack_bit}"
+    import kotatsu
+    if kotatsu.note_kotatsu_meal(state, player, rules):
+        msg += f" Eating at the kotatsu: +{kotatsu.cfg(rules, 'table_comfort')} comfort next morning."
     return True, msg
 
 
@@ -7656,6 +7703,13 @@ def legal_actions(
             actions.append("build cellar")
     if actor and player_at_cabin_stairs(state, actor, rules):
         actions.append("enter cellar")
+    import kotatsu as _kot
+    _k = _kot.kotatsu_state(state)
+    if actor and _kot._player_at_kotatsu(state, actor):
+        if not _k.get("table_built"):
+            actions.append("build kotatsu")
+        if _k.get("present"):
+            actions.append("treat kotatsu")
     if is_cellar_interior(area):
         actions.append("leave cellar")
     if actor and chest_is_built(state) and player_at_cabin_tile(state, actor, "chest"):
@@ -8975,7 +9029,16 @@ def _do_action_core(
         ok, msg = remove_item(state, actor, args, rules)
         return ok, msg
 
+    if verb == "treat" and (not args or args[0].lower() in {"kotatsu", "cat", "the"}):
+        import kotatsu
+        ok, msg = kotatsu.give_treat(state, actor, args, rules, crops)
+        return ok, msg
     if verb == "give":
+        import kotatsu
+        lowered = [a.lower() for a in args]
+        if ("kotatsu" in lowered and kotatsu.kotatsu_present(state)):
+            ok, msg = kotatsu.give_treat(state, actor, args, rules, crops)
+            return ok, msg
         if not args:
             ok, msg = give_item_to_player(state, [], actor, rules, crops)
             return ok, msg
@@ -9361,6 +9424,12 @@ def _do_action_core(
         elif what == "cellar":
             from cellar import build_cellar
             ok, msg = build_cellar(state, actor, rules, crops)
+        elif what in {"pantry", "the pantry"}:
+            import pantry
+            ok, msg = pantry.build_pantry(state, actor, rules, crops)
+        elif what in {"kotatsu", "kotatsu table", "the kotatsu"}:
+            import kotatsu
+            ok, msg = kotatsu.build_kotatsu_table(state, actor, rules, crops)
         elif what in {"double bed", "bed double"}:
             from beds import upgrade_bed
             ok, msg = upgrade_bed(state, actor, rules, crops)
@@ -9368,7 +9437,7 @@ def _do_action_core(
             from beds import build_bed
             ok, msg = build_bed(state, actor, rules, crops)
         else:
-            return False, "Usage: build chest, build table, build cellar, build bed, or build double bed"
+            return False, "Usage: build chest, build table, build cellar, build pantry, build kotatsu, build bed, or build double bed"
     elif verb == "lay":
         from cabin import lay_floor, parse_floor_kind
         ok, msg = lay_floor(state, actor, parse_floor_kind(args), rules)
@@ -9390,14 +9459,17 @@ def _do_action_core(
         from chest import move_pack_chest_slot
         from inventory import transfer_inventory_slot
         words = [w.lower() for w in args]
-        stores = {"pack", "chest", "clothes", "boots", "hands", "ring"}
+        stores = {"pack", "chest", "pantry", "clothes", "boots", "hands", "ring"}
         if len(words) != 4 or words[0] not in stores or words[2] not in stores:
             return False, (
                 "Usage: transfer pack <slot> chest <slot>, "
                 "transfer pack <slot> pack <slot>, "
                 "or transfer pack <slot> boots|clothes|hands|ring"
             )
-        if "chest" in (words[0], words[2]):
+        if "pantry" in (words[0], words[2]):
+            import pantry
+            ok, msg = pantry.move_pantry_slot(state, actor, words[0], words[1], words[2], words[3], rules)
+        elif "chest" in (words[0], words[2]):
             ok, msg = move_pack_chest_slot(state, actor, words[0], words[1], words[2], words[3], rules)
         else:
             ok, msg = transfer_inventory_slot(

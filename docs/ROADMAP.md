@@ -148,7 +148,7 @@ This table is the single source of truth for open and finished work. High means 
 | Medium | Cabin cats and the hearth rug | First friendly NPCs and very us, but needs the decoration phase and a mouse system first. Design: [Cabin cats and the fire tile](#cabin-cats-and-the-fire-tile-idea-from-rick-2026-11-28). |
 | Medium | Cabin decoration (rugs, lanterns, dining table) | The display case is its own row. A small dining table is a kitchen upgrade (+5 energy when you eat there). The chair is still under review. Cellar stairs go at r1c3. See also [Idea: constructable table and chair](#idea-constructable-table-and-chair-rick-2026-11-27) and [Idea: cabin floor plan](#idea-cabin-floor-plan-rick-2026-11-27). |
 | Medium | Stone at the honour store (expensive, maybe a daily limit) | Wood at 25G each shipped 2026-12-03. Stone is still open; the mine already gives plenty. Design: [Idea: wood and stone at the honour store](#idea-wood-and-stone-at-the-honour-store-rick-2026-11-28). |
-| Medium | Keepsake display case | Sentimental and small (5 wood at r3c3), and our firsts are happening now, so logging them soon matters. Design: [Idea: keepsake display case](#idea-keepsake-display-case-rick-2026-11-27). |
+| Medium | Keepsake display case | r3c3 is now Kotatsu's spot and the kotatsu table (built 2026-12-04), so the display case needs a new home. Sentimental and small (5 wood), and our firsts are happening now, so logging them soon matters. Design: [Idea: keepsake display case](#idea-keepsake-display-case-rick-2026-11-27). |
 | Medium | Music and sound effects | Being made track by track in Suno; wiring them in is small once there are enough tracks. Aurora-night music is noted under jewellery follow-ups. |
 | In (2026-12-03) | Loose-item pickup costs 1 energy and 1 minute | Decided 2026-12-03 (Rick): picking items up off the floor or ground (`take` / `pick up`) costs 1 energy and 1 minute; taking from the chest or stall stays free. The earlier honour-system note is done. A starting loaf of bread to share is still an open idea if the early game feels tight. |
 | Medium | Weapons and armor slots | Deeper floors and grey slimes are here now; HP is meant to be a gate. |
@@ -873,3 +873,15 @@ Roadmap only, not built. **Still being talked through.**
 - **Create Water (2026-12-04).** Unlocks at magic level 4; a level 2 spell. Costs 3 light runes. Waters all eligible tiles on the current screen, and melts all slimes on screen for 10 HP damage plus 1 per magic level.
 - **Grow (2026-12-04).** Unlocks at magic level 6; a level 3 spell. Costs 2 dark runes and 2 light runes. Advances growth of every current-screen tile by 1 step, plus 1 per 2 magic levels. Trees grow 1 step plus 1 per 5 magic levels.
 - **Enchantments (updated 2026-12-04).** Enchants become level 3 spells, with the same components they have now.
+
+
+## Kotatsu the cat, mice, and the kotatsu table (built 2026-12-04)
+
+- Done: mice (8+ stored food, 1 in 5 each dawn, eats 1 cheapest), Kotatsu arrival (first fishing or first mice), hunts stop mice, 3 hunts then leaves at season end unless treated (cat treat 10G at the honour store, or any fish), returns when mice strike again.
+- Done: kotatsu table at r3c3 (4 wood + 4 stone), eating there +5 comfort next morning, Storybook tile art for the curled cat and the cat under the kotatsu, cat treat icon.
+- Open: a new tile for the keepsake display case, since r3c3 is taken.
+
+## Kitchen pantry (built 2026-12-04)
+
+- Done: 4 wood upgrade at the kitchen, Storybook art of the current stove + cutting board with generated floating cabinets placed above (stove and cutting board untouched), 12 slots, food only, stacks of 8, Pantry button in the kitchen window with drag-and-drop like the chest.
+- Done: pantry food is excluded from the mice count and mice never eat it.

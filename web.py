@@ -1553,7 +1553,10 @@ PAGE = r"""<!DOCTYPE html>
     <div class="shop-dialog kitchen-dialog" role="dialog" aria-modal="true" aria-labelledby="kitchen-title">
       <div class="shop-head">
         <h2 id="kitchen-title">Kitchen</h2>
-        <button type="button" class="btn" id="kitchen-close">Close</button>
+        <span>
+          <button type="button" class="btn" id="kitchen-pantry">Pantry</button>
+          <button type="button" class="btn" id="kitchen-close">Close</button>
+        </span>
       </div>
       <p class="chest-meta" id="kitchen-meta"></p>
       <div id="kitchen-stove"></div>
@@ -1566,6 +1569,24 @@ PAGE = r"""<!DOCTYPE html>
       <input id="kitchen-search" type="search" placeholder="Search these recipes" autocomplete="off">
       <div id="kitchen-ready"></div>
       <p class="chest-help" id="kitchen-help">Toss ingredients from your backpack into the pot. An exact recipe makes that dish; anything else simmers into a weak ingredient soup. Cooking earns cooking XP, and higher cooking levels learn new recipes. Cooked dishes give +1 slow energy per 2 cooking levels, up to +5.</p>
+    </div>
+  </div>
+  <div id="pantry-modal" class="shop-modal" hidden>
+    <div class="shop-backdrop" id="pantry-backdrop"></div>
+    <div class="shop-dialog chest-dialog pantry-dialog" role="dialog" aria-modal="true" aria-labelledby="pantry-title">
+      <div class="shop-head">
+        <div class="chest-title-row">
+          <img id="pantry-title-icon" class="chest-title-icon" alt="" src="/static/packs/storybook/overlays/cabin_kitchen_pantry.png">
+          <h2 id="pantry-title">Pantry</h2>
+        </div>
+        <button type="button" class="btn" id="pantry-close">Close</button>
+      </div>
+      <p class="chest-meta" id="pantry-meta"></p>
+      <div id="pantry-toolbar"></div>
+      <div id="pantry-grid" class="chest-grid"></div>
+      <h3 class="shop-section-title">Backpack</h3>
+      <div id="pantry-pack-grid" class="chest-grid"></div>
+      <p class="chest-help" id="pantry-help">Drag a full stack between the backpack and the pantry. The pantry holds food only: 12 slots, stacks of up to 8. Mice never count it and never eat it.</p>
     </div>
   </div>
   <div id="aurora-veil" class="aurora-veil" hidden aria-hidden="true">
@@ -1996,6 +2017,11 @@ PAGE = r"""<!DOCTYPE html>
           rest = rest.slice(0, rest.length - onMatch[0].length);
         }
         let fire = false;
+        let pantry = false;
+        if (rest.length > 7 && rest.slice(-7) === "_pantry") {
+          pantry = true;
+          rest = rest.slice(0, -7);
+        }
         if (rest.length > 4 && rest.slice(-4) === "_lit") {
           fire = true;
           rest = rest.slice(0, -4);
@@ -2017,8 +2043,8 @@ PAGE = r"""<!DOCTYPE html>
           rest = rest.slice(0, -7);
           stage = "single";
         }
-        const tiles = {floor: 1, bed: 1, chest: 1, table: 1, fireplace: 1, door: 1, kitchen: 1, stairs: 1};
-        if (tiles[rest]) return {kind: "cabin_interior", tile: rest, fire: fire, tier: tier, stage: stage, floorKind: floorKind};
+        const tiles = {floor: 1, bed: 1, chest: 1, table: 1, fireplace: 1, door: 1, kitchen: 1, stairs: 1, kotatsu: 1, kotatsu_cat: 1};
+        if (tiles[rest]) return {kind: "cabin_interior", tile: rest, fire: fire, tier: tier, stage: stage, floorKind: floorKind, pantry: pantry};
       }
       if (key.indexOf("cellar_interior_") === 0) {
         const rest = key.slice("cellar_interior_".length);
@@ -2189,6 +2215,7 @@ PAGE = r"""<!DOCTYPE html>
           let name = (parsed.fire && (tile === "fireplace" || tile === "kitchen"))
             ? ("cabin_" + tile + "_lit")
             : ("cabin_" + tile);
+          if (tile === "kitchen" && parsed.pantry) name += "_pantry";
           const tierName = (tile === "chest" && parsed.tier) ? ("cabin_chest_" + parsed.tier) : "";
           if (tile === "table" && (parsed.stage === "crafting" || parsed.stage === "basic" || parsed.stage === "plain")) {
             name = "cabin_table_basic";
@@ -3181,6 +3208,7 @@ PAGE = r"""<!DOCTYPE html>
       renderRecipeBook(data);
       renderFishBook(data);
       renderKitchen(data);
+      renderPantry(data);
       renderCraftingBook(data);
       renderPartnerAwayNotes(data);
       const endBtn = $("end-turn");
@@ -4233,10 +4261,17 @@ PAGE = r"""<!DOCTYPE html>
         delete cell.dataset.count;
       }
     }
+    function pantryReachable(live) {
+      const p = (live && live.pantry) || {};
+      return !!(p.built && p.at_kitchen);
+    }
     function bindChestDragOnce() {
-      const dialog = document.querySelector(".chest-dialog");
+      document.querySelectorAll(".chest-dialog").forEach(bindChestDragFor);
+    }
+    function bindChestDragFor(dialog) {
       if (!dialog || dialog.dataset.dragReady) return;
       dialog.dataset.dragReady = "1";
+      const inPantry = dialog.classList.contains("pantry-dialog");
       let start = null;
       let dragging = null;
       function slotFromCell(cell) {
@@ -4253,7 +4288,7 @@ PAGE = r"""<!DOCTYPE html>
         const live = lastData;
         const cell = ev.target.closest && ev.target.closest(".chest-cell, .pack-cell");
         if (!cell || !cell.dataset.item) return;
-        if (!live || !live.your_turn || !live.at_chest) return;
+        if (!live || !live.your_turn || !(inPantry ? pantryReachable(live) : live.at_chest)) return;
         if (ev.button && ev.button !== 0) return;
         start = { cell: cell, x: ev.clientX, y: ev.clientY, pointerId: ev.pointerId, slot: slotFromCell(cell) };
         try { cell.setPointerCapture(ev.pointerId); } catch (err) {}
@@ -4314,7 +4349,7 @@ PAGE = r"""<!DOCTYPE html>
           }
           return;
         }
-        if (!cancelled) showChestItemMenu(src, lastData);
+        if (!cancelled && !inPantry) showChestItemMenu(src, lastData);
       }
       dialog.addEventListener("pointerup", function (ev) { endPointer(ev, false); });
       dialog.addEventListener("pointercancel", function (ev) { endPointer(ev, true); });
@@ -6114,6 +6149,71 @@ PAGE = r"""<!DOCTYPE html>
       return Object.keys(kitchenPot).filter(function (id) { return kitchenPot[id] > 0; })
         .map(function (id) { return kitchenPot[id] + " " + id; }).join(" ");
     }
+    let pantryOpen = (new URLSearchParams(location.search).get("pantry") === "1");
+    function openPantry() {
+      pantryOpen = true;
+      const modal = $("pantry-modal");
+      if (modal) modal.hidden = false;
+      renderPantry(lastData);
+    }
+    function closePantry() {
+      pantryOpen = false;
+      const modal = $("pantry-modal");
+      if (modal) modal.hidden = true;
+    }
+    function renderPantry(data) {
+      data = data || {};
+      const modal = $("pantry-modal");
+      if (modal) modal.hidden = !pantryOpen;
+      if (!pantryOpen) return;
+      const p = data.pantry || {};
+      const meta = $("pantry-meta");
+      const tools = $("pantry-toolbar");
+      const grid = $("pantry-grid");
+      const packGrid = $("pantry-pack-grid");
+      if (meta) {
+        if (!p.built) {
+          meta.textContent = "There is no pantry yet. Build floating cabinets above the stove and cutting board at the kitchen for " + (p.wood || 4) + " wood. It has 12 slots for food (stacks of 8). Mice never count it and never eat it.";
+        } else {
+          const filled = (p.slots || []).filter(function (s) { return s && s.item; }).length;
+          meta.textContent = (p.size || 12) + " slots · stacks of " + (p.stack || 8) + " · " + filled + " used · food only · safe from mice";
+        }
+      }
+      if (tools) {
+        tools.innerHTML = "";
+        if (!p.built && p.at_kitchen && data.your_turn) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "btn primary";
+          b.textContent = "Build pantry (" + (p.wood || 4) + " wood)";
+          b.addEventListener("click", function () { actCmd("build pantry"); });
+          tools.appendChild(b);
+        } else if (p.built && !p.at_kitchen) {
+          tools.textContent = "Stand at the kitchen to move food in and out of the pantry.";
+        }
+      }
+      if (grid) {
+        grid.innerHTML = "";
+        grid.style.gridTemplateColumns = "repeat(6, minmax(0, 1fr))";
+        const slots = p.built ? (p.slots || []) : [];
+        for (let i = 0; i < (p.built ? (p.size || 12) : 0); i++) {
+          const cell = document.createElement("div");
+          fillChestCell(cell, slots[i], "pantry", i + 1, data);
+          grid.appendChild(cell);
+        }
+      }
+      if (packGrid) {
+        packGrid.innerHTML = "";
+        const pack = packSlotsOf(data);
+        packGrid.style.gridTemplateColumns = "repeat(" + Math.max(pack.length || 4, 4) + ", minmax(0, 1fr))";
+        for (let i = 0; i < pack.length; i++) {
+          const cell = document.createElement("div");
+          fillChestCell(cell, pack[i], "pack", i + 1, data);
+          packGrid.appendChild(cell);
+        }
+      }
+      bindChestDragOnce();
+    }
     function openKitchen() {
       kitchenOpen = true;
       const modal = $("kitchen-modal");
@@ -6435,6 +6535,10 @@ PAGE = r"""<!DOCTYPE html>
         }
         if (tableOpen) {
           closeTable();
+          return;
+        }
+        if (pantryOpen) {
+          closePantry();
           return;
         }
         if (kitchenOpen) {
@@ -6759,6 +6863,12 @@ PAGE = r"""<!DOCTYPE html>
     if (closeChestBtn) closeChestBtn.addEventListener("click", function () { closeChest(); });
     const chestBackdrop = $("chest-backdrop");
     if (chestBackdrop) chestBackdrop.addEventListener("click", function () { closeChest(); });
+    const pantryBtn = $("kitchen-pantry");
+    if (pantryBtn) pantryBtn.addEventListener("click", function () { openPantry(); });
+    const closePantryBtn = $("pantry-close");
+    if (closePantryBtn) closePantryBtn.addEventListener("click", function () { closePantry(); });
+    const pantryBackdrop = $("pantry-backdrop");
+    if (pantryBackdrop) pantryBackdrop.addEventListener("click", function () { closePantry(); });
     const openJournalBtn = $("open-journal");
     if (openJournalBtn) openJournalBtn.addEventListener("click", function () { openJournal(); });
     const closeJournalBtn = $("journal-close");
@@ -7003,6 +7113,21 @@ def _tool_shop_catalog(state: dict, rules: dict | None = None) -> dict:
         "affordable": gold >= int(hike_price),
         "unique": False,
         "description": hike_info.get("description") or "",
+    }
+    import kotatsu as _kot
+    treat_price = _kot.cfg(rules, "cat_treat_price")
+    out[_kot.CAT_TREAT] = {
+        "name": "cat treat",
+        "name_plural": "cat treats",
+        "shop_name": "cat treat",
+        "stock": "",
+        "seed_price": int(treat_price),
+        "price": int(treat_price),
+        "sell_price": 2,
+        "available": True,
+        "affordable": gold >= int(treat_price),
+        "unique": False,
+        "description": "A little fish-shaped treat for Kotatsu the cat. Give it to her at row 3 col 3 in the cabin and she stays through the end of the season.",
     }
     from inventory import shop_wood_price, item_name as inv_item_name, MATERIALS
     wood_price = shop_wood_price(rules)
@@ -7491,6 +7616,7 @@ def api_payload(
         "recipe_book": _recipe_book_payload(state, crops, rules, viewer),
         "fish_book": __import__("fishing").book_pages(state, rules),
         "kitchen": __import__("kitchen").kitchen_payload(state, crops, rules, viewer),
+        "pantry": __import__("pantry").public_pantry(state, viewer, rules),
         "at_pond": bool(viewer and __import__("fishing").at_pond(state, viewer)),
         "pond_note": __import__("fishing").pond_summary(state, viewer, rules),
         "fish_blocker": (__import__("fishing").fish_blocker(state, viewer, rules) if viewer else None),

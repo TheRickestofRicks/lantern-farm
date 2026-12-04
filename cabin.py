@@ -5,10 +5,10 @@ to right):
 
     (1,1) single beds or a double bed    (1,2) chest         (1,3) cellar stairs (once built)
     (2,1) free floor    (2,2) Crafting / Creation Table      (2,3) fireplace
-    (3,1) door          (3,2) kitchen                        (3,3) free floor (reserved for a display case)
+    (3,1) door          (3,2) kitchen                        (3,3) Kotatsu's spot; the kotatsu table (build kotatsu)
 
 The north-east floor tile holds the cellar stairs after `build cellar`.
-The south-east floor is reserved for a buildable display case later.
+The south-east floor (row 3 col 3) is where Kotatsu the cat curls up; the kotatsu table can be built there.
 Movement inside costs no energy. Being anywhere in the interior counts as
 "in the cabin" for sleep. Sleeping close also needs a double bed and both
 players on that tile (and Promise Rings).
@@ -90,6 +90,8 @@ KIND_LABEL = {
     "door": "door",
     "kitchen": "kitchen",
     "stairs": "cellar stairs",
+    "kotatsu": "kotatsu",
+    "kotatsu_cat": "floor",
     "floor": "floor",
 }
 
@@ -118,6 +120,13 @@ def cabin_tile_kind(row: int, col: int, state: dict | None = None) -> str:
         from cellar import cellar_is_built
         if cellar_is_built(state):
             return "stairs"
+    if (row, col) == CABIN_DISPLAY and state is not None:
+        import kotatsu
+        k = kotatsu.kotatsu_state(state)
+        if k.get("table_built"):
+            return "kotatsu"
+        if k.get("present"):
+            return "kotatsu_cat"
     return kind
 
 
@@ -147,6 +156,9 @@ def get_cabin_tile(state: dict, row: int, col: int) -> dict:
         tile["fire"] = bool(fireplace_is_fueled(state))
     elif kind == "kitchen":
         tile["fire"] = bool(stove_is_fueled(state))
+        import pantry
+        if pantry.pantry_is_built(state):
+            tile["pantry"] = True
     elif kind == "chest":
         from chest import chest_tier, chest_band_color
         tile["chest_tier"] = chest_tier(state)
@@ -277,6 +289,9 @@ def describe_cabin_tile(state: dict, row: int, col: int) -> str:
             f"{place} — stairs down to the cellar, a bare cobblestone room under the cabin. "
             "Press E to go down (`enter cellar`)."
         )
+    elif kind in {"kotatsu", "kotatsu_cat"}:
+        import kotatsu
+        body = f"{place} — {kotatsu.status_line(state)}"
     else:
         from creation import table_tile, table_is_built
         from cellar import cellar_is_built, build_tile as cellar_build_tile
@@ -315,6 +330,10 @@ def map_cell_lines(tile: dict) -> tuple[str, str]:
         return "kitchen", ""
     if typ == "cabin_stairs":
         return "stairs", "down"
+    if typ == "cabin_kotatsu":
+        return "kotatsu", ""
+    if typ == "cabin_kotatsu_cat":
+        return "cat", ""
     return "floor", ""
 
 

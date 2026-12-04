@@ -82,6 +82,15 @@ EQUIPMENT = {
 
 # Shop staples: cheap, year-round, lightly filling.
 STAPLES = {
+    "cat_treat": {
+        "name": "cat treat",
+        "name_plural": "cat treats",
+        "sell_price": 2,
+        "description": (
+            "A little fish-shaped treat from the honour store. "
+            "Give it to Kotatsu (give Kotatsu cat treat, at row 3 col 3 in the cabin) and she stays through the end of the season."
+        ),
+    },
     "bread": {
         "name": "bread",
         "name_plural": "loaves of bread",
@@ -601,6 +610,10 @@ ITEM_ALIASES = {
     "prairie crocuses": "prairie_crocus",
     "crocus": "prairie_crocus",
     "crocuses": "prairie_crocus",
+    "cat treat": "cat_treat",
+    "cat_treat": "cat_treat",
+    "cat treats": "cat_treat",
+    "treat": "cat_treat",
     "dandelion": "dandelion",
     "dandelions": "dandelion",
     "dandelion_tea": "dandelion_tea",

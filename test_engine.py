@@ -3089,6 +3089,7 @@ class ArtPackAndPage(unittest.TestCase):
             "smelt", "burbot", "lake_trout", "aurora_char",
             "prairie_crocus", "dandelion",
             "dandelion_tea", "ingredient_soup",
+            "cat_treat",
         }
         self.assertEqual(set(items), expected)
         for key, rel in items.items():
@@ -3988,7 +3989,6 @@ class RunnerVines(unittest.TestCase):
         self.assertEqual(runner_vine_direction(crop, 1, 1), "southeast")
 
     def test_everbearing_seedling_runners_also_show_a_vine(self):
-        from sprites import sprite_key
         tile = {
             "type": "soil",
             "tilled": True,
@@ -8350,7 +8350,6 @@ class CabinComfort(unittest.TestCase):
 
     def test_cabin_narration_and_sprite_show_the_fire(self):
         from inventory import add_to_chest, sync_inventory_view
-        from sprites import sprite_key
         from describe import describe_tile
         import web
         add_to_chest(self.state, "wood", 1, self.rules)
@@ -13530,7 +13529,6 @@ class CraftingTableThenCreationTable(unittest.TestCase):
     def test_runestone_work_is_gated_until_the_upgrade(self):
         from creation import install_crafting_table, table_is_upgraded
         from inventory import add_to_pack, pack_has
-        from sprites import sprite_key
         from cabin import get_cabin_tile, describe_cabin_tile
 
         install_crafting_table(self.state)
@@ -19674,7 +19672,6 @@ class CabinCellar20261203(unittest.TestCase):
     def test_storybook_cellar_floor_and_roasted_chestnuts_sprites(self):
         import hashlib
         from packs import PACKS_ROOT, load_manifest, layers_for_key
-        from sprites import sprite_key
 
         man = load_manifest("storybook")
         self.assertEqual(man["grounds"]["cellar_floor"], "grounds/cellar_floor.png")
@@ -20400,3 +20397,224 @@ class PorchLight(unittest.TestCase):
         migrate_state(self.state, self.rules)
         self.assertNotIn("porch_light", self.state)
         self.assertFalse(porch.porch_light_is_lit(self.state))
+
+
+class KotatsuTheCat(unittest.TestCase):
+    """Kotatsu the cat, mice in the chest, and the kotatsu table."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        self.state["current_player"] = P1
+        self.state["players"][P1]["energy"] = 100
+
+    def _chest(self, item, n):
+        from chest import chest_slots
+        self.state["chest_built"] = True
+        slots = chest_slots(self.state, self.rules)
+        for i, slot in enumerate(slots):
+            if not slot:
+                slots[i] = {"item": item, "count": n}
+                return
+        raise AssertionError("chest full")
+
+    def _chest_count(self, item):
+        from chest import chest_slots
+        return sum(int(s.get("count") or 0) for s in chest_slots(self.state, self.rules) if s and s.get("item") == item)
+
+    def _mouse_day(self, hit):
+        # Find a day whose mouse roll hits (or misses) and set the day to it.
+        from engine import weather_mix
+        import kotatsu
+        seed = int(self.state.get("weather_seed") or 0)
+        day = int(self.state.get("day") or 0)
+        for d in range(day, day + 200):
+            if (weather_mix(seed, d, salt=0xCA7) % kotatsu.cfg(self.rules, "mice_chance_in") == 0) == hit:
+                self.state["day"] = d
+                return
+
+    def _dawn(self, season_changed=False):
+        import kotatsu
+        return kotatsu.dawn(self.state, self.crops, self.rules, season_changed=season_changed)
+
+    def test_no_mice_below_threshold(self):
+        import kotatsu
+        self._chest("turnip", 7)
+        self._mouse_day(True)
+        notes = self._dawn()
+        self.assertEqual(self._chest_count("turnip"), 7)
+        self.assertFalse(kotatsu.kotatsu_state(self.state)["mice_struck"])
+        self.assertFalse(any("Mice" in n for n in notes))
+
+    def test_mice_eat_one_cheapest_food_and_bring_kotatsu(self):
+        import kotatsu
+        self._chest("turnip", 8)
+        self._mouse_day(True)
+        notes = self._dawn()
+        self.assertEqual(self._chest_count("turnip"), 7)
+        k = kotatsu.kotatsu_state(self.state)
+        self.assertTrue(k["present"])
+        self.assertTrue(any("Mice got into the chest" in n for n in notes), notes)
+
+    def test_kotatsu_hunts_mice_and_nothing_is_eaten(self):
+        import kotatsu
+        self._chest("turnip", 10)
+        k = kotatsu.kotatsu_state(self.state)
+        k.update({"present": True, "ever_arrived": True})
+        self._mouse_day(True)
+        notes = self._dawn()
+        self.assertEqual(self._chest_count("turnip"), 10)
+        self.assertEqual(k["hunts"], 1)
+        self.assertTrue(any("Kotatsu pounces" in n for n in notes), notes)
+
+    def test_migration_brings_kotatsu_if_someone_has_fished(self):
+        import kotatsu
+        self.state["fishing_casts"] = 3
+        self.assertTrue(kotatsu.migrate_kotatsu(self.state))
+        self.assertTrue(self.state["kotatsu"]["present"])
+        self.assertFalse(kotatsu.migrate_kotatsu(self.state))
+
+    def test_leaves_at_season_end_after_three_hunts_unless_treated(self):
+        import kotatsu
+        k = kotatsu.kotatsu_state(self.state)
+        k.update({"present": True, "ever_arrived": True, "hunts": 3})
+        self._to_first_day_of_next_season()
+        self._dawn(season_changed=True)
+        self.assertFalse(k["present"])
+        self.assertTrue(k["left"])
+        # Mice strike again: she comes back.
+        self._chest("turnip", 8)
+        self._mouse_day(True)
+        notes = self._dawn()
+        self.assertTrue(k["present"], notes)
+        self.assertEqual(k["hunts"], 0)
+
+    def test_treat_keeps_her_through_the_season(self):
+        import kotatsu
+        from inventory import add_to_pack
+        k = kotatsu.kotatsu_state(self.state)
+        k.update({"present": True, "ever_arrived": True, "hunts": 3})
+        inside(self.state, P1, "display_case")
+        add_to_pack(self.state, P1, "cat_treat", 1, self.rules)
+        ok, msg = do_action(self.state, self.crops, "treat kotatsu", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(k["treated_season"], kotatsu.season_key(self.state))
+        self._to_first_day_of_next_season()
+        self._dawn(season_changed=True)
+        self.assertTrue(k["present"])
+
+    def _to_first_day_of_next_season(self):
+        from engine import season_for_day
+        start = season_for_day(int(self.state["day"]), self.crops)
+        while season_for_day(int(self.state["day"]), self.crops) == start:
+            self.state["day"] = int(self.state["day"]) + 1
+
+    def test_treat_only_at_her_spot(self):
+        import kotatsu
+        from inventory import add_to_pack
+        kotatsu.kotatsu_state(self.state).update({"present": True, "ever_arrived": True})
+        inside(self.state, P1, "kitchen")
+        add_to_pack(self.state, P1, "cat_treat", 1, self.rules)
+        ok, msg = do_action(self.state, self.crops, "give kotatsu cat treat", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        self.assertIn("row 3 col 3", msg)
+
+    def test_build_kotatsu_table_and_comfort(self):
+        import kotatsu
+        from inventory import add_to_pack
+        inside(self.state, P1, "display_case")
+        add_to_pack(self.state, P1, "wood", 4, self.rules)
+        add_to_pack(self.state, P1, "stone", 4, self.rules)
+        ok, msg = do_action(self.state, self.crops, "build kotatsu", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertTrue(kotatsu.table_built(self.state))
+        ok, msg = do_action(self.state, self.crops, "build kotatsu", player=P1, rules=self.rules)
+        self.assertFalse(ok)
+        from inventory import add_to_pack as add
+        add(self.state, P1, "turnip", 1, self.rules)
+        ok, msg = do_action(self.state, self.crops, "eat turnip", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(kotatsu.comfort_bonus(self.state, P1, self.rules), 5)
+
+    def test_tile_art_kinds(self):
+        import kotatsu
+        from cabin import cabin_tile_kind
+        k = kotatsu.kotatsu_state(self.state)
+        self.assertEqual(cabin_tile_kind(3, 3, self.state), "floor")
+        k["present"] = True
+        self.assertEqual(cabin_tile_kind(3, 3, self.state), "kotatsu_cat")
+        k["table_built"] = True
+        self.assertEqual(cabin_tile_kind(3, 3, self.state), "kotatsu")
+
+
+class KitchenPantry(unittest.TestCase):
+    """Kitchen pantry: 4 wood, 12 slots, food stacks of 8, safe from mice."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        self.state["current_player"] = P1
+        self.state["players"][P1]["energy"] = 100
+
+    def _act(self, cmd):
+        return do_action(self.state, self.crops, cmd, player=P1, rules=self.rules)
+
+    def _pack(self, item, n):
+        from inventory import add_to_pack
+        add_to_pack(self.state, P1, item, n, self.rules)
+
+    def _build(self):
+        import pantry
+        inside(self.state, P1, "kitchen")
+        self._pack("wood", 4)
+        ok, msg = self._act("build pantry")
+        self.assertTrue(ok, msg)
+        self.assertTrue(pantry.pantry_is_built(self.state))
+
+    def test_build_costs_four_wood_at_kitchen(self):
+        import pantry
+        from engine import available_wood
+        inside(self.state, P1, "display_case")
+        self._pack("wood", 4)
+        ok, msg = self._act("build pantry")
+        self.assertFalse(ok)
+        inside(self.state, P1, "kitchen")
+        before = available_wood(self.state, P1, self.rules, pack_only=True)
+        ok, msg = self._act("build pantry")
+        self.assertTrue(ok, msg)
+        self.assertEqual(before - available_wood(self.state, P1, self.rules, pack_only=True), 4)
+        self.assertEqual(len(pantry.pantry_state(self.state)["slots"]), 12)
+
+    def test_food_only_and_stack_of_eight(self):
+        import pantry
+        self._build()
+        self._pack("turnip", 8)
+        self._pack("wood", 2)
+        from inventory import pack_of
+        pack = pack_of(self.state, P1, self.rules)
+        ti = next(i for i, s in enumerate(pack) if s and s.get("item") == "turnip") + 1
+        wi = next(i for i, s in enumerate(pack) if s and s.get("item") == "wood") + 1
+        ok, msg = self._act(f"transfer pack {wi} pantry 1")
+        self.assertFalse(ok)
+        self.assertIn("food", msg)
+        ok, msg = self._act(f"transfer pack {ti} pantry 1")
+        self.assertTrue(ok, msg)
+        self.assertEqual(pantry.pantry_state(self.state)["slots"][0]["count"], 8)
+
+    def test_pantry_food_never_counts_for_mice(self):
+        import kotatsu
+        self._build()
+        p = __import__("pantry").pantry_state(self.state)
+        p["slots"][0] = {"item": "turnip", "count": 8}
+        p["slots"][1] = {"item": "turnip", "count": 8}
+        self.assertEqual(kotatsu.stored_food_total(self.state, self.crops, self.rules), 0)
+
+    def test_kitchen_art_shows_pantry(self):
+        from cabin import get_cabin_tile
+        from sprites import sprite_key
+        self.assertFalse(get_cabin_tile(self.state, 3, 2).get("pantry"))
+        self._build()
+        tile = get_cabin_tile(self.state, 3, 2)
+        self.assertTrue(tile.get("pantry"))

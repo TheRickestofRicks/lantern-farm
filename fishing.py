@@ -528,11 +528,13 @@ def fish(state: dict, player: str, rules: dict | None = None) -> tuple[bool, str
         )
         log_append(state, msg, player)
         grant_xp(state, player, "fishing", fish_xp("miss", rules))
+        msg = _kotatsu_after_fishing(state, msg)
         return True, msg
     if _roll(state, 0xF15 + casts * 7) % 100 >= chance:
         msg = f"{who(player, 'cast', 'casts')} {where} with {used}. Nothing bites, and the bait is gone."
         log_append(state, msg, player)
         grant_xp(state, player, "fishing", fish_xp("miss", rules))
+        msg = _kotatsu_after_fishing(state, msg)
         return True, msg
     total = sum(weights.values())
     pick = (_roll(state, 0xF16 + casts * 13) % 10000) / 10000.0 * total
@@ -559,6 +561,7 @@ def fish(state: dict, player: str, rules: dict | None = None) -> tuple[bool, str
         msg += f" New page in the fish book: {name}."
     log_append(state, msg, player)
     grant_xp(state, player, "fishing", fish_xp(rarity, rules))
+    msg = _kotatsu_after_fishing(state, msg)
     return True, msg
 
 
@@ -764,3 +767,16 @@ def pond_summary(state: dict, player: str | None, rules: dict | None = None) -> 
             else:
                 bits.append(f"Nothing here takes {bait_name(bait)} this season; move other bait left.")
     return head + " " + " ".join(bits)
+
+
+def _kotatsu_after_fishing(state: dict, msg: str) -> str:
+    """Kotatsu moves in after a player first fishes (any cast)."""
+    import kotatsu
+
+    k = kotatsu.kotatsu_state(state)
+    if not k["present"] and not k["ever_arrived"]:
+        note = kotatsu.arrive(state, "She came to see what the fishing was about.")
+        from engine import log_append
+        log_append(state, note, None)
+        return f"{msg} {note}"
+    return msg

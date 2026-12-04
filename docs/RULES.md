@@ -519,7 +519,7 @@ The cabin is its own 3×3 room. Enter from the farm cabin tile; you arrive at th
       col 1          col 2              col 3
 row 1 single beds / double bed     chest              stairs (or floor until the cellar is built)
 row 2 floor          Crafting Table / Creation Table     fireplace
-row 3 door           kitchen            floor (reserved for a display case)
+row 3 door           kitchen            Kotatsu / kotatsu table
 ```
 
 **Beds.** A new farm starts with two single beds side by side on the bed tile (row 1 col 1). Stand there and `build double bed` or `upgrade bed` (8 wood from the backpack, 25 energy) to replace them with a double bed. There is no ring gate on the upgrade. One stack of 8 wood is the standard build price (Rick, 2026-12-03): the chest, the Crafting Table, the double bed upgrade and the cellar (plus 16 stone) each use 8 wood. Existing farms that already had the original double bed keep it (`bed_kind` is filled in as `double` on load). If the cabin somehow has no bed, `build bed` (5 wood, 25 energy) places the singles. Generic wood costs — beds, the chest, the Crafting Table, and fireplace or stove fuel — accept any mix of plain, oak, chestnut, or maple wood. Floors still need a matching kind.
@@ -580,3 +580,19 @@ These are not in the game yet. Details live in [ROADMAP.md](ROADMAP.md).
 - Picking items up off the ground costs 1 energy and 1 minute (Rick, 2026-12-03). Taking from the chest or stall stays free.
 - More cabin flooring (tile, stone, bought from rotating honour-store stock) is planned as part of decorating the cabin. Chestnut, oak and maple floors are already in.
 - See the Bugs section of [ROADMAP.md](ROADMAP.md#bugs) for open bugs that change how a rule feels, including carry blocked by a sleeping bag.
+
+
+## Kotatsu the cat and mice
+
+- **Mice.** Each dawn, if the chest holds 8 or more food items, there is a 1 in 5 chance that mice eat 1 stored food item (the cheapest one). Below 8 stored food, no mice come. Pantry food never counts toward the 8 and is never eaten.
+- **Arrival.** Kotatsu moves in after a player first fishes, or the first time mice eat stored food. She curls up at row 3 col 3 in the cabin (the south-east floor).
+- **Hunting.** While Kotatsu is here, mice visits are stopped and each one counts as a hunt.
+- **Leaving.** After 3 hunts, at the end of the season she wanders off unless she got a treat during that season. A treat is a cat treat from the honour store (10G) or any fish. Stand at row 3 col 3 and use `treat kotatsu` or `give Kotatsu <cat treat or fish>`.
+- **Coming back.** If she has left and mice strike again, she comes back.
+- **Kotatsu table.** Stand at row 3 col 3 and use `build kotatsu` (4 wood and 4 stone from your backpack). Eating while standing at the built kotatsu gives +5 comfort toward the next morning's energy.
+
+## Kitchen pantry
+
+- **Build.** Stand at the kitchen (row 3 col 2) and use `build pantry` (4 wood from your backpack). The Pantry button in the kitchen window also offers the build.
+- **Storage.** 12 slots, food only, stacks of up to 8. Open it with the Pantry button in the kitchen window. Drag stacks between the backpack and the pantry, like the chest (`transfer pack <n> pantry <n>`). You must stand at the kitchen.
+- **Mice.** Pantry food never counts toward the 8 stored food that attracts mice, and mice never eat it.
