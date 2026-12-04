@@ -3553,7 +3553,7 @@ def end_turn(
     from mine import player_floor
     here_area = player_area(state, player)
     here_floor = player_floor(state, player) if here_area == AREA_MINE else None
-    here = describe_place_where(here_area, *player_where(state, player), floor=here_floor)
+    here = describe_place_where(here_area, *player_where(state, player), floor=here_floor, state=state)
     import eventlog
     try:
         projected_wake = preview_wake_energy(state, player, rules)
@@ -5333,7 +5333,7 @@ def _collect_rest_outcomes(state: dict, rules: dict, crops: dict) -> list[dict]:
         area = player_area(state, name)
         prow, pcol = player_where(state, name)
         floor = player_floor(state, name) if area == AREA_MINE else None
-        where = describe_place_where(area, prow, pcol, floor=floor)
+        where = describe_place_where(area, prow, pcol, floor=floor, state=state)
         in_cabin = is_player_in_cabin(state, name)
         in_mine = area == AREA_MINE
         in_bag = sleeps_in_sleeping_bag(state, name, rules)
@@ -5374,7 +5374,7 @@ def _collect_rest_outcomes(state: dict, rules: dict, crops: dict) -> list[dict]:
             wake_area, wr, wc, wfloor = wake_place_after_mine_passout(
                 state, rules, season_changed=next_season_changed
             )
-            wake_at = describe_place_where(wake_area, wr, wc, floor=wfloor)
+            wake_at = describe_place_where(wake_area, wr, wc, floor=wfloor, state=state)
             note = (
                 f"{display_name(name)} passed out in the mine and wakes {wake_at} "
                 f"with {energy} energy."

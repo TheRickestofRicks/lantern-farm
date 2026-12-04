@@ -13143,6 +13143,27 @@ class MainRoundCreationInventoryAndSkills(unittest.TestCase):
         self.assertEqual(stack_count(pack_of(self.state, P1), "runestone_ore"), 1)
         self.assertEqual(self.state["players"][P1]["energy"], energy - 5)
 
+    def test_crafting_runestones_gives_five_magic_xp_each(self):
+        # LUM-127: making runestones should give 5 Magic XP per runestone.
+        from creation import build_table, table_is_built
+        from inventory import add_to_pack
+        from xp import player_xp_map
+
+        inside(self.state, P1, "table")
+        if not table_is_built(self.state):
+            ok, msg = build_table(self.state, P1, self.rules)
+            self.assertTrue(ok, msg)
+        add_to_pack(self.state, P1, "runestone_ore", 3)
+        before = int(player_xp_map(self.state, P1).get("magic") or 0)
+        ok, msg = do_action(self.state, self.crops, "craft runestone", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertIn("+5 Magic XP", msg)
+        self.assertEqual(int(player_xp_map(self.state, P1).get("magic") or 0), before + 5)
+        ok, msg = do_action(self.state, self.crops, "craft runestone 2", player=P1, rules=self.rules)
+        if ok:
+            self.assertIn("+10 Magic XP", msg)
+            self.assertEqual(int(player_xp_map(self.state, P1).get("magic") or 0), before + 15)
+
     def test_hiking_boots_cost_four_in_the_hills_and_nimble_subtracts_one(self):
         from inventory import add_to_pack
         from gear import HIKING_BOOTS, equip_from_pack, gear_of, SLOT_BOOTS, SLOT_HANDS
@@ -15219,6 +15240,19 @@ class CabinBeds20261202(unittest.TestCase):
         self.assertEqual(payload["bed"]["kind"], "double")
         self.assertNotIn("build double bed", payload.get("actions") or [])
         self.assertEqual(payload["view_tiles"][0][0].get("bed_kind"), "double")
+
+
+    def test_ready_for_bed_log_names_the_single_beds(self):
+        # LUM-128: the end-turn log said "at the double bed" on a farm with single beds.
+        inside(self.state, P1, "bed")
+        inside(self.state, P2, "bed")
+        ok, msg = do_action(self.state, self.crops, "end turn", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        ok, msg = do_action(self.state, self.crops, "end turn", player=P2, rules=self.rules)
+        self.assertTrue(ok, msg)
+        log_text = " ".join(str(e.get("text") or "") for e in (self.state.get("log") or []))
+        self.assertIn("ready for bed at the single beds", log_text)
+        self.assertNotIn("double bed", log_text)
 
 
 class TimeMechanics(unittest.TestCase):
