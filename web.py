@@ -1762,6 +1762,7 @@ PAGE = r"""<!DOCTYPE html>
     function displayName(id) { return PLAYER_NAMES[id] || cap(id); }
     let selected = null;
     let lastSig = "";
+    let lastBanner = null;
     let lastData = null;
     let plantPick = null; /* {kinds, index} while choosing a seed */
     let endConfirm = false;
@@ -5358,8 +5359,15 @@ PAGE = r"""<!DOCTYPE html>
         if (sig !== lastSig) {
           lastSig = sig;
           pendingNoteAction = "end";
+          // The poll redraws the farm whenever the save changes (a step, for example).
+          // Only swap the green toast for the banner when the banner text itself changed,
+          // so your last action (and its highlight) stays until something new happens.
           if (Object.prototype.hasOwnProperty.call(data, "banner")) {
-            showToast(data.banner || "", true);
+            const banner = data.banner || "";
+            if (banner !== lastBanner) {
+              lastBanner = banner;
+              showToast(banner, true);
+            }
           }
           try {
             render(data);

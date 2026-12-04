@@ -20216,6 +20216,43 @@ class KitchenCraftingWindow(unittest.TestCase):
         self.assertEqual(self.state["pluck_seq"], 0)
 
 
+class BannerToastPersistsAcrossSteps(unittest.TestCase):
+    """t5627u: a poll redraw (a step) must not wipe the green last-action toast."""
+
+    def test_poll_keeps_last_action_until_banner_changes(self):
+        import shutil
+        import subprocess
+        import web
+
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is not installed")
+        crops = load_crops()
+        rules = load_rules()
+        state = fresh_state(crops, weather_seed=1, rules=rules)
+        payload = web.api_payload(state, crops, player=P1)
+        html = web.render_page(viewer=P1)
+        runner = Path(__file__).resolve().parent / "tests" / "banner-toast.test.js"
+        jsdom_root = Path(tempfile.gettempdir()) / "lantern-farm-jsdom"
+        if not (jsdom_root / "node_modules" / "jsdom").exists():
+            self.skipTest("jsdom is not installed")
+        with tempfile.TemporaryDirectory(prefix="lantern-banner-jsdom-") as tmp:
+            tmp = Path(tmp)
+            (tmp / "payload.json").write_text(json.dumps(payload), encoding="utf-8")
+            (tmp / "page.html").write_text(html, encoding="utf-8")
+            env = dict(os.environ)
+            env["NODE_PATH"] = str(jsdom_root / "node_modules")
+            proc = subprocess.run(
+                [node, str(runner), str(tmp / "payload.json"), str(tmp / "page.html")],
+                cwd=tmp, capture_output=True, text=True, env=env, timeout=60,
+            )
+        self.assertEqual(proc.returncode, 0, proc.stdout + "\n" + proc.stderr)
+        data = json.loads(proc.stdout.strip().splitlines()[-1])
+        self.assertEqual(data["afterLoad"], "Lumen: hello there. Your turn.")
+        self.assertEqual(data["afterStep"], "Player 1 walks to row 2 col 2.")
+        self.assertEqual(data["afterNewBanner"], "Lumen: new note. Your turn.")
+
+
 class PorchLight(unittest.TestCase):
     """LUM-132: porch lantern, softened homesickness, and the Lantern's Beckon."""
 
