@@ -3072,6 +3072,7 @@ class ArtPackAndPage(unittest.TestCase):
             "watering_can_copper", "watering_can_iron", "watering_can_gold",
             "axe_copper", "axe_iron", "axe_gold",
             "pickaxe_copper", "pickaxe_iron", "pickaxe_gold",
+            "shovel_copper", "shovel_iron", "shovel_gold",
             "leather_boots", "hiking_boots", "green_hoodie", "blue_sweater",
             "quartz", "runestone_ore", "runestone", "goo", "sleeping_bag",
             "chestnut", "acorn", "maple_seed", "roasted_chestnuts",
