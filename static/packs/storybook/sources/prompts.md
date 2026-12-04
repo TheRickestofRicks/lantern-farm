@@ -314,7 +314,11 @@ magenta), the cabin floor, the cellar cobblestone, and the mine ladder overlays
   descending into a dark opening, and a short handrail, centered and inset so
   the cabin floor stays visible around it. Subject on magenta; no floor painted
   in the overlay.
-- **cellar_stairs** — Stairs up, used on cellar row 1 col 3. A compact wooden
-  flight rising toward a ceiling opening, warm light spilling down from the
-  cabin, a simple handrail, centered and inset so the cobblestone stays visible
-  around it. Subject on magenta; no cobblestone painted in the overlay.
+- **cellar_stairs** — Stairs up, used on cellar row 1 col 3. A first top-down
+  painting read as stairs going down, so it was redrawn as a three-quarter
+  side view: a compact wooden flight with visible risers and a handrail, the
+  bottom step planted low, climbing toward a rectangular ceiling hatch with
+  warm cabin light and a glimpse of floorboards above. The first painting is
+  kept as `originals/cellar_stairs_pre-redo.jpg`. Centered and inset so the
+  cobblestone stays visible around it. Subject on magenta; no cobblestone
+  painted in the overlay.
