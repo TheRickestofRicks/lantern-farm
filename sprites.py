@@ -165,7 +165,10 @@ def sprite_key(tile: dict, weather: str | None = None, row: int | None = None, c
         if tile.get("drop"):
             key += "_drop_" + str(tile.get("drop"))
         return key
-    if typ in {"cabin_floor", "cabin_bed", "cabin_chest", "cabin_table", "cabin_fireplace", "cabin_door", "cabin_kitchen"}:
+    if typ in {"cellar_floor", "cellar_stairs"}:
+        kind = typ[len("cellar_"):]
+        return f"cellar_interior_{kind}"
+    if typ in {"cabin_floor", "cabin_bed", "cabin_chest", "cabin_table", "cabin_fireplace", "cabin_door", "cabin_kitchen", "cabin_stairs"}:
         kind = typ[len("cabin_"):]
         on = str(tile.get("floor_kind") or "").strip().lower()
         on = f"_on_{on}" if on in TREE_KINDS else ""
@@ -355,6 +358,9 @@ def parse_sprite_key(key: str) -> dict:
     interior = _parse_cabin_interior_sprite_key(key)
     if interior:
         return interior
+    cellar = _parse_cellar_interior_sprite_key(key)
+    if cellar:
+        return cellar
     if key == "cabin" or key.startswith("cabin_"):
         weather = "sun"
         fire = False
@@ -1773,7 +1779,7 @@ def _parse_cabin_interior_sprite_key(key: str) -> dict | None:
     if rest.endswith("_single"):
         rest = rest[: -len("_single")]
         stage = "single"
-    if rest not in {"floor", "bed", "chest", "fireplace", "door", "kitchen", "table"}:
+    if rest not in {"floor", "bed", "chest", "fireplace", "door", "kitchen", "table", "stairs"}:
         return None
     info = {"kind": "cabin_interior", "tile": rest, "fire": fire}
     if tier:
@@ -1783,6 +1789,64 @@ def _parse_cabin_interior_sprite_key(key: str) -> dict | None:
     if floor_kind:
         info["floor_kind"] = floor_kind
     return info
+
+
+def _parse_cellar_interior_sprite_key(key: str) -> dict | None:
+    if not key.startswith("cellar_interior_"):
+        return None
+    rest = key[len("cellar_interior_"):]
+    if rest not in {"floor", "stairs"}:
+        return None
+    return {"kind": "cellar_interior", "tile": rest}
+
+
+def _cellar_floor_ground() -> str:
+    # Classic placeholder: simple cobbles on a warm earth fill.
+    stones = []
+    layout = [
+        (8, 6, 28, 22), (42, 8, 30, 24), (80, 5, 26, 20), (114, 10, 32, 22),
+        (6, 36, 24, 20), (36, 38, 34, 24), (76, 34, 28, 22), (112, 40, 30, 20),
+        (10, 66, 30, 24), (46, 68, 26, 20), (80, 64, 32, 24), (118, 70, 26, 20),
+        (8, 98, 28, 22), (42, 96, 30, 24), (78, 100, 28, 20), (114, 98, 32, 22),
+        (12, 128, 32, 22), (50, 126, 28, 24), (86, 130, 30, 20), (122, 128, 26, 22),
+    ]
+    fills = ("#8a7a62", "#7a6a54", "#94866c", "#6e5e48", "#86785e")
+    for i, (x, y, w, h) in enumerate(layout):
+        fill = fills[i % len(fills)]
+        stones.append(
+            f'  <ellipse cx="{x + w/2:.0f}" cy="{y + h/2:.0f}" rx="{w/2:.0f}" ry="{h/2:.0f}" '
+            f'fill="{fill}" stroke="#4a3c2c" stroke-width="1.2"/>'
+        )
+    return (
+        '  <rect width="160" height="160" fill="#5a4a38"/>\n'
+        + "\n".join(stones)
+        + "\n"
+    )
+
+
+def _cellar_stairs_overlay(going: str = "up") -> str:
+    label = "UP" if going == "up" else "DOWN"
+    return (
+        '  <rect x="44" y="18" width="72" height="124" rx="4" fill="#3a3026" stroke="#2a2018" stroke-width="2"/>\n'
+        '  <rect x="50" y="28" width="60" height="16" fill="#6a5a44"/>\n'
+        '  <rect x="54" y="48" width="52" height="16" fill="#5e4e3a"/>\n'
+        '  <rect x="58" y="68" width="44" height="16" fill="#524232"/>\n'
+        '  <rect x="62" y="88" width="36" height="16" fill="#463628"/>\n'
+        '  <rect x="66" y="108" width="28" height="16" fill="#3a2c20"/>\n'
+        f'  <text x="80" y="150" text-anchor="middle" font-size="11" fill="#d8c8a8">{label}</text>\n'
+    )
+
+
+def _cabin_stairs_overlay() -> str:
+    return _cellar_stairs_overlay("down")
+
+
+def svg_cellar_interior(info: dict) -> str:
+    tile = (info or {}).get("tile") or "floor"
+    body = _cellar_floor_ground()
+    if tile == "stairs":
+        body += _cellar_stairs_overlay("up")
+    return _svg(body)
 
 
 def _cabin_floor_ground() -> str:
@@ -2010,6 +2074,8 @@ def svg_for_key(key: str) -> str:
         return svg_mine_tile(info)
     if kind == "cabin_interior":
         return svg_cabin_interior(info)
+    if kind == "cellar_interior":
+        return svg_cellar_interior(info)
     if kind == "cabin":
         return svg_cabin(info.get("weather") or "sun", fire=bool(info.get("fire")))
     if kind == "unknown":

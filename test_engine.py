@@ -150,7 +150,10 @@ def inside(state, player, kind="door"):
         "bed": CABIN_BED,
         "table": CABIN_TABLE,
         "floor": (2, 2),
-        "display": (1, 3),
+        "display": (1, 3),  # cellar stairs site (kept for older tests)
+        "stairs": (1, 3),
+        "cellar_site": (1, 3),
+        "display_case": (3, 3),
     }
     row, col = spots[kind]
     set_player_place(state, player, AREA_CABIN, row, col)
@@ -9483,7 +9486,7 @@ class CabinInterior(unittest.TestCase):
         self.assertIn("cabin_chest", types)
         self.assertIn("cabin_kitchen", types)
         self.assertIn("cabin_fireplace", types)
-        self.assertEqual(payload["view_tiles"][0][2]["type"], "cabin_floor")  # reserved display
+        self.assertEqual(payload["view_tiles"][0][2]["type"], "cabin_floor")  # cellar site until built
         inside(self.state, P1, "kitchen")
         payload = web.api_payload(self.state, self.crops, player=P1)
         self.assertTrue(payload.get("at_kitchen"))
@@ -19458,3 +19461,236 @@ class RecipeGaps20261203(unittest.TestCase):
         self.assertTrue(payload.get("ok"))
         # The broken path reopened crops.json thousands of times. A few dozen leftover load_crops() calls are fine.
         self.assertLess(reads["n"], 100, f"crops.json was read {reads['n']} times during one payload")
+
+
+
+class CabinCellar20261203(unittest.TestCase):
+    """Cabin cellar room and stairs (LUM-114, 2026-12-03)."""
+
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = load_rules()
+        self.state = fresh_state(self.crops, weather_seed=1, rules=self.rules)
+        self.state["current_player"] = P1
+        ensure_test_chest(self.state, self.rules)
+        self.state["players"][P1]["energy"] = 100
+
+    def _act(self, cmd, player=P1):
+        return do_action(self.state, self.crops, cmd, player=player, rules=self.rules)
+
+    def _stock_build(self, player=P1):
+        give_item(self.state, "wood", 8, player=player)
+        give_item(self.state, "stone", 16, player=player)
+
+    def test_fresh_and_migrated_farms_start_with_no_cellar(self):
+        from cellar import cellar_is_built, migrate_cellar, BUILT_KEY
+        from cabin import cabin_tile_kind, describe_cabin_tile
+
+        self.assertFalse(cellar_is_built(self.state))
+        self.assertEqual(self.state.get(BUILT_KEY), False)
+        self.assertEqual(cabin_tile_kind(1, 3, self.state), "floor")
+        text = describe_cabin_tile(self.state, 1, 3).lower()
+        self.assertIn("cellar", text)
+        self.assertIn("8 wood", text)
+        self.assertIn("16 stone", text)
+
+        old = {"players": {}, "day": 1}
+        self.assertTrue(migrate_cellar(old))
+        self.assertFalse(cellar_is_built(old))
+        self.assertFalse(migrate_cellar(old))
+
+    def test_building_the_cellar_needs_eight_wood_sixteen_stone_and_the_tile(self):
+        from cellar import cellar_is_built
+        from cabin import cabin_tile_kind
+        from inventory import pack_of, wood_stack_count, stack_count
+        from engine import format_legal_action
+
+        inside(self.state, P1, "stairs")
+        legal = legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertIn("build cellar", legal)
+        self.assertNotIn("enter cellar", legal)
+        desc = format_legal_action("build cellar", self.state, self.crops, P1, self.rules)
+        self.assertIn("8", desc)
+        self.assertIn("wood", desc.lower())
+        self.assertIn("16", desc)
+        self.assertIn("stone", desc.lower())
+        self.assertIn("25", desc)
+
+        ok, msg = self._act("build cellar")
+        self.assertFalse(ok)
+        self.assertTrue("wood" in msg.lower() or "stone" in msg.lower())
+
+        self._stock_build()
+        inside(self.state, P1, "door")
+        ok, msg = self._act("build cellar")
+        self.assertFalse(ok)
+        self.assertIn("stand", msg.lower())
+
+        inside(self.state, P1, "stairs")
+        energy = int(self.state["players"][P1]["energy"])
+        ok, msg = self._act("build cellar")
+        self.assertTrue(ok, msg)
+        self.assertTrue(cellar_is_built(self.state))
+        self.assertEqual(cabin_tile_kind(1, 3, self.state), "stairs")
+        self.assertEqual(wood_stack_count(pack_of(self.state, P1, self.rules)), 0)
+        self.assertEqual(stack_count(pack_of(self.state, P1, self.rules), "stone"), 0)
+        self.assertEqual(self.state["players"][P1]["energy"], energy - 25)
+        self.assertIn("cobblestone", msg.lower())
+        self.assertNotIn("build cellar", legal_actions(self.state, self.crops, P1, self.rules))
+        self.assertIn("enter cellar", legal_actions(self.state, self.crops, P1, self.rules))
+        ok, msg = self._act("build cellar")
+        self.assertFalse(ok)
+        self.assertIn("already", msg.lower())
+
+    def test_enter_and_leave_cellar_are_free_and_walking_inside_is_free(self):
+        from hills import player_area, AREA_CELLAR, AREA_CABIN
+        from cellar import CELLAR_STAIRS
+        from cabin import CABIN_STAIRS
+        from engine import player_where
+
+        self._stock_build()
+        inside(self.state, P1, "stairs")
+        self.assertTrue(self._act("build cellar")[0])
+        energy = int(self.state["players"][P1]["energy"])
+        ok, msg = self._act("enter cellar")
+        self.assertTrue(ok, msg)
+        self.assertEqual(player_area(self.state, P1), AREA_CELLAR)
+        self.assertEqual(player_where(self.state, P1), CELLAR_STAIRS)
+        self.assertEqual(self.state["players"][P1]["energy"], energy)
+        self.assertIn("leave cellar", legal_actions(self.state, self.crops, P1, self.rules))
+        self.assertNotIn("go town", legal_actions(self.state, self.crops, P1, self.rules))
+        ok, msg = self._act("go town")
+        self.assertFalse(ok)
+        self.assertIn("stairs", msg.lower())
+        ok, msg = self._act("go hills")
+        self.assertFalse(ok)
+        self.assertIn("stairs", msg.lower())
+
+        ok, msg = self._act("move south")
+        self.assertTrue(ok, msg)
+        self.assertEqual(player_where(self.state, P1), (2, 3))
+        self.assertEqual(self.state["players"][P1]["energy"], energy)
+        ok, msg = self._act("leave cellar")
+        self.assertTrue(ok, msg)
+        self.assertEqual(player_area(self.state, P1), AREA_CABIN)
+        self.assertEqual(player_where(self.state, P1), CABIN_STAIRS)
+        self.assertEqual(self.state["players"][P1]["energy"], energy)
+        self.assertIn("walks to the stairs", msg.lower())
+
+    def test_ending_a_turn_in_the_cellar_is_a_cabin_night(self):
+        from hills import player_area, AREA_CABIN, AREA_CELLAR, is_cabin_place
+        from cabin import CABIN_BED
+        from cellar import CELLAR_STAIRS
+        from engine import player_where
+
+        self._stock_build()
+        inside(self.state, P1, "stairs")
+        self.assertTrue(self._act("build cellar")[0])
+        self.assertTrue(self._act("enter cellar")[0])
+        self.assertEqual(player_area(self.state, P1), AREA_CELLAR)
+        self.assertTrue(is_cabin_place(AREA_CELLAR, *CELLAR_STAIRS))
+        self.assertTrue(is_player_in_cabin(self.state, P1))
+        # Other player ends first so dawn can fire.
+        self.state["current_player"] = P2
+        ok, _ = do_action(self.state, self.crops, "end turn", player=P2, rules=self.rules)
+        self.assertTrue(ok)
+        self.state["current_player"] = P1
+        ok, msg = self._act("end turn")
+        self.assertTrue(ok, msg)
+        self.assertEqual(int(self.state["day"]), 2)
+        self.assertEqual(player_area(self.state, P1), AREA_CABIN)
+        self.assertEqual(player_where(self.state, P1), CABIN_BED)
+
+    def test_look_notes_and_web_payload_describe_a_bare_cobblestone_cellar(self):
+        import web
+        from describe import describe_state
+        from sprites import sprite_key, parse_sprite_key, svg_for_key
+
+        notes = describe_state(self.state, self.crops, viewer=P1)
+        self.assertIn("build cellar", notes)
+        self.assertIn("8 wood and 16 stone", notes)
+        self.assertIn("bare cobblestone", notes.lower())
+        self.assertIn("row 3 col 3", notes)
+
+        self._stock_build()
+        inside(self.state, P1, "stairs")
+        self.assertTrue(self._act("build cellar")[0])
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        self.assertTrue((payload.get("cellar") or {}).get("built"))
+        self.assertEqual(payload["view_tiles"][0][2]["type"], "cabin_stairs")
+        self.assertTrue(self._act("enter cellar")[0])
+        payload = web.api_payload(self.state, self.crops, player=P1)
+        self.assertTrue(payload.get("in_cellar"))
+        types = [tile["type"] for row in payload["view_tiles"] for tile in row]
+        self.assertIn("cellar_stairs", types)
+        self.assertIn("cellar_floor", types)
+        self.assertEqual(types.count("cellar_floor"), 8)
+        look = payload.get("look") or ""
+        self.assertIn("cobblestone", look.lower())
+        self.assertIn("leave cellar", payload.get("actions") or [])
+
+        key = sprite_key({"type": "cellar_floor"})
+        self.assertEqual(key, "cellar_interior_floor")
+        self.assertEqual(parse_sprite_key(key)["kind"], "cellar_interior")
+        self.assertIn("<svg", svg_for_key(key))
+        stair_key = sprite_key({"type": "cellar_stairs"})
+        self.assertEqual(stair_key, "cellar_interior_stairs")
+        self.assertIn("<svg", svg_for_key(stair_key))
+        self.assertIn("<svg", svg_for_key("cabin_interior_stairs"))
+
+    def test_storybook_cellar_floor_and_roasted_chestnuts_sprites(self):
+        import hashlib
+        from packs import PACKS_ROOT, load_manifest, layers_for_key
+        from sprites import sprite_key
+
+        man = load_manifest("storybook")
+        self.assertEqual(man["grounds"]["cellar_floor"], "grounds/cellar_floor.png")
+        floor = PACKS_ROOT / "storybook" / "grounds" / "cellar_floor.png"
+        self.assertTrue(floor.is_file())
+        import struct
+        data = floor.read_bytes()
+        self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+        pos = 8
+        idats = []
+        width = height = color = None
+        while pos + 8 <= len(data):
+            length, typ = struct.unpack(">I4s", data[pos:pos + 8])
+            chunk = data[pos + 8:pos + 8 + length]
+            if typ == b"IHDR":
+                width, height, _bit, color = struct.unpack(">IIBB", chunk[:10])
+            elif typ == b"IDAT":
+                idats.append(chunk)
+            elif typ == b"IEND":
+                break
+            pos += 12 + length
+        self.assertEqual((width, height), (512, 512))
+        self.assertEqual(color, 2)  # RGB ground, no alpha
+
+        layers = layers_for_key(sprite_key({"type": "cellar_floor"}), man)
+        self.assertEqual(layers[0]["file"], "grounds/cellar_floor.png")
+        stair_layers = layers_for_key(sprite_key({"type": "cellar_stairs"}), man)
+        self.assertEqual(stair_layers[0]["file"], "grounds/cellar_floor.png")
+
+        dish = "roasted_chestnuts"
+        self.assertEqual(man["items"][dish], f"items/{dish}.png")
+        path = PACKS_ROOT / "storybook" / "items" / f"{dish}.png"
+        pot = PACKS_ROOT / "storybook" / "items" / "roasted_potatoes.png"
+        self.assertTrue(path.is_file())
+        self.assertNotEqual(
+            hashlib.sha1(path.read_bytes()).hexdigest(),
+            hashlib.sha1(pot.read_bytes()).hexdigest(),
+        )
+        data = path.read_bytes()
+        self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+        pos = 8
+        width = height = color = None
+        while pos + 8 <= len(data):
+            length, typ = struct.unpack(">I4s", data[pos:pos + 8])
+            chunk = data[pos + 8:pos + 8 + length]
+            if typ == b"IHDR":
+                width, height, _bit, color = struct.unpack(">IIBB", chunk[:10])
+            elif typ == b"IEND":
+                break
+            pos += 12 + length
+        self.assertEqual((width, height), (512, 512), dish)
+        self.assertEqual(color, 6, dish)  # RGBA icon

@@ -9,8 +9,9 @@ AREA_FARM = "farm"
 AREA_HILLS = "hills"
 AREA_MINE = "mine"
 AREA_CABIN = "cabin"
+AREA_CELLAR = "cellar"
 AREA_TOWN = "town"
-AREAS = (AREA_FARM, AREA_HILLS, AREA_MINE, AREA_CABIN, AREA_TOWN)
+AREAS = (AREA_FARM, AREA_HILLS, AREA_MINE, AREA_CABIN, AREA_CELLAR, AREA_TOWN)
 
 HILLS_ROWS = 3
 HILLS_COLS = 3
@@ -131,7 +132,7 @@ def is_cabin_place(area: str | None, row: int, col: int) -> bool:
     from engine import CABIN_ROW, CABIN_COL
 
     area = normalize_area(area)
-    if area == AREA_CABIN:
+    if area == AREA_CABIN or area == AREA_CELLAR:
         return True
     return area == AREA_FARM and int(row) == CABIN_ROW and int(col) == CABIN_COL
 
@@ -1026,8 +1027,8 @@ def path_places(src_area: str, src: tuple[int, int], dest_area: str, dest: tuple
     dest_area = normalize_area(dest_area)
     if src_area == AREA_MINE or dest_area == AREA_MINE:
         return []
-    if src_area == AREA_CABIN or dest_area == AREA_CABIN:
-        # Enter and leave the interior through the door; don't path across it.
+    if src_area == AREA_CABIN or dest_area == AREA_CABIN or src_area == AREA_CELLAR or dest_area == AREA_CELLAR:
+        # Enter and leave the interior through the door (or cellar stairs); don't path across it.
         return []
     if src_area == dest_area:
         return [(src_area, r, c) for r, c in path_steps(src, dest)]
@@ -1103,6 +1104,8 @@ def area_title(area: str | None, floor: int | None = None) -> str:
         return "the mine"
     if area == AREA_CABIN:
         return "the cabin"
+    if area == AREA_CELLAR:
+        return "the cellar"
     if area == AREA_TOWN:
         return "the market town"
     return "the farm"
@@ -1115,6 +1118,9 @@ def describe_place(area: str, row: int, col: int, floor: int | None = None, stat
     if area == AREA_CABIN:
         from cabin import describe_cabin_place
         return describe_cabin_place(row, col, state)
+    if area == AREA_CELLAR:
+        from cellar import describe_cellar_place
+        return describe_cellar_place(row, col, state)
     if is_cabin_place(area, row, col):
         return f"the cabin, row {int(row)} col {int(col)}"
     here = position_name(row, col)
@@ -1147,6 +1153,9 @@ def describe_where(area: str, row: int, col: int, floor: int | None = None, stat
     if area == AREA_CABIN:
         from cabin import describe_cabin_where
         return describe_cabin_where(row, col, state)
+    if area == AREA_CELLAR:
+        from cellar import describe_cellar_where
+        return describe_cellar_where(row, col, state)
     if is_cabin_place(area, row, col):
         return f"in the cabin, row {int(row)} col {int(col)}"
     here = position_name(row, col)
@@ -1359,6 +1368,8 @@ def exit_summary(area: str) -> str:
         return "Climb up the shaft to the entrance, then walk home from the hills."
     if area == AREA_CABIN:
         return "Leave through the door at bottom-left (row 3 col 1) to step back onto the farm cabin tile."
+    if area == AREA_CELLAR:
+        return "Climb the stairs at row 1 col 3 to return to the cabin."
     if area == AREA_TOWN:
         return (
             "Walk west from the town entrance (row 1 col 1) to return to the cabin. "
@@ -1388,10 +1399,19 @@ def elsewhere_lines(state: dict, viewer: str | None, crops: dict | None = None) 
         lines.append("  " + mine_summary(state))
     elif view_area == AREA_CABIN:
         from cabin import cabin_summary
+        from cellar import cellar_is_built, cellar_summary
         lines.append("  " + farm_summary(state, crops))
         lines.append("  " + hills_summary(state))
         lines.append("  " + town_summary(state))
         lines.append("  " + cabin_summary(state))
+        if cellar_is_built(state):
+            lines.append("  " + cellar_summary(state))
+    elif view_area == AREA_CELLAR:
+        from cellar import cellar_summary
+        from cabin import cabin_summary
+        lines.append("  " + cellar_summary(state))
+        lines.append("  " + cabin_summary(state))
+        lines.append("  " + farm_summary(state, crops))
     elif view_area == _TOWN:
         lines.append("  " + farm_summary(state, crops))
         lines.append("  " + hills_summary(state))

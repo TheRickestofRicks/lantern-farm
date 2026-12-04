@@ -274,12 +274,12 @@ def step_energy_for(
 
     Walking inside the cabin is always free. Nimble and Travel do not change that.
     """
-    from hills import AREA_CABIN, normalize_area
+    from hills import AREA_CABIN, AREA_CELLAR, normalize_area
     from gear import move_step_cost
 
     rules = rules or load_rules()
     area = normalize_area(area) if area else ""
-    if area == AREA_CABIN:
+    if area == AREA_CABIN or area == AREA_CELLAR:
         return 0
     base = step_energy(rules)
     if not state or not player:
@@ -2551,7 +2551,7 @@ def farm_action_refused(state: dict, player: str | None, verb: str) -> str | Non
     """Farm plot work is only for farm tiles. Refuse politely in the hills or mine."""
     if not player:
         return None
-    from hills import player_area, AREA_FARM, AREA_HILLS, AREA_MINE, AREA_CABIN
+    from hills import player_area, AREA_FARM, AREA_HILLS, AREA_MINE, AREA_CABIN, AREA_CELLAR
     area = player_area(state, player)
     if area == AREA_FARM:
         return None
@@ -2568,6 +2568,8 @@ def farm_action_refused(state: dict, player: str | None, verb: str) -> str | Non
         where = "in the mine"
     elif area == AREA_CABIN:
         where = "in the cabin"
+    elif area == AREA_CELLAR:
+        where = "in the cellar"
     else:
         where = "here"
     word = verb if verb != "pluck" else "pluck"
@@ -2663,6 +2665,7 @@ def fresh_state(crops: dict | None = None, weather_seed: int | None = None, rule
         "migrated_runner_from": True,
         "discovered_recipes": ["strawberry_jam", "kabocha_soup"],
         "chest_built": False,
+        "cellar_built": False,
         "starting_goods_placed": False,
         "bed_kind": "single",
     }
@@ -2673,6 +2676,8 @@ def fresh_state(crops: dict | None = None, weather_seed: int | None = None, rule
     migrate_hills(state, rules)
     from town import migrate_town
     migrate_town(state, rules)
+    from cellar import migrate_cellar
+    migrate_cellar(state)
     # A new farm has nothing from before the Magic skill to catch up, so it starts marked as
     # migrated. Otherwise the first read (web payload) would add the flag to the save.
     from xp import migrate_magic
@@ -3284,6 +3289,9 @@ def migrate_state(state: dict, rules: dict | None = None) -> bool:
         changed = True
     from beds import migrate_bed
     if migrate_bed(state):
+        changed = True
+    from cellar import migrate_cellar
+    if migrate_cellar(state):
         changed = True
     if ensure_discovered_recipes(state, rules):
         changed = True
@@ -5616,10 +5624,12 @@ def move_one(state: dict, player: str, direction: str, rules: dict | None = None
         return True, msg
     dest = (row + delta[0], col + delta[1])
     if not in_bounds(*dest):
-        from hills import AREA_MINE
+        from hills import AREA_MINE, AREA_CELLAR
         from hills import AREA_TOWN as _TOWN
         if area == AREA_CABIN:
             return False, "There's no path that way. Leave through the door at bottom-left."
+        if area == AREA_CELLAR:
+            return False, "There's no path that way. Climb the stairs at row 1 col 3 to return to the cabin."
         if area == AREA_FARM and canonical == "up":
             return False, "There's no farm that way. Walk north from the cabin to reach the hills."
         if area == AREA_FARM and canonical == "right":
@@ -5688,10 +5698,14 @@ def go_cabin(state: dict, player: str, rules: dict | None = None) -> tuple[bool,
     )
     src = player_where(state, player)
     area = player_area(state, player)
-    from hills import AREA_MINE
+    from hills import AREA_MINE, AREA_CELLAR
     if area == AREA_MINE:
         return False, (
             "Leave the mine first. Climb up to the entrance, then walk home."
+        )
+    if area == AREA_CELLAR:
+        return False, (
+            "Climb the cellar stairs first to return to the cabin."
         )
     if is_cabin_place(area, *src):
         return True, f"{display_name(player)} is already {describe_area_where(area, *src, state=state)}."
@@ -5722,7 +5736,7 @@ def go_town(state: dict, player: str, rules: dict | None = None) -> tuple[bool, 
     rules = rules or load_rules()
     from hills import (
         player_area, path_places, set_player_place, is_cabin_place,
-        describe_where as describe_area_where, AREA_FARM, AREA_CABIN, AREA_MINE, AREA_TOWN,
+        describe_where as describe_area_where, AREA_FARM, AREA_CABIN, AREA_CELLAR, AREA_MINE, AREA_TOWN,
     )
     from town import TOWN_ENTRANCE
     src = player_where(state, player)
@@ -5734,6 +5748,10 @@ def go_town(state: dict, player: str, rules: dict | None = None) -> tuple[bool, 
     if area == AREA_CABIN:
         return False, (
             "Leave the cabin first. Step out through the door, then walk east into town."
+        )
+    if area == AREA_CELLAR:
+        return False, (
+            "Climb the cellar stairs and leave the cabin first, then walk east into town."
         )
     if area == AREA_TOWN:
         return True, f"{display_name(player)} is already {describe_area_where(area, *src, state=state)}."
@@ -5764,7 +5782,7 @@ def go_town(state: dict, player: str, rules: dict | None = None) -> tuple[bool, 
 def go_town_feature(state: dict, player: str, feature: str, rules: dict | None = None) -> tuple[bool, str]:
     """Walk to the stall, store, or forge. From outside town, go via the entrance."""
     rules = rules or load_rules()
-    from hills import player_area, path_places, set_player_place, AREA_TOWN, AREA_CABIN, AREA_MINE
+    from hills import player_area, path_places, set_player_place, AREA_TOWN, AREA_CABIN, AREA_CELLAR, AREA_MINE
     from town import TOWN_STALL, TOWN_STORE, TOWN_FORGE, TOWN_ENTRANCE
     from hills import describe_place as describe_area_place
     dest = {"stall": TOWN_STALL, "store": TOWN_STORE, "forge": TOWN_FORGE}[feature]
@@ -5774,6 +5792,8 @@ def go_town_feature(state: dict, player: str, feature: str, rules: dict | None =
         return False, "Leave the mine first, then walk to town."
     if area == AREA_CABIN:
         return False, "Leave the cabin first, then walk east into town."
+    if area == AREA_CELLAR:
+        return False, "Climb the cellar stairs and leave the cabin first, then walk east into town."
     if area == AREA_TOWN and here == dest:
         return True, f"{display_name(player)} is already at the {feature}."
     if area != AREA_TOWN:
@@ -5825,7 +5845,7 @@ def do_move_command(
     if words and words[0] in {"cabin", "home", "house"}:
         return go_cabin(state, player, rules)
     if words and words[0] in {"hills", "hill"}:
-        from hills import player_area, is_cabin_place, AREA_HILLS, AREA_CABIN
+        from hills import player_area, is_cabin_place, AREA_HILLS, AREA_CABIN, AREA_CELLAR
         area = player_area(state, player)
         here = player_where(state, player)
         if area == AREA_HILLS:
@@ -5833,6 +5853,10 @@ def do_move_command(
         if area == AREA_CABIN:
             return False, (
                 "Leave the cabin first. Step out through the door, then walk north into the hills."
+            )
+        if area == AREA_CELLAR:
+            return False, (
+                "Climb the cellar stairs and leave the cabin first, then walk north into the hills."
             )
         if not is_cabin_place(area, *here):
             return False, "Walk to the cabin first, then go north into the hills."
@@ -7071,7 +7095,7 @@ def legal_actions(
     actions: list[str] = []
     from hills import (
         player_area, area_crossing, path_places, is_cabin_place,
-        AREA_FARM, AREA_HILLS, AREA_MINE, AREA_CABIN, AREA_TOWN, iter_hills_tiles, get_hills_tile,
+        AREA_FARM, AREA_HILLS, AREA_MINE, AREA_CABIN, AREA_CELLAR, AREA_TOWN, iter_hills_tiles, get_hills_tile,
         has_grown_tree, has_forage, hills_tiles, is_mine_entrance_tile,
         finish_pending_tree_growth,
     )
@@ -7085,6 +7109,7 @@ def legal_actions(
         iter_cabin_tiles, is_farm_cabin_tile, player_at_cabin_tile, is_cabin_interior,
         cabin_tile_kind,
     )
+    from cellar import iter_cellar_tiles
     from mine import (
         player_floor, iter_mine_tiles, get_mine_tile, tool_action_cost,
         pickaxe_unlocked, pickaxe_in_world, pickaxe_price, tool_tier,
@@ -7094,7 +7119,7 @@ def legal_actions(
     area = player_area(state, actor) if actor else AREA_FARM
     floor = player_floor(state, actor) if actor and area == AREA_MINE else None
     step = step_energy_for(state, actor, area, rules)
-    step_here = 0 if area == AREA_CABIN else step
+    step_here = 0 if area in {AREA_CABIN, AREA_CELLAR} else step
     for direction, delta in MOVE_DELTA.items():
         crossing = area_crossing(area, here[0], here[1], direction)
         if crossing:
@@ -7125,6 +7150,8 @@ def legal_actions(
         tile_iter = iter_mine_tiles(state, floor, rules)
     elif area == AREA_CABIN:
         tile_iter = iter_cabin_tiles(state)
+    elif area == AREA_CELLAR:
+        tile_iter = iter_cellar_tiles(state)
     elif area == AREA_TOWN:
         tile_iter = iter_town_tiles(state)
     else:
@@ -7132,7 +7159,7 @@ def legal_actions(
     for r, c, tile in tile_iter:
         if (r, c) == here:
             continue
-        walk = 0 if area == AREA_CABIN else path_cost(here, (r, c), rules)
+        walk = 0 if area in {AREA_CABIN, AREA_CELLAR} else path_cost(here, (r, c), rules)
         if energy >= walk:
             actions.append(f"move to {r} {c}")
     r, c = here
@@ -7175,6 +7202,10 @@ def legal_actions(
     elif area == AREA_CABIN:
         from cabin import get_cabin_tile
         tile = get_cabin_tile(state, r, c)
+        tile_type = tile.get("type")
+    elif area == AREA_CELLAR:
+        from cellar import get_cellar_tile
+        tile = get_cellar_tile(state, r, c)
         tile_type = tile.get("type")
     elif area == AREA_TOWN:
         from town import get_town_tile
@@ -7383,6 +7414,17 @@ def legal_actions(
         for _fk in FLOOR_KINDS:
             if _fk != cabin_floor_kind(state) and stack_count(_pack, f"{_fk}_wood") >= 1:
                 actions.append(f"lay {_fk} floor")
+    from cellar import (
+        cellar_is_built, player_at_build_tile as player_at_cellar_site,
+        is_cellar_interior, player_at_cabin_stairs,
+    )
+    if actor and (not cellar_is_built(state)) and player_at_cellar_site(state, actor, rules):
+        if energy >= energy_cost("build_cellar", rules):
+            actions.append("build cellar")
+    if actor and player_at_cabin_stairs(state, actor, rules):
+        actions.append("enter cellar")
+    if is_cellar_interior(area):
+        actions.append("leave cellar")
     if actor and chest_is_built(state) and player_at_cabin_tile(state, actor, "chest"):
         if next_tier(state, rules) and energy >= energy_cost("upgrade_chest", rules):
             actions.append("upgrade chest")
@@ -8136,6 +8178,15 @@ def action_descriptor(
         from inventory import item_name as inv_item_name
         parts = " and ".join(inv_item_name(k, v, crops, rules, state=state) for k, v in build_cost(rules).items()) or "materials"
         return f"{parts}, {cost_word(energy_cost('build_chest', rules))}"
+    if verb == "build" and args and args[0].lower() == "cellar":
+        from cellar import build_cost as cellar_build_cost
+        from inventory import item_name as inv_item_name
+        parts = " and ".join(inv_item_name(k, v, crops, rules, state=state) for k, v in cellar_build_cost(rules).items()) or "materials"
+        return f"{parts}, {cost_word(energy_cost('build_cellar', rules))}"
+    if verb == "enter" and args and args[0].lower() == "cellar":
+        return "free"
+    if verb == "leave" and args and args[0].lower() == "cellar":
+        return "free"
     if verb == "build" and args and " ".join(args).lower() in {"bed", "single bed", "single beds"}:
         from beds import bed_build_cost
         from inventory import item_name as inv_item_name
@@ -8730,12 +8781,19 @@ def _do_action_core(
             cost_verb = "fuel_fireplace"
     if verb == "enter":
         what = (args[0].lower() if args else "")
-        cost_verb = "enter_cabin" if what in {"cabin", "house", "home"} else "enter_mine"
+        if what in {"cabin", "house", "home"}:
+            cost_verb = "enter_cabin"
+        elif what == "cellar":
+            cost_verb = "enter_cellar"
+        else:
+            cost_verb = "enter_mine"
     elif verb == "leave":
         what = (args[0].lower() if args else "")
-        from hills import player_area as _leave_area, AREA_CABIN as _LEAVE_CABIN
+        from hills import player_area as _leave_area, AREA_CABIN as _LEAVE_CABIN, AREA_CELLAR as _LEAVE_CELLAR
         if what in {"cabin", "house", "home"} or (not what and _leave_area(state, actor) == _LEAVE_CABIN):
             cost_verb = "leave_cabin"
+        elif what == "cellar" or (not what and _leave_area(state, actor) == _LEAVE_CELLAR):
+            cost_verb = "leave_cellar"
         else:
             cost_verb = "climb_up"
     elif verb == "climb" and args and args[0].lower() in {"down", "south"}:
@@ -8756,6 +8814,8 @@ def _do_action_core(
             cost_verb = "upgrade_bed"
         elif what in {"bed", "single bed", "single beds"}:
             cost_verb = "build_bed"
+        elif what == "cellar":
+            cost_verb = "build_cellar"
         else:
             cost_verb = "build_chest"
     elif verb == "upgrade":
@@ -8776,7 +8836,7 @@ def _do_action_core(
         cost_verb = "fish"
     elif verb == "dig":
         cost_verb = "dig_worms"
-    if cost_verb in {"enter_cabin", "leave_cabin"}:
+    if cost_verb in {"enter_cabin", "leave_cabin", "enter_cellar", "leave_cellar"}:
         cost = 0
     elif cost_verb == "fish":
         from fishing import cast_energy
@@ -8891,22 +8951,28 @@ def _do_action_core(
         if what in {"cabin", "house", "home"}:
             from cabin import enter_cabin
             ok, msg = enter_cabin(state, actor, rules)
+        elif what == "cellar":
+            from cellar import enter_cellar
+            ok, msg = enter_cellar(state, actor, rules)
         elif what == "mine":
             from mine import enter_mine
             ok, msg = enter_mine(state, actor, rules)
         else:
-            return False, "Usage: enter cabin   or: enter mine"
+            return False, "Usage: enter cabin, enter cellar, or enter mine"
     elif verb == "leave":
         what = (args[0].lower() if args else "")
-        from hills import player_area, AREA_CABIN, AREA_MINE
+        from hills import player_area, AREA_CABIN, AREA_CELLAR, AREA_MINE
         if what in {"cabin", "house", "home"} or (not what and player_area(state, actor) == AREA_CABIN):
             from cabin import leave_cabin
             ok, msg = leave_cabin(state, actor, rules)
+        elif what == "cellar" or (not what and player_area(state, actor) == AREA_CELLAR):
+            from cellar import leave_cellar
+            ok, msg = leave_cellar(state, actor, rules)
         elif what in {"mine", "mines"} or (not what and player_area(state, actor) == AREA_MINE):
             from mine import leave_mine
             ok, msg = leave_mine(state, actor, rules)
         else:
-            return False, "Usage: leave cabin   or: leave mine"
+            return False, "Usage: leave cabin, leave cellar, or leave mine"
     elif verb == "climb":
         from mine import climb_up, climb_down
         direction = (args[0].lower() if args else "")
@@ -8972,6 +9038,9 @@ def _do_action_core(
         elif what == "chest":
             from chest import build_chest
             ok, msg = build_chest(state, actor, rules, crops)
+        elif what == "cellar":
+            from cellar import build_cellar
+            ok, msg = build_cellar(state, actor, rules, crops)
         elif what in {"double bed", "bed double"}:
             from beds import upgrade_bed
             ok, msg = upgrade_bed(state, actor, rules, crops)
@@ -8979,7 +9048,7 @@ def _do_action_core(
             from beds import build_bed
             ok, msg = build_bed(state, actor, rules, crops)
         else:
-            return False, "Usage: build chest, build table, build bed, or build double bed"
+            return False, "Usage: build chest, build table, build cellar, build bed, or build double bed"
     elif verb == "lay":
         from cabin import lay_floor, parse_floor_kind
         ok, msg = lay_floor(state, actor, parse_floor_kind(args), rules)
@@ -9027,7 +9096,7 @@ def _do_action_core(
     else:
         return (
             False,
-            "Unknown action. Try look, move, go cabin, go town, go north, enter cabin, leave cabin, enter mine, climb, mine, rest, "
+            "Unknown action. Try look, move, go cabin, go town, go north, enter cabin, leave cabin, enter cellar, leave cellar, enter mine, climb, mine, rest, "
             "strike, forge, till, plant, water, harvest, pluck, unearth, fertilize, chop, forage, "
             "fish, fish book, dig worms, eat, buy, sell, sell now, take, drop, give, craft, recipes, build chest, build table, build bed, build double bed, upgrade chest, upgrade table, upgrade bed, repair elevator, elevator <floor>, lay oak floor (or chestnut / maple), enchant, carve, call ringbearer, equip, wear, remove, fuel fireplace, fuel stove, or end turn.",
         )

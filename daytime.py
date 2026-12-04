@@ -70,7 +70,7 @@ DEFAULT_DAYLIGHT = {
 }
 MOVE_VERBS = {"move", "go", "walk"}
 FREE_VERBS = {"look", "end", "pass", "dev", "recipes", "recipe", "cookbook", "new", "reset", "sleep"}
-INDOOR_AREAS = {"cabin", "mine"}
+INDOOR_AREAS = {"cabin", "mine", "cellar"}
 
 
 def _rules(rules: dict | None = None) -> dict:

@@ -504,14 +504,16 @@ The cabin is its own 3×3 room. Enter from the farm cabin tile; you arrive at th
 
 ```
       col 1          col 2              col 3
-row 1 single beds / double bed     chest              floor (reserved for a display case)
+row 1 single beds / double bed     chest              stairs (or floor until the cellar is built)
 row 2 floor          Crafting Table / Creation Table     fireplace
-row 3 door           kitchen            floor
+row 3 door           kitchen            floor (reserved for a display case)
 ```
 
-**Beds.** A new farm starts with two single beds side by side on the bed tile (row 1 col 1). Stand there and `build double bed` or `upgrade bed` (8 wood from the backpack, 25 energy) to replace them with a double bed. There is no ring gate on the upgrade. One stack of 8 wood is the standard build price (Rick, 2026-12-03): the chest, the Crafting Table and the double bed upgrade each cost 8 wood. Existing farms that already had the original double bed keep it (`bed_kind` is filled in as `double` on load). If the cabin somehow has no bed, `build bed` (5 wood, 25 energy) places the singles. Generic wood costs — beds, the chest, the Crafting Table, and fireplace or stove fuel — accept any mix of plain, oak, chestnut, or maple wood. Floors still need a matching kind.
+**Beds.** A new farm starts with two single beds side by side on the bed tile (row 1 col 1). Stand there and `build double bed` or `upgrade bed` (8 wood from the backpack, 25 energy) to replace them with a double bed. There is no ring gate on the upgrade. One stack of 8 wood is the standard build price (Rick, 2026-12-03): the chest, the Crafting Table, the double bed upgrade and the cellar (plus 16 stone) each use 8 wood. Existing farms that already had the original double bed keep it (`bed_kind` is filled in as `double` on load). If the cabin somehow has no bed, `build bed` (5 wood, 25 energy) places the singles. Generic wood costs — beds, the chest, the Crafting Table, and fireplace or stove fuel — accept any mix of plain, oak, chestnut, or maple wood. Floors still need a matching kind.
 
 **Cabin floors.** The room starts with the original honey-coloured planks. Inside the cabin, `lay chestnut floor`, `lay oak floor` or `lay maple floor` (also `lay floor oak`) costs 1 piece of that wood from your backpack (the plain `wood` and the other kinds do not count) and 10 energy (`action_energy.lay_floor`). The floor is a cabin setting (`cabin_floor` in the save: chestnut, oak or maple; absent means the original), the same for both players, and only changes the look. You cannot lay the floor you already have; laying a different one replaces it, and the wood is not refunded. The action appears in Legal Actions anywhere in the cabin, only for woods you carry.
+
+**Cellar.** Stand on the north-east cabin floor (row 1 col 3) and `build cellar` (8 wood and 16 stone from the backpack, 25 energy) to open stairs down to a 3×3 room under the cabin. The floor is cobblestone. The room starts bare: no casks, drying racks, worm bin, root bins or other furniture yet (those come in a later pass). `enter cellar` from the stairs goes down (free); `leave cellar` climbs back up (free), walking to the stairs first if you are on another cellar tile. Walking in the cellar is free, like the cabin. Being in the cellar counts as being in the cabin for sleep: ending a turn there is a cabin night, and you wake at the bed. You cannot go to town or the hills from the cellar — climb the stairs first. Existing farms start with the cellar unbuilt (`cellar_built` is filled in as `false` on load).
 
 The farm around it:
 

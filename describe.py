@@ -287,7 +287,7 @@ def _avatar_mark(state: dict, row: int, col: int, area: str | None = None, floor
 
 def ascii_map(state: dict, area: str | None = None, viewer: str | None = None) -> str:
     from hills import (
-        AREA_HILLS, AREA_FARM, AREA_MINE, AREA_TOWN, normalize_area, player_area, hills_tiles,
+        AREA_HILLS, AREA_FARM, AREA_MINE, AREA_TOWN, AREA_CABIN, AREA_CELLAR, normalize_area, player_area, hills_tiles,
         get_hills_tile, map_cell_lines, area_title,
     )
     from mine import get_mine_tile, player_floor, map_cell_lines as mine_map_cell_lines
@@ -312,6 +312,14 @@ def ascii_map(state: dict, area: str | None = None, viewer: str | None = None) -
                 ensure_town(state)
                 tile = get_town_tile(state, r, c)
                 a, b = town_map_cell_lines(tile)
+            elif area == AREA_CABIN:
+                from cabin import get_cabin_tile, map_cell_lines as cabin_map_cell_lines
+                tile = get_cabin_tile(state, r, c)
+                a, b = cabin_map_cell_lines(tile)
+            elif area == AREA_CELLAR:
+                from cellar import get_cellar_tile, map_cell_lines as cellar_map_cell_lines
+                tile = get_cellar_tile(state, r, c)
+                a, b = cellar_map_cell_lines(tile)
             else:
                 a, b = _ascii_cell(get_tile(state, r, c))
             mark = _avatar_mark(state, r, c, area=area, floor=floor)
@@ -665,10 +673,11 @@ def describe_state(
     if forecast:
         lines += [""] + forecast
     from hills import (
-        player_area, AREA_HILLS, AREA_FARM, AREA_MINE, AREA_CABIN, AREA_TOWN, area_title, elsewhere_lines,
+        player_area, AREA_HILLS, AREA_FARM, AREA_MINE, AREA_CABIN, AREA_CELLAR, AREA_TOWN, area_title, elsewhere_lines,
         describe_hills_tile, hills_tiles, normalize_area,
     )
     from cabin import describe_cabin_tile
+    from cellar import describe_cellar_tile
     from town import describe_town_tile, ensure_town
     from mine import describe_mine_tile, player_floor
     view_area = player_area(state, viewer) if viewer else AREA_FARM
@@ -702,6 +711,8 @@ def describe_state(
                 lines.append(describe_town_tile(state, r, c, state.get("weather")))
             elif view_area == AREA_CABIN:
                 lines.append("  " + describe_cabin_tile(state, r, c))
+            elif view_area == AREA_CELLAR:
+                lines.append("  " + describe_cellar_tile(state, r, c))
             else:
                 lines.append(describe_tile(state, crops, r, c))
 
@@ -748,7 +759,7 @@ def describe_state(
         "roots 1–2, always at least one). Plants only wither after a long drought if "
         "they are already struggling, or after several days out of season. A frost-bitten whole-plant crop (lettuce, spinach, and other single-harvest kinds) can still be harvested once, and the plot is left clear, the same as a normal harvest of that crop. A frost-bitten regrowing or perennial plant can be harvested once, then the spent plant must be cleared. "
         f"The cabin is always top-right (row {CABIN_ROW} col {CABIN_COL}). "
-        "The middle cabin tile describes how to build a Crafting Table (8 wood) while the space is empty, only the Creation Table upgrade (2 runestone ore) once the Crafting Table is built, and no build or upgrade text once it is the Creation Table. "
+        "The middle cabin tile describes how to build a Crafting Table (8 wood) while the space is empty, only the Creation Table upgrade (2 runestone ore) once the Crafting Table is built, and no build or upgrade text once it is the Creation Table. Stand at the north-east cabin floor (row 1 col 3) and `build cellar` (8 wood and 16 stone, 25 energy) to open stairs down to a bare cobblestone cellar under the cabin. `enter cellar` goes down; `leave cellar` climbs back up (both free). Walking in the cellar is free. Ending a turn there is a cabin night, and you wake at the bed. The room starts empty: casks, drying racks and other furniture come in a later pass. The south-east cabin floor (row 3 col 3) is reserved for a display case later. "
         "A Travel enchant on boots (overall level 20, 15 runestones, 100 energy, at the Creation Table on an aurora night) replaces Nimble, keeps the 1-energy step discount, makes walking take 0 minutes, and is shown as Travel Boots. "
         "A Yield enchant on the axe (woodcutting level 5, 5 runestones, 50 energy, same table and night) guarantees +1 wood per chop. "
         "Fishing: the centre hills tile (row 2 col 2) is a pond. With a fishing rod (honour store, 60G) in your hands or backpack, `fish` there casts with your leftmost bait (one bait per cast, 10 energy; storms add 5). "

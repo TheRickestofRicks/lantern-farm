@@ -3,11 +3,12 @@
 See docs/plan-hills-and-mine.md. Layout (rows top to bottom, columns left
 to right):
 
-    (1,1) single beds or a double bed    (1,2) chest         (1,3) empty floor
+    (1,1) single beds or a double bed    (1,2) chest         (1,3) cellar stairs (once built)
     (2,1) free floor    (2,2) Crafting / Creation Table      (2,3) fireplace
-    (3,1) door          (3,2) kitchen                        (3,3) free floor
+    (3,1) door          (3,2) kitchen                        (3,3) free floor (reserved for a display case)
 
-The top-right floor tile is reserved for a buildable display case later.
+The north-east floor tile holds the cellar stairs after `build cellar`.
+The south-east floor is reserved for a buildable display case later.
 Movement inside costs no energy. Being anywhere in the interior counts as
 "in the cabin" for sleep. Sleeping close also needs a double bed and both
 players on that tile (and Promise Rings).
@@ -20,7 +21,8 @@ CABIN_COLS = 3
 
 CABIN_BED = (1, 1)
 CABIN_CHEST = (1, 2)
-CABIN_DISPLAY = (1, 3)  # reserved; stays plain floor in this pass
+CABIN_STAIRS = (1, 3)  # cellar stairs, once built
+CABIN_DISPLAY = (3, 3)  # reserved; stays plain floor in this pass
 CABIN_TABLE = (2, 2)
 CABIN_FIREPLACE = (2, 3)
 CABIN_DOOR = (3, 1)
@@ -87,6 +89,7 @@ KIND_LABEL = {
     "fireplace": "fireplace",
     "door": "door",
     "kitchen": "kitchen",
+    "stairs": "cellar stairs",
     "floor": "floor",
 }
 
@@ -111,6 +114,10 @@ def cabin_tile_kind(row: int, col: int, state: dict | None = None) -> str:
         from creation import table_is_built
         if not table_is_built(state):
             return "floor"
+    if (row, col) == CABIN_STAIRS and state is not None:
+        from cellar import cellar_is_built
+        if cellar_is_built(state):
+            return "stairs"
     return kind
 
 
@@ -265,15 +272,27 @@ def describe_cabin_tile(state: dict, row: int, col: int) -> str:
         body = f"{place} — the door back out to the farm."
     elif kind == "kitchen":
         body = f"{place} — the kitchen. Cook from this tile."
+    elif kind == "stairs":
+        body = (
+            f"{place} — stairs down to the cellar, a bare cobblestone room under the cabin. "
+            "`enter cellar` to go down."
+        )
     else:
         from creation import table_tile, table_is_built
+        from cellar import cellar_is_built, build_tile as cellar_build_tile
         tr, tc = table_tile()
+        sr, sc = cellar_build_tile()
         floor_kind = cabin_floor_kind(state)
         floor_word = f"{floor_kind} wooden floor" if floor_kind else "wooden floor"
         if (int(row), int(col)) == (tr, tc) and not table_is_built(state):
             body = (
                 f"{place} — {floor_word}, a clear space for a Crafting Table "
                 "(build it here for 8 wood)."
+            )
+        elif (int(row), int(col)) == (sr, sc) and not cellar_is_built(state):
+            body = (
+                f"{place} — {floor_word}, a clear space for cellar stairs "
+                "(build the cellar here for 8 wood and 16 stone)."
             )
         else:
             body = f"{place} — {floor_word}."
@@ -294,6 +313,8 @@ def map_cell_lines(tile: dict) -> tuple[str, str]:
         return "table", ""
     if typ == "cabin_kitchen":
         return "kitchen", ""
+    if typ == "cabin_stairs":
+        return "stairs", "down"
     return "floor", ""
 
 

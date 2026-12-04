@@ -173,7 +173,7 @@ This table is the single source of truth for open and finished work. High means 
 | Low | Jewellery follow-ups (aurora music, cozy renewal, rings as gifts, further moon-phase jewellery) | Promise Rings, Ringbearer's Call, the ring of self-reliance, and the moon cycle are In. These are the remaining flavour notes. Design: [Rings, jewellery and the moon](#rings-jewellery-and-the-moon-agreed-with-rick-2026-11-27) and [Idea: aurora nights and the ring](#idea-aurora-nights-and-the-ring-rick-2026-11-28-in-2026-12-02-the-promise-ring-ringbearers-call-and-the-anniversary-reminder-are-built-see-in-2026-12-02-aurora-music-and-the-optional-cozy-renewal-moment-are-still-open). |
 | Low | Solar flares as a later rare event | Parked until sprinklers are In, then as a rare later event, not the first drought. Design: [Idea: solar flares](#idea-solar-flares-rick-2026-11-29). |
 | Low | Bag of holding (rare, gold + 2 runestones at the Creation Table, 16 slots, not upgradeable) | Late-game comfort. Design: [Idea: bag of holding](#bag-of-holding-idea). |
-| Low | Cellar (root store, 10 wood at r1c3) | Nice later, after decoration. Design: [Idea: cellar](#cabin-cellar-agreed-with-rick-2026-11-27). |
+| Low | Cellar furniture (casks, drying racks, worm bin, root bins) | The cellar room itself is In (2026-12-03): 8 wood and 16 stone at r1c3, a bare cobblestone room under the cabin. Furniture comes in a later pass. Design: [Idea: cellar](#cabin-cellar-agreed-with-rick-2026-11-27). |
 | Low | Party and mailbox leftovers (mail, invitations, weather cancellations, maybe a cake) | The festival is In. These are leftovers. Design: [Idea: party and mailbox](#party-play-and-the-mailbox-idea-2026-11-27). |
 | Low | Time-cycle leftovers (minute-based growth or shop clock, time-aware weather, dusk sprites, travel-time pass) | The action-time clock, tool minutes, and weather skip are In. The carried lantern is Medium. These remaining hooks can wait. Design: [Time mechanics (WIP)](#time-mechanics-wip) and [Idea: action-time day-to-night cycle](#idea-action-time-day-to-night-cycle-rick-2026-11-27). |
 | Low | Journal UI export of the event log | The event log itself is In (2026-12-02). A later paper-journal or export view can wait. Design: [Idea: a full game log](#idea-full-game-log-rick-2026-11-28-in-2026-12-02). |
@@ -588,10 +588,12 @@ Priority: tracked in the Priorities table.
 - Agreed with Rick (2026-11-27): letters arrive at the next day turn, like real post, so they feel different from instant notes. The mailbox sprite raises a little flag when someone has unread mail. Maybe let a letter carry one small gift item from the backpack.
 
 ## Cabin cellar (agreed with Rick, 2026-11-27)
-Priority: tracked in the Priorities table.
+Priority: the room is In (2026-12-03); furniture stays in the Priorities table.
 
 - Floor plan change: stairs down to the cellar at r1c3 (replacing the display case there). The display case moves to r3c3. The table becomes a small dining table, an upgrade on the kitchen tile (r3c2), instead of its own tile.
-- The cellar is a small, dark, lantern-lit room under the cabin, with a lantern hook by the stairs.
+- **Cost, decided 2026-12-03:** 8 wood and 16 stone (one backpack stack of wood, plus two stacks of stone), 25 energy. This overrides the earlier 10-wood note, and any 24-stone note.
+- **In (2026-12-03):** the room and stairs only. The floor is cobblestone. The room starts bare, with no furniture (Rick, 2026-12-03). Buildable casks, drying racks, a worm bin, root bins, mushroom logs and a preserves shelf come in a later pass.
+- The later room can be a small, dark, lantern-lit space under the cabin, with a lantern hook by the stairs (not a furniture tile in this pass).
 - Casks for making non-alcoholic cider (and later other cask goods like apple vinegar or fruit cordial).
 - Drying racks for fish, mushrooms and fruit.
 - Worm bin: a later upgrade that produces worms for fishing (see Fishing, agreed 2026-12-02).

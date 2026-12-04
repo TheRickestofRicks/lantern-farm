@@ -96,6 +96,8 @@ def ground_key_for(parsed: dict) -> str | None:
         if parsed.get("floor_kind"):
             return f"cabin_floor_{parsed['floor_kind']}"
         return "cabin_floor"
+    if parsed.get("kind") == "cellar_interior":
+        return "cellar_floor"
     if parsed.get("mine") or typ in {"mine_floor", "mine_safe"}:
         return typ
     if parsed.get("town") or kind == "town":
@@ -236,6 +238,16 @@ def layers_for_key(key: str, manifest: dict | None) -> list[dict] | None:
             if not ffile:
                 return None
             layers.append({"role": "crop", "file": ffile})
+        return layers
+    if parsed.get("kind") == "cellar_interior":
+        tile = parsed.get("tile") or "floor"
+        if tile != "floor":
+            ffile = _pack_file(
+                manifest,
+                overlays.get("cellar_stairs") or overlays.get("cabin_stairs") or "",
+            )
+            if ffile:
+                layers.append({"role": "crop", "file": ffile})
         return layers
     if parsed.get("mine") or typ in {"mine_floor", "mine_safe"}:
         def add_ov(name: str, role: str = "crop") -> bool:

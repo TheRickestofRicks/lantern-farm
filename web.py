@@ -1985,8 +1985,12 @@ PAGE = r"""<!DOCTYPE html>
           rest = rest.slice(0, -7);
           stage = "single";
         }
-        const tiles = {floor: 1, bed: 1, chest: 1, table: 1, fireplace: 1, door: 1, kitchen: 1};
+        const tiles = {floor: 1, bed: 1, chest: 1, table: 1, fireplace: 1, door: 1, kitchen: 1, stairs: 1};
         if (tiles[rest]) return {kind: "cabin_interior", tile: rest, fire: fire, tier: tier, stage: stage, floorKind: floorKind};
+      }
+      if (key.indexOf("cellar_interior_") === 0) {
+        const rest = key.slice("cellar_interior_".length);
+        if (rest === "floor" || rest === "stairs") return {kind: "cellar_interior", tile: rest};
       }
       if (key === "cabin" || key.indexOf("cabin_") === 0) {
         let weather = "sun";
@@ -2080,6 +2084,7 @@ PAGE = r"""<!DOCTYPE html>
     function groundKeyFor(parsed) {
       if (!parsed || parsed.kind === "cabin" || parsed.kind === "unknown") return null;
       if (parsed.kind === "cabin_interior") return parsed.floorKind ? ("cabin_floor_" + parsed.floorKind) : "cabin_floor";
+      if (parsed.kind === "cellar_interior") return "cellar_floor";
       if (parsed.town || parsed.kind === "town") {
         return parsed.snow ? "town_grass_snow" : "town_grass";
       }
@@ -2153,6 +2158,15 @@ PAGE = r"""<!DOCTYPE html>
           const f = (tierName && ov[tierName]) || ov[name] || ov["cabin_" + tile];
           if (!f) return null;
           layers.push("/static/packs/" + pack.id + "/" + f);
+        }
+        return layers;
+      }
+      if (parsed.kind === "cellar_interior") {
+        const tile = parsed.tile || "floor";
+        if (tile !== "floor") {
+          const ov = pack.overlays || {};
+          const f = ov.cellar_stairs || ov.cabin_stairs;
+          if (f) layers.push("/static/packs/" + pack.id + "/" + f);
         }
         return layers;
       }
@@ -2870,13 +2884,24 @@ PAGE = r"""<!DOCTYPE html>
           cabin_table: (tile.table_stage === "crafting"
             ? "the Crafting Table. Upgrade it with 2 runestone ore to make the Creation Table."
             : "the Creation Table. Craft runestones here; enchant on an aurora night."),
-          cabin_floor: "wooden floor."
+          cabin_floor: "wooden floor.",
+          cabin_stairs: "stairs down to the cellar, a bare cobblestone room under the cabin. Press E to go down."
         };
         const table = (data && data.table) || {};
+        const cellar = (data && data.cellar) || {};
         if (tile.type === "cabin_floor" && Number(table.row) === Number(r) && Number(table.col) === Number(c) && !table.built) {
           return tileName(r, c) + " — wooden floor, a clear space for a Crafting Table (build it here for 8 wood).";
         }
+        if (tile.type === "cabin_floor" && Number(cellar.row) === Number(r) && Number(cellar.col) === Number(c) && !cellar.built) {
+          return tileName(r, c) + " — wooden floor, a clear space for cellar stairs (build the cellar here for 8 wood and 16 stone).";
+        }
         return tileName(r, c) + " — " + (labels[tile.type] || "inside the cabin.");
+      }
+      if (String(tile.type || "").indexOf("cellar_") === 0) {
+        if (tile.type === "cellar_stairs") {
+          return tileName(r, c) + " — stone stairs back up to the cabin. The cellar is a bare cobblestone room. Press E to go up.";
+        }
+        return tileName(r, c) + " — bare cobblestone floor. The cellar starts empty; furniture comes later.";
       }
       const moist = tile.watered ? "watered today" : "dry today";
       const tilled = tile.tilled ? "tilled" : "untilled";
@@ -3337,6 +3362,8 @@ PAGE = r"""<!DOCTYPE html>
         "go cabin",
         "enter cabin",
         "leave cabin",
+        "enter cellar",
+        "leave cellar",
         "enter mine",
         "leave mine",
         "climb up",
@@ -3366,7 +3393,7 @@ PAGE = r"""<!DOCTYPE html>
       }
       function hotkeyForAction(act) {
         if (act === "leave cabin" && lastData && lastData.at_cabin_door) return "E";
-        if (act === "enter cabin" || act === "enter mine" || act === "climb up" || act === "climb down" || act === "leave mine" || act === "repair elevator" || act === "fuel fireplace" || act === "fuel stove") return "E";
+        if (act === "enter cabin" || act === "enter mine" || act === "enter cellar" || act === "leave cellar" || act === "climb up" || act === "climb down" || act === "leave mine" || act === "repair elevator" || act === "fuel fireplace" || act === "fuel stove") return "E";
         if (String(act).indexOf("forge ") === 0) return "E";
         if (act === "mine") return "M";
         if (act === "rest") return "R";
@@ -6328,6 +6355,8 @@ PAGE = r"""<!DOCTYPE html>
         }
         const interact = firstLegalCommand([
           "enter cabin",
+          "enter cellar",
+          "leave cellar",
           "enter mine",
           "climb down",
           "climb up",
@@ -6990,7 +7019,7 @@ def api_payload(
     current = normalize_player(state.get("current_player")) or starting_player()
     sky = state.get("weather") or "sun"
     from hills import (
-        player_area, AREA_HILLS, AREA_FARM, AREA_MINE, AREA_CABIN, AREA_TOWN, hills_tiles, elsewhere_lines,
+        player_area, AREA_HILLS, AREA_FARM, AREA_MINE, AREA_CABIN, AREA_CELLAR, AREA_TOWN, hills_tiles, elsewhere_lines,
         area_title, hills_summary, farm_summary, exit_summary, max_hp as hills_max_hp,
         describe_where as describe_area_where, player_hp,
     )
@@ -7010,11 +7039,14 @@ def api_payload(
         view_tiles = get_floor(state, view_floor)["tiles"]
     elif view_area == AREA_CABIN:
         view_tiles = cabin_tiles(state)
+    elif view_area == AREA_CELLAR:
+        from cellar import cellar_tiles
+        view_tiles = cellar_tiles(state)
     elif view_area == AREA_TOWN and town_tiles(state):
         view_tiles = town_tiles(state)
     else:
         view_tiles = state["tiles"]
-        if view_area not in (AREA_FARM, AREA_HILLS, AREA_MINE, AREA_CABIN, AREA_TOWN):
+        if view_area not in (AREA_FARM, AREA_HILLS, AREA_MINE, AREA_CABIN, AREA_CELLAR, AREA_TOWN):
             view_area = AREA_FARM
     view_tiles = _payload_view_tiles(view_tiles, crops, state=state, area=view_area, floor=view_floor)
     sprites = [
@@ -7082,6 +7114,14 @@ def api_payload(
         "time": __import__("daytime").time_view(state, viewer, rules),
         "in_cabin": is_player_in_cabin(state, viewer) if viewer else False,
         "in_cabin_interior": bool(viewer and player_area(state, viewer) == AREA_CABIN),
+        "in_cellar": bool(viewer and player_area(state, viewer) == AREA_CELLAR),
+        "cellar": {
+            "built": __import__("cellar").cellar_is_built(state),
+            "row": __import__("cellar").build_tile(rules)[0],
+            "col": __import__("cellar").build_tile(rules)[1],
+            "build_cost": __import__("cellar").build_cost(rules),
+        },
+        "at_cellar_stairs": bool(viewer and __import__("cellar").player_at_cabin_stairs(state, viewer, rules)),
         "at_kitchen": bool(viewer and player_at_cabin_tile(state, viewer, "kitchen")),
         "at_cabin_door": bool(viewer and player_at_cabin_tile(state, viewer, "door")),
         "ready_labels": ready_labels_for(state),
