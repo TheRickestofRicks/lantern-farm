@@ -530,6 +530,19 @@ FERTILIZER_SHOP_SEASONS = ("spring", "summer")
 
 FERT_KIND_TO_ITEM = {info["kind"]: item for item, info in FERTILIZERS.items()}
 
+HERBICIDE = "herbicide"
+HERBICIDES = {
+    "herbicide": {
+        "name": "herbicide",
+        "name_plural": "bags of herbicide",
+        "price": 20,
+        "description": (
+            "A pale mint powder that keeps dandelions and weeds from sprouting "
+            "on a plot for the rest of the current season."
+        ),
+    },
+}
+
 ITEM_ALIASES = {
     "hoe": TOOL_HOE,
     "hoes": TOOL_HOE,
@@ -734,6 +747,21 @@ ITEM_ALIASES = {
     "growth fert": "fertilizer_growth",
     "fertilizer growth": "fertilizer_growth",
     "fert growth": "fertilizer_growth",
+    "herbicide": "herbicide",
+    "herbicide bag": "herbicide",
+    "bag of herbicide": "herbicide",
+    "bags of herbicide": "herbicide",
+    "sprinkler_copper": "sprinkler_copper",
+    "copper sprinkler": "sprinkler_copper",
+    "sprinkler copper": "sprinkler_copper",
+    "sprinkler_iron": "sprinkler_iron",
+    "iron sprinkler": "sprinkler_iron",
+    "sprinkler iron": "sprinkler_iron",
+    "sprinkler_gold": "sprinkler_gold",
+    "gold sprinkler": "sprinkler_gold",
+    "sprinkler gold": "sprinkler_gold",
+    "slime": "goo",
+    "slimes": "goo",
     "herbal_tea": "herbal_tea",
     "herbal tea": "herbal_tea",
     "tea": "herbal_tea",
@@ -865,6 +893,25 @@ def is_equipment(item: str | None) -> bool:
 
 def is_fertilizer(item: str | None) -> bool:
     return (item or "") in FERTILIZERS
+
+
+def is_herbicide(item: str | None) -> bool:
+    return (item or "") in HERBICIDES
+
+
+def herbicide_info(item: str | None, rules: dict | None = None) -> dict | None:
+    item = item or ""
+    if item not in HERBICIDES:
+        return None
+    info = dict(HERBICIDES[item])
+    custom = (rules or {}).get("herbicides") if isinstance(rules, dict) else None
+    if isinstance(custom, dict) and isinstance(custom.get(item), dict):
+        info.update(custom[item])
+    try:
+        info["price"] = int(info.get("price") or HERBICIDES[item]["price"])
+    except (TypeError, ValueError):
+        info["price"] = HERBICIDES[item]["price"]
+    return info
 
 
 def is_staple(item: str | None) -> bool:
@@ -1352,6 +1399,15 @@ def _item_name_base(
     if item in FERTILIZERS:
         info = fertilizer_info(item, rules) or FERTILIZERS[item]
         noun = info["name"] if count == 1 else info["name_plural"]
+        return f"{count} {noun}"
+    if item in HERBICIDES:
+        info = herbicide_info(item, rules) or HERBICIDES[item]
+        noun = info["name"] if count == 1 else info.get("name_plural") or info["name"]
+        return f"{count} {noun}"
+    from sprinklers import SPRINKLERS, sprinkler_info
+    if item in SPRINKLERS:
+        info = sprinkler_info(item) or SPRINKLERS[item]
+        noun = info["name"] if count == 1 else info.get("name_plural") or info["name"]
         return f"{count} {noun}"
     rec = recipes(rules).get(item)
     if rec:
@@ -2313,6 +2369,11 @@ def sync_inventory_view(state: dict, rules: dict | None = None) -> dict[str, int
         view.setdefault(stock_key(kind, info), 0)
         view.setdefault(kind, 0)
     for item in FERTILIZERS:
+        view.setdefault(item, 0)
+    for item in HERBICIDES:
+        view.setdefault(item, 0)
+    from sprinklers import SPRINKLERS
+    for item in SPRINKLERS:
         view.setdefault(item, 0)
     state["inventory"] = view
     return view

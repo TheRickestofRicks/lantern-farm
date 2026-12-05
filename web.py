@@ -2069,7 +2069,7 @@ PAGE = r"""<!DOCTYPE html>
         }
         return {kind: "cabin", weather: weather, fire: fire, porch: porch};
       }
-      let weedy = false, weed = false, snow = false, fertilizer = null, vine = null;
+      let weedy = false, weed = false, snow = false, fertilizer = null, herbicide = false, sprinkler = null, vine = null;
       const vineOut = [];
       const vineDirs = ["northwest","northeast","southwest","southeast","north","south","east","west"];
       let stripped = true;
@@ -2092,6 +2092,26 @@ PAGE = r"""<!DOCTYPE html>
           key = key.slice(0, -suffix.length);
           break;
         }
+      }
+      const sprinklerSuffixes = [
+        ["_sprinkler_iron_h", {item: "sprinkler_iron", tier: "iron", orientation: "horizontal"}],
+        ["_sprinkler_iron_v", {item: "sprinkler_iron", tier: "iron", orientation: "vertical"}],
+        ["_sprinkler_gold", {item: "sprinkler_gold", tier: "gold", orientation: "horizontal"}],
+        ["_sprinkler_copper", {item: "sprinkler_copper", tier: "copper", orientation: "horizontal"}],
+        ["_sprinkler_iron", {item: "sprinkler_iron", tier: "iron", orientation: "horizontal"}],
+        ["_sprinkler", {item: "sprinkler_copper", tier: "copper", orientation: "horizontal"}]
+      ];
+      for (let i = 0; i < sprinklerSuffixes.length; i++) {
+        const suffix = sprinklerSuffixes[i][0];
+        if (key.length >= suffix.length && key.slice(-suffix.length) === suffix) {
+          sprinkler = sprinklerSuffixes[i][1];
+          key = key.slice(0, -suffix.length);
+          break;
+        }
+      }
+      if (key.length >= 10 && key.slice(-10) === "_herbicide") {
+        herbicide = true;
+        key = key.slice(0, -10);
       }
       const fertKinds = ["general", "yield", "growth"];
       for (let i = 0; i < fertKinds.length; i++) {
@@ -2120,7 +2140,7 @@ PAGE = r"""<!DOCTYPE html>
         soil_wet: {tilled: false, watered: true}
       };
       if (soilKeys[key]) {
-        const out = {kind: "soil", weed: weed, weedy: weedy, snow: snow, fertilizer: fertilizer, vine: vine, vineOut: vineOut};
+        const out = {kind: "soil", weed: weed, weedy: weedy, snow: snow, fertilizer: fertilizer, herbicide: herbicide, sprinkler: sprinkler, vine: vine, vineOut: vineOut};
         out.tilled = soilKeys[key].tilled;
         out.watered = soilKeys[key].watered;
         return out;
@@ -2137,12 +2157,14 @@ PAGE = r"""<!DOCTYPE html>
           weedy: weedy,
           snow: snow,
           fertilizer: fertilizer,
+          herbicide: herbicide,
+          sprinkler: sprinkler,
           vine: vine,
           vineOut: vineOut
         };
       }
-      if (weed || weedy) return {kind: "unknown", raw: key, weed: weed, weedy: weedy, snow: snow, fertilizer: fertilizer, vine: vine, vineOut: vineOut};
-      return {kind: "unknown", raw: key, snow: snow, fertilizer: fertilizer, vine: vine, vineOut: vineOut};
+      if (weed || weedy) return {kind: "unknown", raw: key, weed: weed, weedy: weedy, snow: snow, fertilizer: fertilizer, herbicide: herbicide, sprinkler: sprinkler, vine: vine, vineOut: vineOut};
+      return {kind: "unknown", raw: key, snow: snow, fertilizer: fertilizer, herbicide: herbicide, sprinkler: sprinkler, vine: vine, vineOut: vineOut};
     }
     function groundKeyFor(parsed) {
       if (!parsed || parsed.kind === "cabin" || parsed.kind === "unknown") return null;
@@ -2843,6 +2865,25 @@ PAGE = r"""<!DOCTYPE html>
       if (fert.kind === "growth") return " The soil is fed with growth-boost fertilizer.";
       return " The soil is fertilized.";
     }
+    function herbicidePhrase(tile) {
+      if (!tile || !tile.herbicide) return "";
+      return " The soil is treated with herbicide (no weeds this season).";
+    }
+    function sprinklerPhrase(tile) {
+      const s = tile && tile.sprinkler;
+      if (!s) return "";
+      const tier = s.tier || "";
+      const name = (tier ? (tier + " sprinkler") : "sprinkler");
+      if (tier === "iron") {
+        const way = (s.orientation === "vertical") ? "north-south" : "east-west";
+        return " An " + name + " is here, watering a " + way + " line.";
+      }
+      const article = "A";
+      return " " + article + " " + name + " is here.";
+    }
+    function plotPhrases(tile) {
+      return fertilizerPhrase(tile) + herbicidePhrase(tile) + sprinklerPhrase(tile);
+    }
 
     function tileLabel(tile, r, c, data) {
       return "r" + r + " c" + c;
@@ -2983,15 +3024,15 @@ PAGE = r"""<!DOCTYPE html>
         if (n <= 0) hold = " It will go untilled at nightfall if it stays empty.";
         else hold = " " + n + (n === 1 ? " day" : " days") + " left until it reverts if left unwatered.";
       }
-      if (!crop) return tileName(r, c) + " — " + tilled + " soil, " + moist + ". Empty." + hold + fertilizerPhrase(tile) + weed;
+      if (!crop) return tileName(r, c) + " — " + tilled + " soil, " + moist + ". Empty." + hold + plotPhrases(tile) + weed;
       if (crop.stage === "withered") {
-        return tileName(r, c) + " — a withered " + crop.kind + "." + fertilizerPhrase(tile) + weed;
+        return tileName(r, c) + " — a withered " + crop.kind + "." + plotPhrases(tile) + weed;
       }
       if (crop.stage === "frost_bitten") {
-        return tileName(r, c) + " — a frost-bitten " + crop.kind + ". The fruit can still be harvested once, then the plant must be cleared." + fertilizerPhrase(tile) + weed;
+        return tileName(r, c) + " — a frost-bitten " + crop.kind + ". The fruit can still be harvested once, then the plant must be cleared." + plotPhrases(tile) + weed;
       }
       if (crop.stage === "dormant") {
-        return tileName(r, c) + " — a dormant " + crop.kind + ", resting until spring. It needs no water." + fertilizerPhrase(tile) + weed;
+        return tileName(r, c) + " — a dormant " + crop.kind + ", resting until spring. It needs no water." + plotPhrases(tile) + weed;
       }
       const info = (lastData && lastData.crops && lastData.crops[crop.kind]) || {};
       let ready = "";
@@ -3005,7 +3046,7 @@ PAGE = r"""<!DOCTYPE html>
       const name = info.name || crop.kind;
       const progress = cropProgressPhrase(crop, info);
       return tileName(r, c) + " — " + name + ", " + progress +
-        ", " + crop.stage + ", " + moist + "." + ready + hint + fertilizerPhrase(tile) + weed;
+        ", " + crop.stage + ", " + moist + "." + ready + hint + plotPhrases(tile) + weed;
     }
 
     function cropProgressPhrase(crop, info) {
@@ -7012,9 +7053,10 @@ def _item_name_catalog(crops: dict, rules: dict | None = None, state: dict | Non
     """Human names (with spaces) for every known item, used by the web UI."""
     from inventory import FERTILIZERS, TOOLS, EQUIPMENT, recipes, item_name
     from engine import stock_key
-    from inventory import STAPLES, MATERIALS, FORAGE_ITEMS, item_eat_energy, item_sell_price
+    from inventory import STAPLES, MATERIALS, FORAGE_ITEMS, item_eat_energy, item_sell_price, HERBICIDES
+    from sprinklers import SPRINKLERS
     from gear import CLOTHES, BOOTS
-    keys = list(TOOLS) + list(EQUIPMENT) + list(CLOTHES) + list(BOOTS) + list(FERTILIZERS) + list(STAPLES) + list(MATERIALS) + list(FORAGE_ITEMS) + list(recipes(rules))
+    keys = list(TOOLS) + list(EQUIPMENT) + list(CLOTHES) + list(BOOTS) + list(FERTILIZERS) + list(HERBICIDES) + list(SPRINKLERS) + list(STAPLES) + list(MATERIALS) + list(FORAGE_ITEMS) + list(recipes(rules))
     for kind, info in (crops.get("crops") or {}).items():
         keys.append(kind)
         keys.append(stock_key(kind, info))
@@ -7329,10 +7371,23 @@ def _recipe_book_payload(state: dict, crops: dict, rules: dict | None, player: s
 
 
 def _fertilizer_catalog(rules: dict | None = None) -> dict:
-    from inventory import FERTILIZERS, FERTILIZER_SHOP_SEASONS, fertilizer_info
+    from inventory import FERTILIZERS, FERTILIZER_SHOP_SEASONS, fertilizer_info, HERBICIDES, herbicide_info
     out = {}
     for item in FERTILIZERS:
         info = fertilizer_info(item, rules) or FERTILIZERS[item]
+        out[item] = {
+            "name": info["name"],
+            "shop_name": info["name"],
+            "stock": "bag",
+            "seed_price": int(info["price"]),
+            "sell_price": 0,
+            "available": True,
+            "seasons": list(FERTILIZER_SHOP_SEASONS),
+            "shop_seasons": list(FERTILIZER_SHOP_SEASONS),
+            "description": info.get("description") or "",
+        }
+    for item in HERBICIDES:
+        info = herbicide_info(item, rules) or HERBICIDES[item]
         out[item] = {
             "name": info["name"],
             "shop_name": info["name"],

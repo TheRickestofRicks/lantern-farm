@@ -219,6 +219,11 @@ def energy_action_label(cost_verb: str, verb: str | None = None) -> str:
         "plant": "planting",
         "unearth": "unearthing",
         "fertilize": "fertilizing",
+        "herbicide": "applying herbicide",
+        "place_sprinkler": "placing a sprinkler",
+        "pick_up_sprinkler": "picking up a sprinkler",
+        "rotate_sprinkler": "rotating a sprinkler",
+        "craft_sprinkler": "crafting a sprinkler",
         "harvest": "harvesting",
         "enter_mine": "entering the mine",
         "climb_up": "climbing up",
@@ -1276,6 +1281,22 @@ def set_turn_order(state: dict, raw) -> str:
     return check
 
 
+def day_first_player(state: dict, rules: dict | None = None) -> str | None:
+    """Who started (or should have started) the current day. Used in look output."""
+    from config import starting_player as config_starting_player, default_web_player, default_cli_player
+    stored = normalize_player(state.get("day_first_player"))
+    if stored:
+        return stored
+    mode = turn_order(state)
+    if mode == TURN_ORDER_AI_FIRST:
+        wanted = default_cli_player()
+    elif mode == TURN_ORDER_HUMAN_FIRST:
+        wanted = default_web_player()
+    else:
+        wanted = config_starting_player()
+    return normalize_player(wanted) or normalize_player((rules or {}).get("starting_player"))
+
+
 def first_player_for_day(state: dict, rules: dict | None = None) -> str | None:
     """The player who should take the first turn at the next dawn (does not change mid-day)."""
     from config import starting_player as config_starting_player, default_web_player, default_cli_player
@@ -1285,7 +1306,12 @@ def first_player_for_day(state: dict, rules: dict | None = None) -> str | None:
     elif mode == TURN_ORDER_HUMAN_FIRST:
         wanted = default_web_player()
     else:
-        wanted = config_starting_player()
+        prev = normalize_player(state.get("day_first_player"))
+        if prev:
+            wanted = other_player(prev, rules) or config_starting_player()
+        else:
+            # Older saves: keep today's starter, then start alternating after the next dawn.
+            wanted = config_starting_player()
     return normalize_player(wanted) or normalize_player((rules or {}).get("starting_player"))
 
 def sanitize_note(note: str | None, limit: int | None = None) -> str:
@@ -2420,10 +2446,10 @@ def shop_kinds(crops: dict, season: str | None = None, day: int | None = None) -
 
 
 def fertilizer_shop_items(season: str | None = None, rules: dict | None = None) -> list[str]:
-    from inventory import FERTILIZERS, FERTILIZER_SHOP_SEASONS
+    from inventory import FERTILIZERS, FERTILIZER_SHOP_SEASONS, HERBICIDES
     if season and season not in FERTILIZER_SHOP_SEASONS:
         return []
-    return list(FERTILIZERS.keys())
+    return list(FERTILIZERS.keys()) + list(HERBICIDES.keys())
 
 
 def shop_listing(
@@ -2565,7 +2591,7 @@ def parse_row_col(row, col) -> tuple[int | None, int | None, str | None]:
 
 
 
-FARM_PLOT_VERBS = ("till", "plant", "water", "harvest", "pluck", "unearth", "fertilize")
+FARM_PLOT_VERBS = ("till", "plant", "water", "harvest", "pluck", "unearth", "fertilize", "herbicide")
 
 
 def farm_action_refused(state: dict, player: str | None, verb: str) -> str | None:
@@ -3084,7 +3110,9 @@ def apply_new_day_turns(state: dict, rules: dict | None = None) -> None:
             }
     state["players"] = slots
     fallback = next(iter(slots), "player1")
-    state["current_player"] = starter if starter in slots else fallback
+    chosen = starter if starter in slots else fallback
+    state["current_player"] = chosen
+    state["day_first_player"] = chosen
     # Re-roll after evictions so a season change never leaves anyone on a wiped floor.
     # This also clears ground piles left in the mine.
     from mine import ensure_mine
@@ -3358,6 +3386,12 @@ def migrate_state(state: dict, rules: dict | None = None) -> bool:
     if "last_note" not in state:
         state["last_note"] = None
         changed = True
+    if not normalize_player(state.get("day_first_player")):
+        # Record who started today (by the current setting), so the next dawn can swap.
+        today = day_first_player(state, rules)
+        if today:
+            state["day_first_player"] = today
+            changed = True
     if migrate_journal(state, load_crops()):
         changed = True
     if ensure_weather_seed(state, rules, None):
@@ -4197,6 +4231,74 @@ def clear_expired_fertilizer(state: dict, crops: dict | None = None) -> None:
             tile["fertilizer"] = None
 
 
+
+def herbicide_on_tile(tile: dict | None, state: dict, crops: dict | None = None) -> dict | None:
+    """Return the herbicide on this plot if it still counts for the current season."""
+    raw = tile.get("herbicide") if isinstance(tile, dict) else None
+    if not isinstance(raw, dict):
+        if raw:
+            raw = {"season": state.get("season"), "year": year_for_day(int(state.get("day") or 1), crops)}
+        else:
+            return None
+    season = state.get("season")
+    year = year_for_day(int(state.get("day") or 1), crops)
+    if raw.get("season") == season and int(raw.get("year") or 0) == int(year):
+        return raw
+    return None
+
+
+def herbicide_phrase(tile: dict | None, state: dict, crops: dict | None = None) -> str:
+    if not herbicide_on_tile(tile, state, crops):
+        return ""
+    return " The soil is treated with herbicide (no weeds this season)."
+
+
+def clear_expired_herbicide(state: dict, crops: dict | None = None) -> None:
+    for _r, _c, tile in iter_tiles(state):
+        if tile.get("herbicide") and not herbicide_on_tile(tile, state, crops):
+            tile["herbicide"] = None
+
+
+def apply_herbicide(
+    state: dict,
+    crops: dict,
+    row,
+    col,
+    player: str | None = None,
+    rules: dict | None = None,
+) -> tuple[bool, str]:
+    """Treat a soil plot. One bag per plot per season; the bag must be in the pack."""
+    from inventory import HERBICIDE, pack_has, take_available, item_name
+
+    r, c, err = parse_row_col(row, col)
+    if err:
+        return False, err
+    refused = farm_action_refused(state, player, "herbicide")
+    if refused:
+        return False, refused
+    tile = get_tile(state, r, c)
+    here = position_name(r, c)
+    if tile["type"] != "soil":
+        return False, f"You can only apply herbicide to soil. {here} is {tile['type']}."
+    if herbicide_on_tile(tile, state, crops):
+        return False, (
+            f"The plot at {here} is already treated with herbicide this "
+            f"{state.get('season') or 'season'}."
+        )
+    if player and not pack_has(state, player, HERBICIDE, 1, rules):
+        return False, f"You need {item_name(HERBICIDE, 1, crops, rules, state=state)} in your backpack."
+    taken = take_available(state, HERBICIDE, 1, player, pack_only=bool(player), rules=rules)
+    if taken < 1:
+        return False, f"You need {item_name(HERBICIDE, 1, crops, rules, state=state)} in your backpack."
+    tile["herbicide"] = {
+        "season": state.get("season"),
+        "year": year_for_day(int(state.get("day") or 1), crops),
+    }
+    msg = f"{who(player, 'treat', 'treats')} the plot at {here} with herbicide."
+    log_append(state, msg, player)
+    return True, msg
+
+
 def fertilizer_bonus(tile: dict) -> float:
     fert = tile.get("fertilizer") if isinstance(tile, dict) else None
     if not isinstance(fert, dict):
@@ -4714,7 +4816,37 @@ def buy(state: dict, crops: dict, kind, n, player: str | None = None) -> tuple[b
         msg = _honour_buy_msg(player, label, price, where, state["gold"])
         log_append(state, msg, player)
         return True, msg
-    from inventory import is_staple, staple_info, STAPLES, normalize_item as _norm_item
+    from inventory import (
+        is_staple, staple_info, STAPLES, normalize_item as _norm_item,
+        HERBICIDE, herbicide_info, HERBICIDES, is_herbicide, FERTILIZER_SHOP_SEASONS,
+        pack_space_for, store_item, item_name as inv_item_name,
+    )
+    herb_guess = _norm_item(str(kind)) or ""
+    if is_herbicide(herb_guess) or str(kind).strip().lower() in {"herbicide", "herbicide bag", "bag of herbicide"}:
+        season = state.get("season") or "this season"
+        if season not in FERTILIZER_SHOP_SEASONS:
+            known = ", ".join(shop_listing(crops, season, state=state)) or "nothing right now"
+            return False, (
+                f"The shop isn't selling herbicide this {season}. It sells: {known}."
+            )
+        count, err = _parse_count(n)
+        if err:
+            return False, err
+        info = herbicide_info(HERBICIDE) or HERBICIDES[HERBICIDE]
+        price = int(info["price"]) * count
+        gold = int(state["gold"])
+        label = inv_item_name(HERBICIDE, count, crops)
+        if gold < price:
+            return False, f"Not enough gold. {label} cost {price}G; you have {gold}G."
+        if player and not _player_at_honour_store(state, player):
+            return False, _honour_store_too_far()
+        state["gold"] = gold - price
+        prefer = "pack" if player and pack_space_for(state, player, HERBICIDE, count) else "chest"
+        store_item(state, HERBICIDE, count, player, prefer=prefer if player else "chest")
+        where = "the backpack" if prefer == "pack" and player else "the cabin chest"
+        msg = _honour_buy_msg(player, label, price, where, state["gold"])
+        log_append(state, msg, player)
+        return True, msg
     staple = _norm_item(str(kind)) if not fert_item else None
     if staple and is_staple(staple):
         from inventory import staple_is_sold, item_label as _staple_label
@@ -4841,10 +4973,12 @@ def tile_has_weed(tile: dict) -> bool:
     return bool(tile.get("weed")) or bool(tile.get("weedy"))
 
 
-def plot_eligible_for_weed(tile: dict) -> bool:
+def plot_eligible_for_weed(tile: dict, state: dict | None = None, crops: dict | None = None) -> bool:
     if not tile or tile.get("type") != "soil":
         return False
     if tile_has_weed(tile):
+        return False
+    if state is not None and herbicide_on_tile(tile, state, crops):
         return False
     crop = tile.get("crop")
     planted = bool(crop and crop.get("kind") and crop.get("stage") != "withered")
@@ -4909,7 +5043,7 @@ def sprout_and_age_weeds(state: dict, rules: dict | None = None) -> list[str]:
     eligible = [
         (r, c, tile)
         for r, c, tile in iter_tiles(state)
-        if plot_eligible_for_weed(tile)
+        if plot_eligible_for_weed(tile, state)
     ]
     eligible.sort(key=lambda item: (weed_hash(day, item[0], item[1]), item[0], item[1]))
     for r, c, tile in eligible[:count]:
@@ -5457,7 +5591,9 @@ def format_dawn_status(
     within = day_in_season(d, crops)
     total = days_per_season(crops)
     sky = DAWN_SKY_SHORT.get(state.get("weather"), state.get("weather") or "")
-    parts = [f"Day {d} · {season} {within}/{total} · {sky}."]
+    first = day_first_player(state, rules)
+    first_bit = f" · {display_name(first)} first today" if first else ""
+    parts = [f"Day {d} · {season} {within}/{total} · {sky}{first_bit}."]
     parts.extend(compact_dawn_event_notes(notes))
     viewer_key = normalize_player(viewer)
     rest_bits = []
@@ -5644,6 +5780,7 @@ def advance_day(state: dict, crops: dict, rules: dict | None = None) -> tuple[bo
     state["day"] = int(state["day"]) + 1
     state["season"] = season_for_day(state["day"], crops)
     clear_expired_fertilizer(state, crops)
+    clear_expired_herbicide(state, crops)
     archive_journal_if_needed(state, crops)
     ensure_weather_seed(state, rules, crops)
     state["weather"] = weather_for_day(
@@ -5666,6 +5803,8 @@ def advance_day(state: dict, crops: dict, rules: dict | None = None) -> tuple[bo
     if is_wet_weather(state["weather"]):
         dawn_water(state)
         notes.append(weather_arrive_message(state["weather"]))
+    import sprinklers as _sprinklers
+    notes.extend(_sprinklers.dawn_sprinklers(state, rules))
 
     notes.extend(sprout_and_age_weeds(state, rules))
     notes.extend(_apply_runners(state, crops))
@@ -7575,6 +7714,30 @@ def legal_actions(
                 for item in bags:
                     kind = FERTILIZERS[item]["kind"]
                     actions.append(f"fertilize {r} {c} {kind}")
+        if energy >= energy_cost("herbicide", rules) and not herbicide_on_tile(tile, state, crops):
+            from inventory import pack_of, pack_has, HERBICIDE, is_herbicide
+            has_herb = False
+            if actor and pack_has(state, actor, HERBICIDE, 1, rules):
+                has_herb = True
+            if has_herb:
+                actions.append(f"herbicide {r} {c}")
+        import sprinklers as _spr
+        if _spr.tile_has_sprinkler(tile):
+            placed = _spr.tile_sprinkler(tile)
+            if placed and placed.get("tier") == "iron":
+                actions.append(f"rotate sprinkler {r} {c}")
+            if energy >= energy_cost("pick_up_sprinkler", rules):
+                actions.append(f"pick up sprinkler {r} {c}")
+        elif energy >= energy_cost("place_sprinkler", rules):
+            from inventory import pack_of
+            kinds = []
+            if actor:
+                for slot in pack_of(state, actor, rules):
+                    if slot and _spr.is_sprinkler(slot.get("item")) and slot["item"] not in kinds:
+                        kinds.append(slot["item"])
+            for item in kinds:
+                info = _spr.sprinkler_info(item) or {}
+                actions.append(f"place {info.get('tier') or 'copper'} sprinkler {r} {c}")
     from inventory import (
         pack_of,
         pack_has,
@@ -7920,6 +8083,16 @@ def humanize_action_command(command: str, crops: dict | None = None, rules: dict
         elif len(args) >= 3:
             kind = args[2]
         return f"fertilize {kind}" if kind else "fertilize"
+    if verb == "herbicide" or (verb == "apply" and args and args[0].lower() == "herbicide"):
+        return "herbicide"
+    if verb == "place" and "sprinkler" in " ".join(args).lower():
+        return "place " + " ".join(a for a in args if not str(a).isdigit())
+    if verb in {"rotate", "turn", "spin"} and "sprinkler" in " ".join(args).lower():
+        return "rotate sprinkler"
+    if (verb == "pick" and args and str(args[0]).lower() == "up" and "sprinkler" in " ".join(args).lower()) or (
+        verb in {"pickup", "take"} and "sprinkler" in " ".join(args).lower()
+    ):
+        return "pick up sprinkler"
     def _phrase_count(count) -> int:
         if count is None:
             return 1
@@ -8293,6 +8466,15 @@ def action_descriptor(
         if verb == "harvest":
             return "into the backpack" if cost == 0 else cost_word(cost)
         return cost_word(cost)
+    if verb == "herbicide" or (verb == "apply" and args and args and str(args[0]).lower() == "herbicide"):
+        return cost_word(energy_cost("herbicide", rules))
+    if verb == "place" and "sprinkler" in " ".join(args).lower():
+        return cost_word(energy_cost("place_sprinkler", rules))
+    if verb in {"rotate", "turn", "spin"} and "sprinkler" in " ".join(args).lower():
+        return "free" if energy_cost("rotate_sprinkler", rules) == 0 else cost_word(energy_cost("rotate_sprinkler", rules))
+    if (verb == "pick" and args and str(args[0]).lower() == "up" and "sprinkler" in " ".join(args).lower()) or verb == "pickup":
+        if "sprinkler" in " ".join(args).lower() or (verb == "pick"):
+            return cost_word(energy_cost("pick_up_sprinkler", rules))
     if verb == "buy":
         count = 1
         if args and args[-1].isdigit():
@@ -8507,6 +8689,13 @@ def action_descriptor(
         from inventory import item_name as inv_item_name
         parts = " and ".join(inv_item_name(k, v, crops, rules, state=state) for k, v in table_upgrade_cost(rules).items()) or "materials"
         return f"{parts}, {cost_word(energy_cost('upgrade_table', rules))}"
+    if verb == "craft" and args and "sprinkler" in " ".join(args).lower():
+        import sprinklers as _spr
+        from inventory import item_name as inv_item_name
+        item = _spr.sprinkler_item_for(" ".join(args))
+        cost = _spr.craft_cost(item) if item else {}
+        parts = " and ".join(inv_item_name(k, v, crops, rules, state=state) for k, v in cost.items()) or "materials"
+        return f"{parts}, {cost_word(energy_cost('craft_sprinkler', rules))}"
     if verb == "craft" and args and "runestone" in " ".join(args).lower() and "jam" not in " ".join(args).lower():
         from creation import runestone_recipe
         from inventory import item_name as inv_item_name
@@ -8914,6 +9103,103 @@ def _do_action_core(
             return False, "Usage: drink herbal tea"
         return drink(state, crops, " ".join(parts), actor, rules, from_chest=from_chest)
 
+    # Sprinkler pickup must run before "pick up" is aliased to chest/ground take.
+    import sprinklers as _sprinklers
+    joined_cmd = " ".join([verb] + [str(a) for a in args]).lower()
+    here_r, here_c = player_where(state, actor)
+    here_tile = get_tile(state, here_r, here_c) if in_bounds(here_r, here_c) else None
+
+    def _plot_rc(extra):
+        """Optional row col at the start or end of extra; otherwise the tile we stand on."""
+        extra = list(extra)
+        if len(extra) >= 2:
+            rr, cc, err = parse_row_col(extra[0], extra[1])
+            if not err:
+                return rr, cc, extra[2:], None
+            rr, cc, err = parse_row_col(extra[-2], extra[-1])
+            if not err:
+                return rr, cc, extra[:-2], None
+        return here_r, here_c, extra, None
+
+    if joined_cmd.replace("pickup", "pick up").startswith("pick up sprinkler") or (
+        verb in {"take", "pickup"} and args and "sprinkler" in " ".join(str(a) for a in args).lower()
+        and here_tile is not None and _sprinklers.tile_has_sprinkler(here_tile)
+    ):
+        rest = args[1:] if verb == "pick" and args and str(args[0]).lower() == "up" else args
+        # Drop a leading "sprinkler" / "the sprinkler".
+        while rest and str(rest[0]).lower() in {"sprinkler", "the"}:
+            rest = rest[1:]
+        r, c, rest, err = _plot_rc(rest)
+        stood = _must_stand_here(state, actor, r, c)
+        if stood:
+            return False, stood
+        cost = energy_cost("pick_up_sprinkler", rules)
+        energy = int(player_slot(state, actor)["energy"])
+        if cost > energy:
+            return False, energy_short_message("pick_up_sprinkler", cost, energy)
+        ok, msg = _sprinklers.pick_up_sprinkler(state, crops, r, c, actor, rules)
+        if ok and cost:
+            player_slot(state, actor)["energy"] = energy - cost
+        return ok, msg
+
+    if verb in {"rotate", "turn", "spin"} and args and "sprinkler" in " ".join(str(a) for a in args).lower():
+        rest = list(args)
+        if rest and str(rest[0]).lower() in {"sprinkler", "the"}:
+            rest = rest[1:]
+        if rest and str(rest[0]).lower() == "sprinkler":
+            rest = rest[1:]
+        r, c, rest, err = _plot_rc(rest)
+        stood = _must_stand_here(state, actor, r, c)
+        if stood:
+            return False, stood
+        cost = energy_cost("rotate_sprinkler", rules)
+        energy = int(player_slot(state, actor)["energy"])
+        if cost > energy:
+            return False, energy_short_message("rotate_sprinkler", cost, energy)
+        ok, msg = _sprinklers.rotate_sprinkler(state, crops, r, c, actor, rules)
+        if ok and cost:
+            player_slot(state, actor)["energy"] = energy - cost
+        return ok, msg
+
+    if verb == "place" and "sprinkler" in " ".join(str(a) for a in args).lower():
+        rest = [str(a) for a in args]
+        r, c, rest, err = _plot_rc(rest)
+        # If the first words were a tier, _plot_rc may have stolen them only if numeric.
+        stood = _must_stand_here(state, actor, r, c)
+        if stood:
+            return False, stood
+        kind = " ".join(w for w in rest if w.lower() != "sprinkler") or None
+        cost = energy_cost("place_sprinkler", rules)
+        energy = int(player_slot(state, actor)["energy"])
+        if cost > energy:
+            return False, energy_short_message("place_sprinkler", cost, energy)
+        ok, msg = _sprinklers.place_sprinkler(state, crops, r, c, kind, actor, rules)
+        if ok and cost:
+            player_slot(state, actor)["energy"] = energy - cost
+        return ok, msg
+
+    if verb == "apply" and args and str(args[0]).lower() == "herbicide":
+        verb = "herbicide"
+        args = args[1:]
+    if verb == "herbicide":
+        if len(args) >= 2:
+            r, c, err = parse_row_col(args[0], args[1])
+            if err:
+                return False, err
+        else:
+            r, c = here_r, here_c
+        stood = _must_stand_here(state, actor, r, c)
+        if stood:
+            return False, stood
+        cost = energy_cost("herbicide", rules)
+        energy = int(player_slot(state, actor)["energy"])
+        if cost > energy:
+            return False, energy_short_message("herbicide", cost, energy)
+        ok, msg = apply_herbicide(state, crops, r, c, actor, rules)
+        if ok and cost:
+            player_slot(state, actor)["energy"] = energy - cost
+        return ok, msg
+
     if verb == "pick" and args and args[0].lower() == "up":
         verb = "take"
         args = args[1:]
@@ -8934,6 +9220,15 @@ def _do_action_core(
 
     if verb == "craft":
         joined = " ".join(args).lower()
+        if args and "sprinkler" in joined:
+            cost = energy_cost("craft_sprinkler", rules)
+            energy = int(player_slot(state, actor)["energy"])
+            if cost > energy:
+                return False, energy_short_message("craft_sprinkler", cost, energy, verb="craft")
+            ok, msg = _sprinklers.craft_sprinkler(state, actor, " ".join(args), rules, crops)
+            if ok and cost:
+                player_slot(state, actor)["energy"] = energy - cost
+            return ok, msg
         if args and "runestone" in joined and "jam" not in joined:
             from creation import craft_runestone, runestone_recipe
             rec = runestone_recipe(rules)

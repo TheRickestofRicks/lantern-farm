@@ -727,6 +727,11 @@ def legal_table_actions(state: dict, player: str, rules: dict | None = None) -> 
         if energy >= _energy_cost("build_table", rules):
             out.append("build table")
         return out
+    import sprinklers as _spr
+    if energy >= _energy_cost("craft_sprinkler", rules):
+        for item, info in _spr.SPRINKLERS.items():
+            if _spr.can_craft(state, player, item, rules):
+                out.append(f"craft {info['tier']} sprinkler")
     if not table_is_upgraded(state):
         if energy >= _energy_cost("upgrade_table", rules):
             out.append("upgrade table")

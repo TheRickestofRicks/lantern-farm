@@ -252,6 +252,10 @@ def sprite_key(tile: dict, weather: str | None = None, row: int | None = None, c
     fert = tile.get("fertilizer") if isinstance(tile.get("fertilizer"), dict) else None
     if fert and fert.get("kind") in {"general", "yield", "growth"}:
         key += f"_fert_{fert['kind']}"
+    if isinstance(tile, dict) and tile.get("herbicide"):
+        key += "_herbicide"
+    import sprinklers as _spr
+    key += _spr.sprite_suffix(tile)
     vine = runner_vine_direction(crop, row, col)
     if vine:
         key += f"_vine_{vine}"
@@ -386,6 +390,8 @@ def parse_sprite_key(key: str) -> dict:
     weed = False
     snow = False
     fertilizer = None
+    herbicide = False
+    sprinkler = None
     vine = None
     vine_out: list[str] = []
     changed = True
@@ -404,6 +410,11 @@ def parse_sprite_key(key: str) -> dict:
             vine = direction
             key = key[: -len(suffix)]
             break
+    import sprinklers as _spr
+    key, sprinkler = _spr.parse_sprite_suffix(key)
+    if key.endswith("_herbicide"):
+        herbicide = True
+        key = key[: -len("_herbicide")]
     for kind in ("general", "yield", "growth"):
         suffix = "_fert_" + kind
         if key.endswith(suffix):
@@ -426,7 +437,7 @@ def parse_sprite_key(key: str) -> dict:
         "soil_wet": {"tilled": False, "watered": True},
     }
     if key in soil_keys:
-        return {"kind": "soil", "weed": weed, "weedy": weedy, "snow": snow, "fertilizer": fertilizer, "vine": vine, "vine_out": vine_out, **soil_keys[key]}
+        return {"kind": "soil", "weed": weed, "weedy": weedy, "snow": snow, "fertilizer": fertilizer, "herbicide": herbicide, "sprinkler": sprinkler, "vine": vine, "vine_out": vine_out, **soil_keys[key]}
     parts = key.split("_")
     if len(parts) >= 3 and parts[-1] in {"wet", "dry"}:
         moist = parts[-1]
@@ -441,12 +452,14 @@ def parse_sprite_key(key: str) -> dict:
             "weedy": weedy,
             "snow": snow,
             "fertilizer": fertilizer,
+            "herbicide": herbicide,
+            "sprinkler": sprinkler,
             "vine": vine,
             "vine_out": vine_out,
         }
     if weed or weedy:
-        return {"kind": "unknown", "raw": key, "weed": weed, "weedy": weedy, "snow": snow, "fertilizer": fertilizer, "vine": vine, "vine_out": vine_out}
-    return {"kind": "unknown", "raw": key, "snow": snow, "fertilizer": fertilizer, "vine": vine, "vine_out": vine_out}
+        return {"kind": "unknown", "raw": key, "weed": weed, "weedy": weedy, "snow": snow, "fertilizer": fertilizer, "herbicide": herbicide, "sprinkler": sprinkler, "vine": vine, "vine_out": vine_out}
+    return {"kind": "unknown", "raw": key, "snow": snow, "fertilizer": fertilizer, "herbicide": herbicide, "sprinkler": sprinkler, "vine": vine, "vine_out": vine_out}
 
 
 # Warm, slightly dusk palette — lantern light on earth.
@@ -1216,6 +1229,43 @@ def _fertilizer_overlay(kind: str | None) -> str:
             f'<ellipse cx="{x - 0.6}" cy="{y - 0.5}" rx="{r * 0.35}" ry="{r * 0.25}" '
             f'fill="{hi}" opacity="0.7"/>'
         )
+    return "\n".join(parts)
+
+
+def _herbicide_overlay() -> str:
+    """Faint pale-mint dust along the tile edges, plus a few white specks in the lower-left weed corner."""
+    mint, speck = "#c8ead8", "#f7fff9"
+    parts = [
+        f'<rect x="2" y="2" width="156" height="8" fill="{mint}" opacity="0.28"/>',
+        f'<rect x="2" y="150" width="156" height="8" fill="{mint}" opacity="0.28"/>',
+        f'<rect x="2" y="10" width="8" height="140" fill="{mint}" opacity="0.28"/>',
+        f'<rect x="150" y="10" width="8" height="140" fill="{mint}" opacity="0.28"/>',
+    ]
+    for x, y, r in ((18, 138, 1.4), (28, 146, 1.1), (36, 140, 1.2), (22, 148, 0.9)):
+        parts.append(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{speck}" opacity="0.7"/>')
+    return "\n".join(parts)
+
+
+def _sprinkler_overlay(placed: dict | None) -> str:
+    """A small post in the lower-middle of the tile, with a line cue for iron orientation."""
+    placed = placed or {}
+    tier = placed.get("tier") or "copper"
+    if tier == "gold":
+        body, hi = "#b8892a", "#f3d789"
+    elif tier == "iron":
+        body, hi = "#6a7a88", "#d5dde4"
+    else:
+        body, hi = "#8a5a32", "#e0b589"
+    parts = [
+        f'<rect x="76" y="108" width="8" height="22" rx="1.5" fill="{body}"/>',
+        f'<rect x="72" y="104" width="16" height="6" rx="1.5" fill="{hi}"/>',
+        f'<circle cx="80" cy="104" r="3.2" fill="{hi}"/>',
+    ]
+    if tier == "iron":
+        if placed.get("orientation") == "vertical":
+            parts.append('<line x1="80" y1="92" x2="80" y2="136" stroke="#9ec8e8" stroke-width="1.6" opacity="0.85"/>')
+        else:
+            parts.append('<line x1="58" y1="112" x2="102" y2="112" stroke="#9ec8e8" stroke-width="1.6" opacity="0.85"/>')
     return "\n".join(parts)
 
 
@@ -2127,6 +2177,8 @@ def svg_for_key(key: str) -> str:
         layers.append(_snow_ground_overlay(tilled))
     if info.get("fertilizer"):
         layers.append(_fertilizer_overlay(info.get("fertilizer")))
+    if info.get("herbicide"):
+        layers.append(_herbicide_overlay())
     if info.get("vine"):
         layers.append(_vine_overlay(info["vine"], outgoing=False))
     for direction in info.get("vine_out") or []:
@@ -2135,6 +2187,8 @@ def svg_for_key(key: str) -> str:
         layers.append(_crop_layer(kind, info["stage"]))
     if info.get("weedy") or info.get("weed"):
         layers.append(_weed_overlay(bool(info.get("weedy"))))
+    if info.get("sprinkler"):
+        layers.append(_sprinkler_overlay(info.get("sprinkler")))
     return _svg("\n".join(layers))
 
 
@@ -2193,6 +2247,10 @@ _ITEM_LABELS = {
     "fertilizer_general": "FERT",
     "fertilizer_yield": "YLD",
     "fertilizer_growth": "GRW",
+    "herbicide": "HERB",
+    "sprinkler_copper": "SPR",
+    "sprinkler_iron": "SPR",
+    "sprinkler_gold": "SPR",
     "runestone": "RUNE",
     "runestone_ore": "RORE",
     "leather_boots": "BOOT",
@@ -2248,6 +2306,10 @@ _ITEM_COLORS = {
     "fertilizer_general": ("#1f6b5a", "#7dcec0"),
     "fertilizer_yield": ("#2a6b2a", "#9ad48a"),
     "fertilizer_growth": ("#2a5a6b", "#8ad4ce"),
+    "herbicide": ("#3a6b4a", "#d8f0e0"),
+    "sprinkler_copper": ("#8a5a32", "#e0b589"),
+    "sprinkler_iron": ("#6a7a88", "#d5dde4"),
+    "sprinkler_gold": ("#b8892a", "#f3d789"),
     "runestone": ("#5a4a8a", "#d8cff0"),
     "runestone_ore": ("#4a3a6a", "#c8bdd8"),
     "leather_boots": ("#5a3a22", "#e2c4a0"),

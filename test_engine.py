@@ -453,6 +453,9 @@ class GrowthRules(unittest.TestCase):
     def test_same_actions_produce_the_same_state(self):
         def play():
             state = fresh_state(self.crops)
+            from engine import set_turn_order
+            from config import default_web_player
+            set_turn_order(state, "human_first" if P1 == default_web_player() else "ai_first")
             kit_out(state, P1)
             give_seeds(state, "kabocha", 1, player=P1)
             cmds = [
@@ -767,7 +770,8 @@ class TurnsAndEnergy(unittest.TestCase):
         ok, msg = do_action(self.state, self.crops, "end turn", player=P2)
         self.assertTrue(ok, msg)
         self.assertEqual(self.state["day"], 2)
-        self.assertEqual(self.state["current_player"], config_starting_player())
+        from engine import other_player
+        self.assertEqual(self.state["current_player"], other_player(config_starting_player(), self.rules))
         # Both slept in the double bed with rings, so sleeping close raises the wake to 110.
         self.assertEqual(self.state["players"][P1]["energy"], 110)
         self.assertEqual(self.state["players"][P2]["energy"], 110)
@@ -882,13 +886,13 @@ class TurnsAndEnergy(unittest.TestCase):
         ok, _ = do_action(self.state, self.crops, "end turn", player=P2)
         self.assertTrue(ok)
         self.assertFalse(self.state.get("last_note"))
-        # Day advanced, starting player's turn. The other player leaves a note.
-        ok, _ = do_action(self.state, self.crops, "end turn: I watered already", player=P1)
+        # Day advanced; under Alternating the other player now goes first.
+        ok, _ = do_action(self.state, self.crops, "end turn: I watered already", player=P2)
         self.assertTrue(ok)
-        ok, _ = do_action(self.state, self.crops, "end turn: look at the kabocha", player=P2)
+        ok, _ = do_action(self.state, self.crops, "end turn: look at the kabocha", player=P1)
         self.assertTrue(ok)
         note = self.state["last_note"]
-        self.assertEqual(note["from"], P2)
+        self.assertEqual(note["from"], P1)
         self.assertEqual(note["text"], "look at the kabocha")
         self.assertEqual(self.state["current_player"], P1)
         # The handoff note cleared earlier, but every end-turn note stays in the journal.
@@ -3048,6 +3052,7 @@ class ArtPackAndPage(unittest.TestCase):
         expected = {
             "hoe", "shovel", "watering_can",
             "fertilizer_general", "fertilizer_yield", "fertilizer_growth",
+            "herbicide", "sprinkler_copper", "sprinkler_iron", "sprinkler_gold",
             "bread", "bread_half", "butter", "milk",
             "strawberry_jam", "kabocha_soup", "root_stew",
             "bread_and_butter", "jam_toast", "strawberry_milk",
@@ -3143,7 +3148,8 @@ class ArtPackAndPage(unittest.TestCase):
         """Bread, butter, and the other shop staples use existing pack PNGs and classic SVGs."""
         from packs import PACKS_ROOT, load_manifest
         from sprites import svg_for_item
-        from inventory import FERTILIZERS, TOOLS, EQUIPMENT, recipes, STAPLES, MATERIALS, FORAGE_ITEMS
+        from inventory import FERTILIZERS, TOOLS, EQUIPMENT, recipes, STAPLES, MATERIALS, FORAGE_ITEMS, HERBICIDES
+        from sprinklers import SPRINKLERS
         from gear import CLOTHES, BOOTS
         from engine import stock_key, load_rules, load_crops
 
@@ -3168,6 +3174,7 @@ class ArtPackAndPage(unittest.TestCase):
         rules = load_rules()
         crops = load_crops()
         keys = list(TOOLS) + list(EQUIPMENT) + list(CLOTHES) + list(BOOTS) + list(FERTILIZERS)
+        keys += list(HERBICIDES) + list(SPRINKLERS)
         keys += list(STAPLES) + list(MATERIALS) + list(FORAGE_ITEMS) + list(recipes(rules))
         for kind, info in (crops.get("crops") or {}).items():
             keys.append(kind)
@@ -12351,10 +12358,15 @@ class TurnOrderSetting(unittest.TestCase):
 
     def test_each_mode_picks_the_right_first_player_at_dawn(self):
         from config import default_cli_player, default_web_player
-        from engine import apply_new_day_turns, first_player_for_day, set_turn_order, turn_order
+        from engine import (
+            apply_new_day_turns, day_first_player, first_player_for_day,
+            other_player, set_turn_order, turn_order,
+        )
 
+        starter = config_starting_player()
         self.assertEqual(turn_order(self.state), "alternating")
-        self.assertEqual(first_player_for_day(self.state), config_starting_player())
+        self.assertEqual(day_first_player(self.state), starter)
+        self.assertEqual(first_player_for_day(self.state), other_player(starter, self.rules))
         mid = self.state["current_player"]
         set_turn_order(self.state, "ai_first")
         self.assertEqual(self.state["current_player"], mid)
@@ -12368,9 +12380,12 @@ class TurnOrderSetting(unittest.TestCase):
         self.assertEqual(self.state["current_player"], default_web_player())
 
         set_turn_order(self.state, "alternating")
-        self.assertEqual(first_player_for_day(self.state), config_starting_player())
+        self.assertEqual(day_first_player(self.state), default_web_player())
+        nxt = other_player(default_web_player(), self.rules)
+        self.assertEqual(first_player_for_day(self.state), nxt)
         apply_new_day_turns(self.state, self.rules)
-        self.assertEqual(self.state["current_player"], config_starting_player())
+        self.assertEqual(self.state["current_player"], nxt)
+        self.assertEqual(day_first_player(self.state), nxt)
 
 
 class AutopassTurns(unittest.TestCase):
@@ -12564,6 +12579,11 @@ class AutopassTurns(unittest.TestCase):
         self.assertEqual(away_note_of(self.state, P1), "back Thursday")
         apply_new_day_turns(self.state, self.rules)
         self.assertEqual(away_note_of(self.state, P1), "back Thursday")
+        # apply_new_day_turns is only here to prove the note survives a dawn;
+        # put the turn back so the autopass timeout still belongs to P1.
+        self.state["current_player"] = P1
+        self.state["players"][P1]["ended_turn"] = False
+        self.state["players"][P2]["ended_turn"] = False
         with tempfile.TemporaryDirectory(prefix="lantern-away-note-") as tmp:
             path = Path(tmp) / "state.json"
             save_state(self.state, path)
@@ -13211,6 +13231,7 @@ class MainRoundCreationInventoryAndSkills(unittest.TestCase):
 
         inside(self.state, P1, "table")
         if not table_is_built(self.state):
+            add_to_pack(self.state, P1, "wood", 8)
             ok, msg = build_table(self.state, P1, self.rules)
             self.assertTrue(ok, msg)
         add_to_pack(self.state, P1, "runestone_ore", 3)
@@ -20618,3 +20639,231 @@ class KitchenPantry(unittest.TestCase):
         self._build()
         tile = get_cabin_tile(self.state, 3, 2)
         self.assertTrue(tile.get("pantry"))
+
+
+
+class AlternatingTurnOrder(unittest.TestCase):
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = no_weed_rules()
+        self.state = fresh_state(self.crops, rules=self.rules)
+
+    def test_look_names_who_is_first_today(self):
+        from describe import describe_state
+        from engine import day_first_player
+        look = describe_state(self.state, self.crops, viewer=P1)
+        first = display_name(day_first_player(self.state, self.rules))
+        self.assertIn(f"{first} first today", look)
+
+    def test_dawns_swap_who_starts_and_old_saves_keep_one_more_day(self):
+        from engine import (
+            apply_new_day_turns, day_first_player, first_player_for_day,
+            migrate_state, other_player,
+        )
+        starter = config_starting_player()
+        other = other_player(starter, self.rules)
+        self.assertEqual(day_first_player(self.state), starter)
+        apply_new_day_turns(self.state, self.rules)
+        self.assertEqual(self.state["current_player"], other)
+        self.assertEqual(day_first_player(self.state), other)
+        apply_new_day_turns(self.state, self.rules)
+        self.assertEqual(self.state["current_player"], starter)
+
+        # Older saves missing the field keep today's starter for one more dawn.
+        del self.state["day_first_player"]
+        self.assertEqual(first_player_for_day(self.state, self.rules), starter)
+        migrate_state(self.state, self.rules)
+        self.assertEqual(day_first_player(self.state), starter)
+        self.assertEqual(first_player_for_day(self.state, self.rules), other)
+
+
+class Herbicide(unittest.TestCase):
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = no_weed_rules()
+        self.state = fresh_state(self.crops, rules=self.rules)
+        self.state["current_player"] = P1
+
+    def test_shop_sells_herbicide_for_20g_in_spring_and_summer_only(self):
+        from engine import buy, shop_listing
+        from inventory import pack_has, HERBICIDE
+        self.assertEqual(self.state["season"], "spring")
+        gold = int(self.state["gold"])
+        at_town(self.state, P1, "store")
+        ok, msg = buy(self.state, self.crops, "herbicide", 1, player=P1)
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.state["gold"], gold - 20)
+        self.assertTrue(pack_has(self.state, P1, HERBICIDE, 1, self.rules))
+        self.assertIn("herbicide", shop_listing(self.crops, "summer"))
+        self.state["season"] = "autumn"
+        ok, msg = buy(self.state, self.crops, "herbicide", 1, player=P1)
+        self.assertFalse(ok)
+        self.assertIn("autumn", msg.lower())
+
+    def test_apply_blocks_new_weeds_not_aging_and_expires_at_season_change(self):
+        from engine import (
+            herbicide_on_tile, plot_eligible_for_weed, sprout_and_age_weeds,
+            tile_has_weed, sleep,
+        )
+        from describe import describe_tile
+        from sprites import sprite_key, parse_sprite_key
+        from inventory import add_to_pack, HERBICIDE
+
+        till(self.state, self.crops, 1, 1)
+        add_to_pack(self.state, P1, HERBICIDE, 1)
+        stand(self.state, P1, 1, 1)
+        energy = int(self.state["players"][P1]["energy"])
+        ok, msg = do_action(self.state, self.crops, "herbicide 1 1", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.state["players"][P1]["energy"], energy - 5)
+        tile = self.state["tiles"][0][0]
+        self.assertTrue(herbicide_on_tile(tile, self.state, self.crops))
+        self.assertFalse(plot_eligible_for_weed(tile, self.state, self.crops))
+        line = describe_tile(self.state, self.crops, 1, 1)
+        self.assertIn("herbicide", line.lower())
+        key = sprite_key(tile, "sun", 1, 1, state=self.state)
+        self.assertIn("_herbicide", key)
+        self.assertTrue(parse_sprite_key(key).get("herbicide"))
+
+        # An existing dandelion still ages; only new spawns are blocked.
+        tile["weed"] = {"kind": "dandelion", "appeared_day": int(self.state["day"]) - 1}
+        tile["weedy"] = False
+        sprout_and_age_weeds(self.state, self.rules)
+        self.assertTrue(tile.get("weedy"))
+        self.assertTrue(tile_has_weed(tile))
+        # No second weed appears on this treated plot.
+        self.assertEqual(tile["weed"]["kind"], "dandelion")
+
+        self.state["day"] = 15
+        self.state["season"] = "spring"
+        ok, msg = sleep(self.state, self.crops, no_weed_rules())
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.state["season"], "summer")
+        self.assertIsNone(herbicide_on_tile(self.state["tiles"][0][0], self.state, self.crops))
+        key = sprite_key(self.state["tiles"][0][0], "sun", 1, 1, state=self.state)
+        self.assertNotIn("_herbicide", key)
+
+
+class Sprinklers(unittest.TestCase):
+    def setUp(self):
+        self.crops = load_crops()
+        self.rules = no_weed_rules()
+        self.state = fresh_state(self.crops, rules=self.rules)
+        self.state["current_player"] = P1
+
+    def test_slime_alias_is_goo_and_craft_costs_match(self):
+        from inventory import normalize_item, pack_has, stack_count, pack_of, add_to_pack
+        from sprinklers import craft_cost, SPRINKLERS
+        from creation import build_table, table_is_built, table_is_upgraded
+        self.assertEqual(normalize_item("slime"), "goo")
+        self.assertEqual(craft_cost("sprinkler_copper"), {"copper_ore": 4, "goo": 1})
+        self.assertEqual(craft_cost("sprinkler_iron"), {"iron_ore": 8, "goo": 4})
+        self.assertEqual(craft_cost("sprinkler_gold"), {"gold_ore": 16, "goo": 8})
+        self.assertEqual(set(SPRINKLERS), {"sprinkler_copper", "sprinkler_iron", "sprinkler_gold"})
+
+        inside(self.state, P1, "table")
+        if not table_is_built(self.state):
+            add_to_pack(self.state, P1, "wood", 8)
+            ok, msg = build_table(self.state, P1, self.rules)
+            self.assertTrue(ok, msg)
+        self.assertFalse(table_is_upgraded(self.state))
+        add_to_pack(self.state, P1, "copper_ore", 4)
+        add_to_pack(self.state, P1, "goo", 1)
+        legal = legal_actions(self.state, self.crops, P1, self.rules)
+        self.assertIn("craft copper sprinkler", legal)
+        energy = int(self.state["players"][P1]["energy"])
+        ok, msg = do_action(self.state, self.crops, "craft copper sprinkler", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertTrue(pack_has(self.state, P1, "sprinkler_copper", 1, self.rules))
+        self.assertEqual(stack_count(pack_of(self.state, P1, self.rules), "copper_ore"), 0)
+        self.assertEqual(stack_count(pack_of(self.state, P1, self.rules), "goo"), 0)
+        self.assertEqual(self.state["players"][P1]["energy"], energy - 5)
+
+    def test_copper_iron_gold_coverage_rotate_and_no_winter_water(self):
+        from inventory import add_to_pack, pack_has
+        from sprinklers import dawn_sprinklers, tile_sprinkler
+        from describe import describe_tile
+        from engine import iter_tiles
+        from sprites import sprite_key, parse_sprite_key
+
+        def dry_farm():
+            for _r, _c, tile in iter_tiles(self.state):
+                if tile.get("type") == "soil":
+                    tile["watered"] = False
+
+        def is_wet(r, c):
+            return bool(self.state["tiles"][r - 1][c - 1].get("watered"))
+
+        # Copper waters only its own tile.
+        till(self.state, self.crops, 2, 2)
+        add_to_pack(self.state, P1, "sprinkler_copper", 1)
+        stand(self.state, P1, 2, 2)
+        ok, msg = do_action(self.state, self.crops, "place copper sprinkler 2 2", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        # Shares the tile: planting still works.
+        give_seeds(self.state, "turnip", 1)
+        ok, msg = plant(self.state, self.crops, 2, 2, "turnip")
+        self.assertTrue(ok, msg)
+        self.assertTrue(tile_sprinkler(self.state["tiles"][1][1]))
+        dry_farm()
+        dawn_sprinklers(self.state, self.rules)
+        self.assertTrue(is_wet(2, 2))
+        self.assertFalse(is_wet(2, 1))
+        self.assertFalse(is_wet(1, 2))
+        line = describe_tile(self.state, self.crops, 2, 2)
+        self.assertIn("copper sprinkler", line.lower())
+        key = sprite_key(self.state["tiles"][1][1], "sun", 2, 2, state=self.state)
+        self.assertIn("_sprinkler_copper", key)
+        self.assertEqual(parse_sprite_key(key).get("sprinkler", {}).get("tier"), "copper")
+
+        ok, msg = do_action(self.state, self.crops, "pick up sprinkler 2 2", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertTrue(pack_has(self.state, P1, "sprinkler_copper", 1, self.rules))
+        self.assertFalse(tile_sprinkler(self.state["tiles"][1][1]))
+
+        # Iron: a 3-tile line, rotatable, shown in look and the sprite key.
+        add_to_pack(self.state, P1, "sprinkler_iron", 1)
+        stand(self.state, P1, 2, 2)
+        ok, msg = do_action(self.state, self.crops, "place iron sprinkler 2 2", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(tile_sprinkler(self.state["tiles"][1][1])["orientation"], "horizontal")
+        dry_farm()
+        dawn_sprinklers(self.state, self.rules)
+        self.assertTrue(is_wet(2, 1) and is_wet(2, 2) and is_wet(2, 3))
+        self.assertFalse(is_wet(1, 2) or is_wet(3, 2))
+        line = describe_tile(self.state, self.crops, 2, 2)
+        self.assertIn("east-west", line)
+        energy = int(self.state["players"][P1]["energy"])
+        ok, msg = do_action(self.state, self.crops, "rotate sprinkler 2 2", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.state["players"][P1]["energy"], energy)
+        self.assertEqual(tile_sprinkler(self.state["tiles"][1][1])["orientation"], "vertical")
+        line = describe_tile(self.state, self.crops, 2, 2)
+        self.assertIn("north-south", line)
+        key = sprite_key(self.state["tiles"][1][1], "sun", 2, 2, state=self.state)
+        self.assertIn("_sprinkler_iron_v", key)
+        dry_farm()
+        dawn_sprinklers(self.state, self.rules)
+        self.assertTrue(is_wet(1, 2) and is_wet(2, 2) and is_wet(3, 2))
+        self.assertFalse(is_wet(2, 1) or is_wet(2, 3))
+        do_action(self.state, self.crops, "pick up sprinkler 2 2", player=P1, rules=self.rules)
+
+        # Gold: the 3x3 centred on itself, skipping the cabin.
+        add_to_pack(self.state, P1, "sprinkler_gold", 1)
+        stand(self.state, P1, 2, 2)
+        ok, msg = do_action(self.state, self.crops, "place gold sprinkler 2 2", player=P1, rules=self.rules)
+        self.assertTrue(ok, msg)
+        dry_farm()
+        dawn_sprinklers(self.state, self.rules)
+        for r, c in ((1, 1), (1, 2), (2, 1), (2, 2), (2, 3), (3, 1), (3, 2), (3, 3)):
+            self.assertTrue(is_wet(r, c), (r, c))
+        self.assertNotEqual(self.state["tiles"][0][2].get("type"), "soil")
+        key = sprite_key(self.state["tiles"][1][1], "sun", 2, 2, state=self.state)
+        self.assertIn("_sprinkler_gold", key)
+
+        # Sprinklers do not water in winter.
+        dry_farm()
+        self.state["season"] = "winter"
+        notes = dawn_sprinklers(self.state, self.rules)
+        self.assertFalse(any(is_wet(r, c) for r, c in ((1, 1), (2, 2), (3, 3))))
+        self.assertEqual(notes, [])

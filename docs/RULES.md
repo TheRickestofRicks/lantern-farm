@@ -32,7 +32,7 @@ Base energy to wake in the cabin is 100. Comfort bonuses can raise that (see Sle
 | Walk inside the cabin | 0 |
 | Till, water, chop, or break rock | 10 at a basic tool; 8 copper, 6 iron, 4 gold |
 | Plant | 10 |
-| Pluck a weed, forage, fertilize, unearth a farm plot, strike a slime, craft, forge, fuel the fireplace or stove, craft a runestone | 5 |
+| Pluck a weed, forage, fertilize, apply herbicide, unearth a farm plot, strike a slime, craft, forge, fuel the fireplace or stove, craft a runestone, craft a sprinkler, place or pick up a sprinkler | 5 |
 | Unearth a hills stump or mushroom log | 20 |
 | Enter the mine, climb down, or climb up | 5 |
 | Build the chest | 25 |
@@ -183,7 +183,7 @@ On a snow day, and again on the first dawn of winter, frost hits annuals that ar
 
 ## Crops and growth
 
-The farm is a 3×3 grid. The top-right tile (row 1, column 3) is the cabin. The other eight tiles are plots. You can only till, plant, water, harvest, pluck, fertilize, or unearth the plot you are standing on.
+The farm is a 3×3 grid. The top-right tile (row 1, column 3) is the cabin. The other eight tiles are plots. You can only till, plant, water, harvest, pluck, fertilize, apply herbicide, or unearth the plot you are standing on. Sprinklers are also placed, rotated, or picked up on the plot you are standing on.
 
 A crop puts on growth in the evening only if it was watered (or rained or snowed on) that day, and only if the weather does not pause growth. Growth fills a 0–100 bar. You can harvest a little early, once growth reaches the crop's threshold (70 for most crops, 75 for carrot, 60 for kabocha and pumpkin). A healthier, more fully grown plant is more likely to give the high end of its yield range. A legal harvest is always at least 1.
 
@@ -194,6 +194,10 @@ Watered plants gain a little health. Dry plants lose health. After a long drough
 **Till hold.** An empty tilled plot stays open for 5 days. Watering it, or a wet dawn, resets that timer.
 
 **Fertilizer.** The honour store sells three bags in spring and summer: general (15G), yield-boost (25G), and growth-boost (20G). Feed a plot with `fertilize` while the bag is in your backpack. One bag per plot per season. General gives a small harvest bump, and +10 health when you apply it to a living plant. Yield-boost gives a stronger harvest bump. The bump counts even on a healthy, fully ripe plant: a perfect crop with yield-boost always rolls its best yield, and general fertilizer improves the odds of it. Growth-boost makes a watered plant put on growth faster (one and a half times the usual step).
+
+**Herbicide.** The honour store sells herbicide for 20G in the same Fertilizer section, spring and summer only. `herbicide` treats a plot so dandelions and weeds will not sprout there for the rest of the current season. Existing weeds still age. One bag per plot per season, 5 energy.
+
+**Sprinklers.** Crafted at the Crafting Table (it does not have to be upgraded to a Creation Table): copper (4 copper ore and 1 slime goo) waters its own plot each morning; iron (8 iron ore and 4 goo) waters a 3-tile line through itself (`rotate sprinkler` is free and swaps east-west or north-south); gold (16 gold ore and 8 goo) waters the 3×3 centred on itself. They sit on the crop tile and do not block tilling, planting, or harvesting. Place or pick up costs 5 energy. They do not water in winter. `goo` is the grey slime drop; `slime` is an alias for it.
 
 **Runners.** June-bearing and everbearing strawberries may send a runner into an orthogonally adjacent tilled, empty plot. Each plant has a 10% chance each active day, at most once per plant per season.
 

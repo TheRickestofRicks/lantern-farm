@@ -1,5 +1,14 @@
 # Patch notes
 
+## 2026-12-05
+
+- **Alternating turn order.** The Alternating setting now actually swaps who starts each dawn. Look and the dawn status line show who is first today. Older saves keep the configured starter for one more day, then start swapping.
+- **Herbicide.** The honour store sells it for 20G in the Fertilizer section, spring and summer only. Apply it to a plot (5 energy, one bag per season) to block new dandelions and weeds there until the season changes. Existing weeds still age. The treated tile shows a faint pale-mint edge dusting and a few white specks in the lower-left corner, under the crop.
+- **Sprinklers, all three tiers.** Crafted at the Crafting Table from the matching ore plus slime goo (copper 4 + 1, iron 8 + 4, gold 16 + 8). Copper waters its own plot, iron a rotatable 3-tile line, gold the 3×3 centred on itself. They sit on the crop tile, do not block planting or harvesting, and do not water in winter. Place and pick up cost 5 energy; rotating iron is free. `goo` is the slime item (`slime` is an alias). Priced as a late-mine goal on the way to floor 25 together.
+- Art (Storybook, new files only): `items/herbicide.png`, `items/sprinkler_copper.png`, `items/sprinkler_iron.png`, `items/sprinkler_gold.png`, overlays `herbicide.png`, `sprinkler_copper.png`, `sprinkler_iron.png`, `sprinkler_iron_h.png`, `sprinkler_iron_v.png`, `sprinkler_gold.png`. Classic uses SVG fallbacks.
+- Updated to match: `rules.json`, Text View notes, hover tile descriptions, `docs/RULES.md`, and the roadmap (the sprinkler, herbicide, and alternating rows are closed). Solar flares stay later.
+- Tests: `AlternatingTurnOrder`, `Herbicide`, and `Sprinklers`, plus the existing `TurnOrderSetting` test updated for the swap.
+
 ## 2026-12-03
 
 - **Faster farm load.** After the recipe-gaps work the web page sat on "Looking around…" for a long time on every refresh. `/api/state` was taking about 2.3 seconds (about 1.3 seconds just before that commit): `recipes()` called `normalize_item` on every ingredient, and `normalize_item` re-read `crops.json` and called `recipes()` again, thousands of times per request. The page also polls every 1.5 seconds with an exclusive save lock, so a slow request queued the next one. `recipes()` now folds ingredient ids the same way as recipe keys (no `normalize_item`), `normalize_item` reuses a cached `crops.json`, and a repeated `migrate_renamed_items` walk of the same save in one request is skipped. Game behaviour is unchanged.

@@ -20,6 +20,8 @@ from engine import (
     crop_is_dormant,
     crop_hint,
     fertilizer_phrase,
+    herbicide_phrase,
+    day_first_player,
     is_perennial,
     grow_days,
     regrow_days,
@@ -435,7 +437,7 @@ def describe_tile(state: dict, crops: dict, row: int, col: int) -> str:
         weed_bit = " A young dandelion has sprouted. `pluck` (key Q) clears it and may give 1 dandelion (50%; sometimes the root breaks off)."
     crop = tile.get("crop")
     if not crop:
-        return f"  {here} — {tilled} soil, {moist}. Empty.{till_hold_phrase(tile)}{fertilizer_phrase(tile, state, crops)}{fertilizer_phrase(tile, state, crops)}{ground_bit}{who_bit}{weed_bit} (sprite: {key})"
+        return f"  {here} — {tilled} soil, {moist}. Empty.{till_hold_phrase(tile)}{fertilizer_phrase(tile, state, crops)}{herbicide_phrase(tile, state, crops)}{__import__('sprinklers').sprinkler_phrase(tile)}{ground_bit}{who_bit}{weed_bit} (sprite: {key})"
     kind = crop["kind"]
     info = crop_info(crops, kind) or {}
     stage = crop.get("stage", "seed")
@@ -443,7 +445,7 @@ def describe_tile(state: dict, crops: dict, row: int, col: int) -> str:
         return (
             f"  {here} — a withered {kind} (planted on day {crop.get('planted_day', '?')}, "
             f"grew {crop.get('days_grown', 0)} day(s) before it died"
-            f").{fertilizer_phrase(tile, state, crops)}{ground_bit}{who_bit}{weed_bit} (sprite: {key})"
+            f").{fertilizer_phrase(tile, state, crops)}{herbicide_phrase(tile, state, crops)}{__import__('sprinklers').sprinkler_phrase(tile)}{ground_bit}{who_bit}{weed_bit} (sprite: {key})"
         )
     if stage == "frost_bitten":
         if regrow_days(info) > 0 or is_perennial(info):
@@ -454,13 +456,13 @@ def describe_tile(state: dict, crops: dict, row: int, col: int) -> str:
             f"  {here} — a frost-bitten {kind}. "
             f"{leftover}"
             f" Planted on day {crop.get('planted_day', '?')}."
-            f"{fertilizer_phrase(tile, state, crops)}{ground_bit}{who_bit}{weed_bit} (sprite: {key})"
+            f"{fertilizer_phrase(tile, state, crops)}{herbicide_phrase(tile, state, crops)}{__import__('sprinklers').sprinkler_phrase(tile)}{ground_bit}{who_bit}{weed_bit} (sprite: {key})"
         )
     if info and (stage == "dormant" or (crop_is_dormant(crop, info, state.get("season")) and stage != "mature")):
         return (
             f"  {here} — {tilled} soil, {moist}. "
             f"A dormant {kind}, resting until spring. It needs no water."
-            f" Planted on day {crop.get('planted_day', '?')}.{fertilizer_phrase(tile, state, crops)}{ground_bit}{who_bit}{weed_bit} (sprite: {key})"
+            f" Planted on day {crop.get('planted_day', '?')}.{fertilizer_phrase(tile, state, crops)}{herbicide_phrase(tile, state, crops)}{__import__('sprinklers').sprinkler_phrase(tile)}{ground_bit}{who_bit}{weed_bit} (sprite: {key})"
         )
     label = stage_label(info, stage) if info else stage
     planted = crop.get("planted_day", "?")
@@ -481,7 +483,7 @@ def describe_tile(state: dict, crops: dict, row: int, col: int) -> str:
     return (
         f"  {here} — {tilled} soil, {moist}. "
         f"{name}, {progress}, {label}, {moist}"
-        f"{dry_bit}. Planted on day {planted}.{ready}{runner_vine_phrase(crop)}{crop_hint(crop, tile, state, info)}{fertilizer_phrase(tile, state, crops)}{ground_bit}{who_bit}{weed_bit} (sprite: {key})"
+        f"{dry_bit}. Planted on day {planted}.{ready}{runner_vine_phrase(crop)}{crop_hint(crop, tile, state, info)}{fertilizer_phrase(tile, state, crops)}{herbicide_phrase(tile, state, crops)}{__import__('sprinklers').sprinkler_phrase(tile)}{ground_bit}{who_bit}{weed_bit} (sprite: {key})"
     )
 
 
@@ -604,7 +606,8 @@ def turn_header_lines(state: dict, crops: dict | None = None, viewer: str | None
     lines = [
         flavor("title_line") or "Lantern Farm  🏮",
         f"Day {day}  ·  {season.capitalize()} (day {within} of {total})  ·  "
-        f"Year {year_for_day(day, crops)}  ·  {sky}  ·  {gold}G",
+        f"Year {year_for_day(day, crops)}  ·  {sky}  ·  {gold}G"
+        + (f"  ·  {display_name(day_first_player(state, rules))} first today" if day_first_player(state, rules) else ""),
         f"Moon: {moon['name']} (night {moon['night']} of {moon['cycle_days']}).",
         *_time_lines(state, viewer or current, rules),
         f"It's {display_name(current)}'s turn.  " + "  ·  ".join(bits),
@@ -626,8 +629,9 @@ def turn_header_lines(state: dict, crops: dict | None = None, viewer: str | None
         note = away_note_of(state, name)
         if note:
             lines.append(f"{display_name(name)}'s away note: {note}")
-    if current:
-        lines.append(sleep_outlook(state, current) + ".")
+    outlook_for = normalize_player(viewer) or current
+    if outlook_for:
+        lines.append(sleep_outlook(state, outlook_for) + ".")
     if viewer:
         view = normalize_player(viewer)
         if view:
@@ -785,8 +789,14 @@ def describe_state(
         "Leave it until the next day and the plot grows weedy: grown dandelions slow growth and wear the plant down. "
         "Weeds never kill crops on their own. "
         "The shop sells three bags of fertilizer in spring and summer "
-        "(general 15G, yield-boost 25G, growth-boost 20G). Feed a plot with "
-        "`fertilize` (key F) while the bag is in your backpack; one bag per plot per season. "
+        "(general 15G, yield-boost 25G, growth-boost 20G), and herbicide (20G) in the same section. "
+        "Feed a plot with `fertilize` (key F) while the bag is in your backpack; one bag per plot per season. "
+        "`herbicide` treats a plot so dandelions and weeds will not sprout there for the rest of the season. "
+        "Craft copper, iron, and gold sprinklers at the Crafting Table (copper: 4 copper ore and 1 slime goo; "
+        "iron: 8 iron ore and 4 goo; gold: 16 gold ore and 8 goo). `place` one on a plot — it shares the tile "
+        "with a crop and waters at dawn except in winter. Copper waters its own plot, iron a 3-tile line "
+        "(`rotate sprinkler` to switch east-west or north-south), and gold the 3x3 centred on itself. "
+        "When turn order is Alternating, whoever went first one day goes second the next; look shows who is first today. "
         "The sprite key on each tile is the same one the image view uses. "
         "You can only till, plant, water, harvest, pluck, or unearth the tile you are standing on. `unearth` (key U) needs a shovel and returns a planted plot to plain soil. "
         "Move with `move up/down/left/right` (or `go north/south/east/west`), "

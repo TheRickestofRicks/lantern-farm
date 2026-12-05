@@ -311,6 +311,10 @@ def layers_for_key(key: str, manifest: dict | None) -> list[dict] | None:
         ffile = _pack_file(manifest, overlays.get(f"fertilizer_{fert}") or "")
         if ffile:
             layers.append({"role": "fertilizer", "file": ffile})
+    if parsed.get("herbicide"):
+        hfile = _pack_file(manifest, overlays.get("herbicide") or "")
+        if hfile:
+            layers.append({"role": "fertilizer", "file": hfile})
     if parsed.get("hills"):
         typ_tree = parsed.get("tree")
         typ_kind = parsed.get("tree_kind")
@@ -373,6 +377,12 @@ def layers_for_key(key: str, manifest: dict | None) -> list[dict] | None:
         if not wfile:
             return None
         layers.append({"role": "weed", "file": wfile})
+    import sprinklers as _spr
+    skey = _spr.overlay_key(parsed.get("sprinkler"))
+    if skey:
+        sfile = _pack_file(manifest, overlays.get(skey) or "")
+        if sfile:
+            layers.append({"role": "crop", "file": sfile})
     return layers
 
 
